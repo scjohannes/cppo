@@ -2,7 +2,7 @@
 % Please edit documentation in R/formula.R
 \name{cppo_control}
 \alias{cppo_control}
-\title{Control parameters for cppo model fitting}
+\title{Numerical settings for cppo()}
 \usage{
 cppo_control(
   penalty_ratio = 1,
@@ -15,34 +15,41 @@ cppo_control(
 )
 }
 \arguments{
-\item{penalty_ratio}{Non-negative numeric scalar controlling the weight of
-the first-difference smoothness penalty relative to the ridge shrinkage
-penalty in non-proportional-odds terms (\verb{S = I + penalty_ratio * D1^T D1}).
-Defaults to \code{1.0}.}
+\item{penalty_ratio}{How strongly the penalty on \code{non_po} terms discourages
+jagged changes across cutoffs, relative to how strongly it pulls toward
+proportional odds. 0 turns the smoothness part off.}
 
-\item{max_iter}{Positive integer maximum number of inner Newton-Raphson
-iterations per REML evaluation. Defaults to \code{200L}.}
+\item{max_iter}{Maximum number of Newton iterations for each set of smoothing
+parameters.}
 
-\item{tol}{Positive numeric convergence tolerance for inner Newton-Raphson
-(maximum absolute gradient / step criterion). Defaults to \code{1e-8}.}
+\item{tol}{Convergence tolerance for the Newton iterations.}
 
-\item{max_reml_iter}{Positive integer maximum number of outer Laplace-REML
-iterations. Defaults to \code{60L}.}
+\item{max_reml_iter}{Maximum number of iterations when estimating smoothing
+parameters.}
 
-\item{reml_tol}{Positive numeric convergence tolerance for outer
-Laplace-REML optimization. Defaults to \code{1e-6}.}
+\item{reml_tol}{Convergence tolerance when estimating smoothing parameters.}
 
-\item{sp_min}{Positive numeric lower bound on smoothing parameters. Defaults
-to \code{1e-4}.}
+\item{sp_min}{Lower limit for estimated smoothing parameters.}
 
-\item{n_threads}{Positive integer number of OpenMP threads. Defaults to
-\code{1L}.}
+\item{n_threads}{Number of threads. Only useful for very large data.}
 }
 \value{
-An object of class \code{"cppo_control"} (a named list).
+A list of class \code{cppo_control}, to be passed to the \code{control} argument
+of \code{\link[=cppo]{cppo()}}.
 }
 \description{
-Creates a control list governing the non-proportional-odds penalty shape,
-Newton-Raphson optimization, Laplace-REML smoothing parameter estimation,
-and threading for \code{\link[=cppo]{cppo()}}.
+You should rarely need these. If a model does not converge, a smaller \code{df} in
+\code{\link[=cppo]{cppo()}} is a better first step than changing the settings here.
+}
+\examples{
+cppo(
+  glucose ~ arm + baseline,
+  non_po = ~ arm,
+  data = diabetes_trial,
+  cutoff = 7,
+  control = cppo_control(penalty_ratio = 5)
+)
+}
+\seealso{
+\code{vignette("penalties-and-inference")}
 }

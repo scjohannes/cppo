@@ -2,7 +2,7 @@
 % Please edit documentation in R/ice.R
 \name{two_part_responder}
 \alias{two_part_responder}
-\title{Two-Part Composite Responder Model for Intercurrent Events}
+\title{Response rates for composite endpoints}
 \usage{
 two_part_responder(
   ice_fit,
@@ -14,50 +14,89 @@ two_part_responder(
 )
 }
 \arguments{
-\item{ice_fit}{A fitted binary model for the intercurrent event indicator
-\eqn{P(D = 1 \mid \dots)} (e.g., \code{glm(D ~ trt + x0, family = binomial)}),
-supporting \code{coef()}, \code{vcov()}, and \code{predict(..., type = "response")}.}
+\item{ice_fit}{A binary regression for the event in all patients, with the event
+coded as 1. Usually \code{glm(event ~ arm + baseline, family = binomial)}. (ICE
+stands for \emph{intercurrent event}.)}
 
-\item{cont_fit}{A fitted \code{"cppo"} object for the continuous outcome \eqn{Y}.}
+\item{cont_fit}{A \code{\link[=cppo]{cppo()}} model for the outcome.}
 
-\item{cutoff}{Numeric scalar responder threshold. Defaults to
-\code{cont_fit$cutoff}.}
+\item{cutoff}{Success requires an outcome at or below this value. By default, the
+cutoff of \code{cont_fit}.}
 
-\item{type}{Factorization type: \code{"ltfu"} (default) or \code{"dependent_ae"}.}
+\item{type}{How to combine the models, see above. Always set it explicitly: the
+function cannot tell whether the models were fitted to the right patients, and a
+mismatch gives a wrong result without a warning.}
 
-\item{y_var}{Character name of the continuous outcome variable appearing in
-\code{ice_fit} when \code{type = "dependent_ae"}. If \code{NULL}, inferred from
-\code{cont_fit}'s response when unambiguous.}
+\item{y_var}{For \code{type = "dependent_ae"}, the name of the outcome variable in
+\code{ice_fit}. Found automatically if \code{ice_fit} and \code{cont_fit} use the same name.}
 
-\item{n_quad}{Positive integer number of Gauss-Legendre quadrature points
-for \code{type = "dependent_ae"}. Defaults to \code{24L}.}
+\item{n_quad}{For \code{type = "dependent_ae"}, the number of points for numerical
+integration.}
 }
 \value{
-An S3 object of class \code{"two_part_responder"}.
+An object of class \code{two_part_responder}, with methods for \code{predict()},
+\code{coef()}, \code{vcov()} and \code{summary()}.
 }
 \description{
-Combines a fitted intercurrent-event (ICE) probability model \code{ice_fit} with
-a continuous outcome \code{\link[=cppo]{cppo()}} fit \code{cont_fit} to estimate the composite
-responder probability \eqn{P(Y \le c \land D = 0 \mid R, X_0)}, where
-\eqn{D = 1} indicates an intercurrent event (treatment failure /
-non-responder) and \eqn{D = 0} indicates ICE-free status.
+Use this when success means reaching the cutoff \emph{without} some event, such as
+rescue medication, dropout or a side effect. The function combines a model for
+the event with a \code{\link[=cppo]{cppo()}} model for the outcome. The result works with
+\code{marginaleffects::avg_predictions()} and \code{avg_comparisons()}.
 }
 \details{
-Two factorization strategies are supported:
+There are two ways to combine the models:
 \itemize{
-\item \code{"ltfu"} (loss-to-follow-up / baseline-covariate factorization):
-\deqn{P(Y \le c \land D = 0 \mid R, X_0) = P(D = 0 \mid R, X_0)\, F_Y(c \mid D = 0, R, X_0),}
-where \code{ice_fit} models \eqn{P(D = 1 \mid R, X_0)} on all subjects and
-\code{cont_fit} models \eqn{Y \mid D = 0, R, X_0}.
-\item \code{"dependent_ae"} (outcome-dependent adverse-event / rescue factorization):
-\deqn{P(Y \le c \land D = 0 \mid R, X_0) = \int_{-\infty}^{c} P(D = 0 \mid Y = y, R, X_0)\, dF_Y(y \mid R, X_0),}
-evaluated via \code{n_quad}-point Gauss-Legendre quadrature over \verb{[L_knot, c]}
-plus exact boundary mass at \code{L_knot}.
+\item \code{type = "ltfu"}: for events after which the outcome is missing or no longer
+relevant, such as rescue medication or dropout. Fit \code{cont_fit} to the patients
+\strong{without} the event.
+\item \code{type = "dependent_ae"}: for events that are related to the outcome itself, such
+as hypoglycemia when blood sugar gets too low. The outcome must be known for
+everyone. Fit \code{cont_fit} to \strong{all} patients and include the outcome as a
+predictor in \code{ice_fit}.
 }
 
-The returned \code{"two_part_responder"} object implements the full S3 contract
-(\code{coef}, \code{vcov}, \code{predict}, \code{model.frame}, \code{terms}, \code{formula}, \code{nobs},
-\code{print}, \code{summary}) plus \code{insight} and \code{marginaleffects} delayed S3 methods,
-so \code{marginaleffects::avg_comparisons(tp, variables = "trt")} works directly
-with joint block-diagonal uncertainty propagation.
+With event \eqn{D} and outcome \eqn{Y}, the success probability is computed as
+\deqn{P(D = 0 \mid x)\, P(Y \le c \mid D = 0, x)}
+for \code{"ltfu"} and as
+\deqn{\int_{-\infty}^c P(D = 0 \mid Y = y, x)\, dF(y \mid x)}
+for \code{"dependent_ae"}.
+
+If success means being \emph{above} a cutoff, reverse the sign of the outcome in both
+models and use the negative cutoff.
+}
+\section{Limitations}{
+
+\itemize{
+\item Clustered standard errors are not available. \code{vcov = ~site} in
+\code{avg_comparisons()} is ignored without a warning.
+\item Avoid \code{type = "dependent_ae"} with a \code{cont_fit} that uses a \code{window}.
+}
+}
+
+\examples{
+# Success: HbA1c of 7.0 or lower without rescue medication
+event <- glm(rescue ~ arm + baseline, family = binomial, data = diabetes_trial)
+outcome <- cppo(
+  hba1c ~ arm + baseline,
+  data = subset(diabetes_trial, rescue == 0),
+  cutoff = 7
+)
+success <- two_part_responder(event, outcome, type = "ltfu")
+
+if (requireNamespace("marginaleffects", quietly = TRUE)) {
+  marginaleffects::avg_comparisons(success, variables = "arm")
+}
+
+# Success: HbA1c of 7.0 or lower without hypoglycemia
+event <- glm(hypo ~ arm + baseline + hba1c, family = binomial, data = diabetes_trial)
+outcome <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+success <- two_part_responder(event, outcome, type = "dependent_ae")
+
+if (requireNamespace("marginaleffects", quietly = TRUE)) {
+  marginaleffects::avg_comparisons(success, variables = "arm")
+}
+}
+\seealso{
+\code{vignette("composite-endpoints")} for a worked example,
+\code{vignette("composite-theory")} for derivations, \code{\link[=tmle_responder]{tmle_responder()}} for a check.
 }

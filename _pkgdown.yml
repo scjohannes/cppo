@@ -1,96 +1,119 @@
 url: https://scjohannes.github.io/cppo/
+
 template:
   bootstrap: 5
 
 home:
-  title: cppo — Continuous Partial Proportional Odds Models
+  title: "cppo: responder analyses that use the measured outcome"
   description: >
-    Generalize logistic regression to continuous outcomes: sharper responder
-    probabilities and treatment comparisons at any cutoff without assuming
-    normality, plus detection-limit censoring, local windows, smooth terms,
-    random intercepts, and intercurrent-event models. Note: vibe-coded
-    (AI-assisted) package.
+    Estimate how many patients reach a target without turning the measurement
+    into yes or no. An R package for continuous outcomes, with support for
+    detection limits, composite endpoints and multicenter studies.
 
 footer:
   structure:
     left: developed_by
-    right: vibe_coded
+    right: notice
   components:
-    vibe_coded: >
-      <strong>Vibe-coded (AI-assisted) software:</strong> independently review
-      and validate before use in regulated clinical submissions.
+    notice: >
+      Vibe-coded (AI-assisted) software. Validate it before use in regulatory
+      submissions.
 
 navbar:
   structure:
-    left: [intro, reference, articles]
-    right: [search]
+    left: [intro, guides, statisticians, technical, reference, news]
+    right: [search, github]
   components:
-    articles:
-      text: Articles
+    guides:
+      text: Guides
       menu:
-        - text: "1. Get Started: From Logistic Regression to cppo"
-          href: articles/getting-started.html
-        - text: "2. Detection Limits & Focusing Around Your Cutoff"
-          href: articles/window-censoring.html
-        - text: "3. Dropouts, Adverse Events & Composite Responders"
-          href: articles/intercurrent-events.html
-        - text: "-------"
-        - text: "4. Under the Hood: Math, Splines, Penalties & 2D Smooths"
-          href: articles/model-parameterization.html
+        - text: When the effect differs across cutoffs
+          href: articles/varying-odds-ratios.html
+        - text: Detection limits, ranges and rounding
+          href: articles/detection-limits.html
+        - text: Composite endpoints
+          href: articles/composite-endpoints.html
+        - text: Covariates and study sites
+          href: articles/covariates-and-sites.html
+        - text: Planning and reporting
+          href: articles/planning-and-reporting.html
+    statisticians:
+      text: For statisticians
+      menu:
+        - text: cppo for statisticians
+          href: articles/statistical-overview.html
+        - text: Simulation study
+          href: articles/simulation-study.html
+    technical:
+      text: Technical
+      menu:
+        - text: Model and likelihood
+          href: articles/model-and-likelihood.html
+        - text: Penalties and inference
+          href: articles/penalties-and-inference.html
+        - text: "Composite endpoints: theory"
+          href: articles/composite-theory.html
 
 articles:
-  - title: Applied Guides
+  - title: Guides
     desc: >
-      Start here if you know logistic regression and want to analyze continuous
-      or threshold-based outcomes right away. Each guide leads with plain-language
-      intuition and practical R code, and puts the mathematical and technical
-      details in a dedicated section at the end.
-    navbar: ~
-    contents:
-      - getting-started
-      - window-censoring
-      - intercurrent-events
-
-  - title: Mathematical & Technical Deep Dive
-    desc: >
-      Open the hood on how cppo guarantees non-crossing probability curves,
-      penalizes non-proportional odds deviations, chooses smoothness with
-      Laplace-REML, and builds 2D smooth surfaces.
-    navbar: ~
-    contents:
-      - model-parameterization
-
-reference:
-  - title: Fitting Models
-    desc: >
-      Fit continuous logistic-style responder models and optionally adjust
-      numerical solver and penalty settings.
+      For anyone who can fit a logistic regression in R. Read the first one, then
+      pick what matches your study.
     contents:
       - cppo
-      - cppo_control
+      - varying-odds-ratios
+      - detection-limits
+      - composite-endpoints
+      - covariates-and-sites
+      - planning-and-reporting
 
-  - title: Censored & Binned Outcomes
+  - title: For statisticians
     desc: >
-      Represent measurements below or above lab detection limits, or recorded
-      only as ranges, without discarding or imputing data.
+      What is estimated, what is assumed, how much there is to gain, and when the
+      method fails.
     contents:
+      - statistical-overview
+      - simulation-study
+
+  - title: Technical documentation
+    desc: >
+      Formulas and algorithms, for checking or extending the method.
+    contents:
+      - model-and-likelihood
+      - penalties-and-inference
+      - composite-theory
+
+reference:
+  - title: Fit a model
+    contents:
+      - cppo
       - cens_y
 
-  - title: Predictions, Uncertainty & Site Effects
+  - title: Use a model
     desc: >
-      Compute responder probabilities, means, and medians; extract model-based,
-      uncertainty-adjusted, or cluster-robust standard errors; and inspect
-      estimated site-level random intercepts.
+      For risk differences and other comparisons, use avg_comparisons() from the
+      marginaleffects package.
     contents:
       - predict.cppo
-      - vcov.cppo
       - coef.cppo
+      - vcov.cppo
       - cppo_ranef
 
-  - title: Dropouts, Adverse Events & Sensitivity Checks
-    desc: >
-      Estimate composite responder rates when dropouts or side effects count as
-      non-response, and run a doubly robust sensitivity check at your cutoff.
+  - title: Composite endpoints and checks
     contents:
       - two_part_responder
       - tmle_responder
+
+  - title: Example data
+    contents:
+      - diabetes_trial
+
+  - title: Advanced settings
+    contents:
+      - cppo_control
+
+redirects:
+  - ["articles/getting-started.html", "articles/cppo.html"]
+  - ["articles/window-censoring.html", "articles/detection-limits.html"]
+  - ["articles/intercurrent-events.html", "articles/composite-endpoints.html"]
+  - ["articles/model-parameterization.html", "articles/model-and-likelihood.html"]

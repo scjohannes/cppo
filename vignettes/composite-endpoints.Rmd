@@ -1,0 +1,271 @@
+---
+title: "Composite endpoints"
+description: >
+  Success means reaching the target without rescue medication, dropout or a side
+  effect. Combine two simple models to estimate it.
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Composite endpoints}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+source("_common.R")
+```
+
+In many trials, reaching the target is not enough. A patient whose HbA1c fell below 7.0%
+because a second drug was added has not succeeded on the study drug. Neither has one
+who got there at the price of repeated hypoglycemia. So success is defined as *on target
+and without the event*.
+
+The usual analysis codes this as yes or no and runs a logistic regression. That is
+valid, but it discards the measured values again. Here you will combine a model for the
+event with a `cppo` model for the measurement and get the success rate from both.
+
+The page assumes you have read [Get started with cppo](cppo.html).
+
+## First, what kind of event is it?
+
+There are two ways to put the models together. Which one to use depends on a question
+about your event:
+
+> **Is the measurement still meaningful in patients who had the event?**
+
+| | Example | Approach |
+|---|---|---|
+| **No.** After the event the value is missing, or no longer reflects the study drug. | Rescue medication, dropout, death | `"ltfu"`: model the measurement in patients *without* the event |
+| **Yes.** Everybody is measured, and the value means the same with or without the event. | Hypoglycemia when lowering blood sugar, bleeding when thinning blood | `"dependent_ae"`: model the measurement in *everybody*, and the event given the measurement |
+
+The argument values are short for "loss to follow-up" and "dependent adverse event". Do not read too much into the names. The question above is what counts.
+
+**Always write out `type`, and check which patients went into each model.** The function cannot
+tell whether they match your event. A mismatch gives a wrong result without a warning.
+
+## Rescue medication
+
+```{r load, message = FALSE}
+library(cppo)
+library(marginaleffects)
+
+with(diabetes_trial, tapply(rescue, arm, mean))
+```
+
+More patients needed rescue medication on control than on the drug. Success means an
+HbA1c of 7.0% or lower *and* no rescue medication. It takes two things to succeed:
+
+1. avoid rescue medication, and
+2. having avoided it, reach the target.
+
+Each step gets its own model. The first is an ordinary logistic regression in all
+patients, with the event coded as 1. The second is a `cppo` model in the patients who
+did not have the event:
+
+```{r rescue-models}
+event_model <- glm(rescue ~ arm + baseline, family = binomial, data = diabetes_trial)
+
+outcome_model <- cppo(
+  hba1c ~ arm + baseline,
+  data = subset(diabetes_trial, rescue == 0),
+  cutoff = 7
+)
+```
+
+`two_part_responder()` puts them together. For each patient it multiplies the two
+probabilities:
+
+```{r rescue-combine}
+success <- two_part_responder(event_model, outcome_model, type = "ltfu")
+
+avg_predictions(success, variables = "arm")
+avg_comparisons(success, variables = "arm")
+```
+
+```{r rescue-numbers, include = FALSE}
+a_res <- avg_comparisons(success, variables = "arm")
+d <- diabetes_trial
+d$yes <- as.integer(d$hba1c <= 7 & d$rescue == 0)
+a_res_glm <- avg_comparisons(glm(yes ~ arm + baseline, family = binomial, data = d), variables = "arm")
+```
+
+The result covers **all 500 randomized patients**, even though the second model saw only
+those without rescue medication. The uncertainty of both models is included.
+
+For comparison, logistic regression on the yes/no endpoint:
+
+```{r rescue-glm}
+diabetes_trial$success <- with(diabetes_trial, as.integer(hba1c <= 7 & rescue == 0))
+
+avg_comparisons(
+  glm(success ~ arm + baseline, family = binomial, data = diabetes_trial),
+  variables = "arm"
+)
+```
+
+Both answer the same question. The standard error is `r pp(a_res$std.error)` points
+instead of `r pp(a_res_glm$std.error)`.
+
+**Do not stop at the second model.** On its own, `outcome_model` compares patients who
+did well enough to avoid rescue medication. That is no longer a randomized comparison,
+and it ignores the patients the drug kept off rescue medication.
+
+### Dropout
+
+If leaving the study counts as failure, the same recipe applies. The outcome of those who
+left can be missing, because it is never used. With `trial` standing for your own data:
+
+```{r dropout, eval = FALSE}
+trial$failed <- as.integer(trial$rescue == 1 | is.na(trial$hba1c))
+
+event_model <- glm(failed ~ arm + baseline, family = binomial, data = trial)
+outcome_model <- cppo(hba1c ~ arm + baseline, data = subset(trial, failed == 0), cutoff = 7)
+
+success <- two_part_responder(event_model, outcome_model, type = "ltfu")
+avg_comparisons(success, variables = "arm")
+```
+
+As the first line shows, several events can be merged into one. And note what this does:
+it *defines* dropouts as failures. If you wonder how they would have fared had they
+stayed, that is a question about missing data, and a different one.
+
+## Hypoglycemia
+
+Now define success as an HbA1c of 7.0% or lower without a hypoglycemic event. This is a
+different kind of problem:
+
+```{r hypo-rates}
+# How often did the event occur, below and above the target?
+with(diabetes_trial, tapply(hypo, list(arm = arm, on_target = hba1c <= 7), mean))
+```
+
+The event is more common in patients who reach the target, above all on the drug. And the drug
+brings more patients to the target. Benefit and harm are tied together,
+and the analysis has to respect that.
+
+HbA1c was measured in everyone and means the same with or without the event. So the
+`cppo` model uses all patients, and the event model includes HbA1c as a predictor:
+
+```{r hypo-models}
+event_model <- glm(hypo ~ arm + baseline + hba1c, family = binomial, data = diabetes_trial)
+outcome_model <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+
+success <- two_part_responder(event_model, outcome_model, type = "dependent_ae")
+
+avg_comparisons(success, variables = "arm")
+```
+
+```{r hypo-numbers, include = FALSE}
+a_hyp <- avg_comparisons(success, variables = "arm")
+a_fit <- avg_comparisons(outcome_model, variables = "arm")
+naive <- two_part_responder(
+  glm(hypo ~ arm + baseline, family = binomial, data = diabetes_trial), outcome_model
+)
+a_naive <- avg_comparisons(naive, variables = "arm")
+```
+
+For each patient, the function goes through all HbA1c values up to 7.0, takes the chance
+of no event at each, and averages them according to how likely each value is.
+
+Without the safety requirement, the drug's advantage was `r pp(a_fit$estimate)` points.
+With it, `r pp(a_hyp$estimate)` points remain. Had we ignored the link and simply
+multiplied the chance of reaching the target by the overall chance of no event, we would
+have got `r pp(a_naive$estimate)` points, because that calculation spreads the events
+evenly over patients when they are in fact concentrated among those on target.
+
+### How much depends on the models?
+
+More than with rescue medication. The table above suggests that HbA1c matters more for the event
+on the drug than on control. Here is a model that allows for this, and the logistic regression on the
+yes/no endpoint:
+
+```{r hypo-sensitivity}
+event_model_2 <- glm(hypo ~ arm * hba1c + baseline, family = binomial, data = diabetes_trial)
+success_2 <- two_part_responder(event_model_2, outcome_model, type = "dependent_ae")
+avg_comparisons(success_2, variables = "arm")
+
+diabetes_trial$safe_success <- with(diabetes_trial, as.integer(hba1c <= 7 & hypo == 0))
+avg_comparisons(
+  glm(safe_success ~ arm + baseline, family = binomial, data = diabetes_trial),
+  variables = "arm"
+)
+```
+
+```{r hypo-sensitivity-numbers, include = FALSE}
+a_hyp2 <- avg_comparisons(success_2, variables = "arm")
+a_hyp_glm <- avg_comparisons(
+  glm(safe_success ~ arm + baseline, family = binomial, data = diabetes_trial), variables = "arm")
+```
+
+The estimates are `r pp(a_hyp$estimate)`, `r pp(a_hyp2$estimate)` and `r pp(a_hyp_glm$estimate)` points. The first
+two intervals exclude zero, the second only just, and the third does not. A reader of your paper should see
+all three. Which one is the main result, including the exact event model, has to be settled in the protocol.
+
+## Check against the observed successes
+
+Both approaches rely on models. The observed yes/no successes do not, so they make a
+useful cross-check. `tmle_responder()` takes the model-based estimate and corrects it
+until it agrees with the observed success rate in each arm:
+
+```{r tmle}
+check <- tmle_responder(success, trt = "arm")
+check
+```
+
+```{r tmle-numbers, include = FALSE}
+yard <- sqrt(check$se_tmle^2 - a_hyp$std.error^2)
+```
+
+The first row is the corrected estimate and the second the model-based one from before. `RD` is the risk
+difference, and `A=1` stands for the drug. You can ignore the rest of the output.
+
+The corrected estimate is about as imprecise as logistic regression, so it is not a
+replacement. What matters is the gap between the two: `r pp(check$diff_vs_plugin)`
+points here. Is that a lot? As a rough yardstick, the gap has a standard error of
+
+```{r yardstick}
+main <- avg_comparisons(success, variables = "arm")
+sqrt(check$se_tmle^2 - main$std.error^2)
+```
+
+So this gap is about `r sprintf("%.1f", abs(check$diff_vs_plugin) / yard)` times its
+standard error, which chance can easily produce. Twice or more would be a reason to go
+back to the models. In these simulated data, the true difference is 6.3 points, between
+the two estimates and closer to the model-based one.
+
+```{r tmle-glucose, include = FALSE}
+glu <- cppo(glucose ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+glu_check <- tmle_responder(glu, trt = "arm")
+glu_ratio <- abs(glu_check$diff_vs_plugin) /
+  sqrt(glu_check$se_tmle^2 - avg_comparisons(glu, variables = "arm")$std.error^2)
+```
+
+**A smaller gap does not prove the models right.** With a few hundred patients, the check can miss errors
+of several points. For [glucose](varying-odds-ratios.html), where we know that the default model is wrong,
+the gap is `r pp(abs(glu_check$diff_vs_plugin))` points but only `r sprintf("%.1f", glu_ratio)` standard errors. So
+also ask whether the gap would matter clinically.
+
+## Choosing the analysis
+
+- **Settle the definition first.** Which events count as failure is a clinical decision
+  that belongs in the protocol. In the language of the ICH E9(R1) guideline on estimands,
+  this page is about the *composite strategy* for intercurrent events.
+- **If both approaches are possible**, because everyone was measured and the values remain
+  meaningful, both estimate the same quantity, and each is valid if its own two models fit. `"dependent_ae"` uses more data. `"ltfu"` needs no model of
+  how the event depends on the measurement.
+- **If the event is rare**, keep the event model small. A common rule is to have at least
+  ten events per coefficient.
+- **If only one or two patients had the event**, use the logistic regression on the yes/no
+  endpoint, or a simple comparison of proportions.
+
+## Good to know
+
+- The combined model works with `avg_predictions()` and `avg_comparisons()`, including
+  risk ratios and subgroups.
+- `non_po` works in the outcome model for both types. `window` works with `"ltfu"`. Avoid
+  it with `"dependent_ae"`, where the model needs to know the actual low values.
+- **If success means being *above* a cutoff**, reverse the sign first. Create
+  `neg_y <- -y`, use it in both models, and set `cutoff = -c`.
+- Standard errors that allow for patients being clustered within hospitals are not
+  available for combined models. Asking `avg_comparisons()` for `vcov = ~site` currently
+  returns the ordinary standard errors *without a warning*.
+- Derivations are in [Composite endpoints: theory](composite-theory.html).

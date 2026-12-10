@@ -1,155 +1,87 @@
 # cppo
 
-> **Important Notice — Vibe-Coded Software**
->
-> This R package was developed through AI-assisted ("vibe-coded") engineering.
-> While it includes an independent plain-R mathematical oracle, extensive
-> numerical parity tests, invariant matrices, and CRAN-style checks, **you
-> should independently review, audit, and validate all code and statistical
-> outputs before relying on `cppo` in regulated clinical submissions or
-> high-stakes analyses.**
+**Estimate how many patients reach a target, using what you measured instead of a yes or no.**
 
-## Why `cppo`?
+Many studies measure a number and report a percentage: the share of patients with an
+HbA1c of 7.0% or lower, a blood pressure below 130, a pain score under 4. The usual
+analysis turns each measurement into yes or no and fits a logistic regression. That
+treats a patient who just missed the target like one who was nowhere near it.
 
-In applied research and clinical trials, we often measure a **continuous
-outcome** (like systolic blood pressure, a lab biomarker, or a pain score), but
-report a **responder analysis** at a meaningful threshold — for example, *"what
-percentage of patients achieved systolic blood pressure $\le 130\text{ mmHg}$?"*
+![Top: the HbA1c of 500 patients by treatment arm. Bottom: the same patients reduced to responder or non-responder.](man/figures/README-measured.png)
 
-The standard approach is to turn the continuous measurement into a `0/1`
-indicator (`y <= 130`) and fit a **logistic regression**:
+`cppo` answers the same question from the measurements themselves, which usually gives a
+more precise result. There is no need to assume a normal distribution or to transform
+skewed outcomes.
 
-$$\operatorname{logit}\, P(Y \le 130 \mid x) = \alpha + \beta_1\,\text{trt} + \beta_2\,x_0.$$
+## Example
 
-That works, but dichotomizing throws away how far above or below 130 each
-patient actually is: a patient at `129 mmHg` and a patient at `95 mmHg` look
-identical to `glm()`. Throwing away that ordering information produces wider
-confidence intervals and lower statistical power.
+If you can fit a logistic regression in R, you can use `cppo`. The package includes a
+simulated trial with 500 patients. How many more reach the target on the drug?
 
-**`cppo` generalizes logistic regression so it runs at every possible cutoff $y$
-at the same time:**
+```r
+library(cppo)
+library(marginaleffects)
 
-$$\operatorname{logit}\, P(Y \le y \mid x) = \alpha(y) + \beta_1\,\text{trt} + \beta_2\,x_0.$$
+# Usual: yes/no outcome
+fit_glm <- glm(hba1c <= 7 ~ arm + baseline, family = binomial, data = diabetes_trial)
+avg_comparisons(fit_glm, variables = "arm")
 
-Here $\alpha(y)$ is a smooth, strictly increasing curve across cutoffs $y$
-(so probabilities always increase smoothly from 0 to 1 and never cross
-backward). From a single `cppo()` fit, you get:
+# cppo: measured outcome, with the target as cutoff
+fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+avg_comparisons(fit, variables = "arm")
+```
 
-- **Sharper responder estimates at your cutoff** (`cutoff = 130`) — often with
-  **30%–70% more effective sample size** than binary logistic regression,
-  without assuming the data follow a bell curve (Normal distribution).
-- **Direct responder comparisons** — risk differences (RD), risk ratios (RR),
-  and odds ratios (OR) with confidence intervals via `marginaleffects`.
-- **Flexible odds ratios when needed** — if a treatment's odds ratio is *not*
-  constant across cutoffs (for example, it also narrows the spread of outcomes
-  or works differently in severe cases), adding `non_po = ~ trt` lets the
-  odds ratio vary smoothly across $y$ while guarding against overfitting.
-- **Full-distribution summaries** — conditional means, medians, quantiles, and
-  responder probabilities at any other cutoff, all from the same model.
+| | More patients at target on the drug | 95% CI |
+|---|---|---|
+| Logistic regression | 12.2 percentage points | 4.5 to 20.0 |
+| `cppo` | 14.0 percentage points | 8.1 to 19.9 |
+
+**The extra precision is not free.** It comes from assuming that the drug has the same odds
+ratio at every cutoff (*proportional odds*). If that is wrong, the estimate can be
+biased. The documentation shows how to check the assumption and how to relax it.
 
 ## Installation
 
 ```r
-# Install from GitHub
+# install.packages("remotes")
 remotes::install_github("scjohannes/cppo")
+install.packages(c("marginaleffects", "ggplot2")) # used in the guides
 ```
 
-## Quick Start: From `glm()` to `cppo()`
+The package contains C++ code. On Windows you need
+[Rtools](https://cran.r-project.org/bin/windows/Rtools/), and on macOS the Xcode command
+line tools.
 
-If you know how to fit a logistic regression in R, you already know most of the
-`cppo()` syntax:
+## What it handles
 
-```r
-library(cppo)
+| Your situation | In `cppo` | Guide |
+|---|---|---|
+| A target on a continuous outcome | `cppo(y ~ arm + baseline, cutoff = 7)` | [Get started](https://scjohannes.github.io/cppo/articles/cppo.html) |
+| The effect may differ between mild and severe cases | `non_po = ~arm` | [When the effect differs across cutoffs](https://scjohannes.github.io/cppo/articles/varying-odds-ratios.html) |
+| Results such as "<5" or "10 to 20" | `cens_y(lower, upper) ~ ...` | [Detection limits, ranges and rounding](https://scjohannes.github.io/cppo/articles/detection-limits.html) |
+| Rescue medication, dropout or side effects count as failure | `two_part_responder()` | [Composite endpoints](https://scjohannes.github.io/cppo/articles/composite-endpoints.html) |
+| Several hospitals, curved covariate effects, subgroups | Random intercepts, `s(age)` | [Covariates and study sites](https://scjohannes.github.io/cppo/articles/covariates-and-sites.html) |
+| Writing the protocol or the paper | | [Planning and reporting](https://scjohannes.github.io/cppo/articles/planning-and-reporting.html) |
 
-set.seed(42)
-n <- 300
-df <- data.frame(
-  trt  = rbinom(n, 1, 0.5),
-  x0   = rnorm(n),
-  site = factor(sample(paste0("S", 1:10), n, replace = TRUE))
-)
-df$y    <- 132 - 4 * df$trt + 5 * df$x0 + rnorm(n, sd = 8)
-df$resp <- as.integer(df$y <= 130)
+**For statisticians:** [cppo for statisticians](https://scjohannes.github.io/cppo/articles/statistical-overview.html)
+covers the estimand, efficiency, assumptions and related methods. A
+[simulation study](https://scjohannes.github.io/cppo/articles/simulation-study.html) shows how
+much there is to gain and when the method fails.
 
-# Familiar binary logistic regression (only uses whether y <= 130)
-fit_glm <- glm(resp ~ trt + x0, data = df, family = binomial())
+**Technical documentation:**
+[model and likelihood](https://scjohannes.github.io/cppo/articles/model-and-likelihood.html),
+[penalties and inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.html),
+[composite endpoints: theory](https://scjohannes.github.io/cppo/articles/composite-theory.html).
 
-# 1. Continuous proportional odds model using all continuous values of y
-fit_po <- cppo(y ~ trt + x0, data = df, cutoff = 130)
+## Status
 
-# 2. Allow the treatment odds ratio to vary across y (partial proportional odds)
-fit_npo <- cppo(y ~ trt + x0, non_po = ~ trt, data = df, cutoff = 130)
+`cppo` is new and was vibe-coded, that is, written with extensive help from AI. Its numerical
+core is tested against a separate implementation in plain R and against `rms::orm()`. Review
+and validate it yourself before you use it where mistakes are costly, above all in regulatory
+submissions.
 
-# 3. Borrow continuous information only inside a local window around 130
-#    (protects the cutoff from extreme outliers or strange tails)
-fit_win <- cppo(
-  y ~ trt + x0,
-  non_po = ~ trt,
-  data = df,
-  cutoff = 130,
-  window = c(120, 140)
-)
-
-# 4. Population-level responder Risk Difference at y <= 130
-if (requireNamespace("marginaleffects", quietly = TRUE)) {
-  marginaleffects::avg_comparisons(fit_npo, variables = "trt")
-}
-```
-
-> **Sign convention matches logistic regression on `y <= cutoff`:** a positive
-> coefficient means **higher odds of achieving $Y \le y$** (for example, lower
-> blood pressure and a higher responder rate).
-
-## What `cppo` Can Do
-
-- **Constant or varying odds ratios**: Start with a constant odds ratio across
-  all cutoffs (`non_po = NULL`, strict proportional odds), or let selected
-  variables vary smoothly across $y$ (`non_po = ~ trt`). Smoothness is chosen
-  automatically by Laplace-REML with uncertainty-adjusted standard errors, or
-  fixed in advance for pre-specified clinical trial plans (`non_po_sp = 2.0`).
-- **Protect your cutoff from extreme tails**: `window = c(L, U)` uses exact
-  values inside `[L, U]` and treats measurements outside the window simply as
-  `<= L` or `>= U`, shielding your cutoff estimate from extreme tail behavior.
-- **Detection limits and binned measurements**: Natively handles exact,
-  below-limit (left-censored), above-limit (right-censored), and range
-  (interval-censored) outcomes via `cens_y()`, `survival::Surv()`, or
-  `rms::Ocens()`.
-- **Curved covariate effects**: Add nonlinear covariate curves with
-  `s(age, k = 6)` in the main formula — or inside `non_po` for a smooth 2D
-  surface across both covariate and outcome — without masking `mgcv::s()`.
-- **Multi-center and clustered studies**: Account for study sites or repeated
-  measurements using cluster-robust standard errors (`vcov(fit, cluster = ~ site)`)
-  or Gaussian random intercepts (`y ~ trt + x0 + (1 | site)`).
-- **Dropouts and disqualifying side effects**: Combine a continuous `cppo`
-  model with a dropout or adverse-event model via `two_part_responder()`, and
-  double-check bias at your cutoff with `tmle_responder()`.
-- **Native `marginaleffects` and `insight` support**: Compute marginal
-  responder rates, risk differences, risk ratios, and odds ratios with
-  `avg_predictions()` and `avg_comparisons()`.
-
-## Learning Path (Articles)
-
-The guides start from plain logistic regression and gradually introduce more
-advanced topics and mathematical details:
-
-1. **Get Started: From Logistic Regression to `cppo`**
-   (`vignette("getting-started")`) — Start here. Walks through a complete
-   applied analysis from `glm()` to `cppo()`, responder comparisons, flexible
-   odds ratios, smooth curves, and multi-center sites.
-2. **Detection Limits & Focusing Around Your Cutoff**
-   (`vignette("window-censoring")`) — How to handle censored/binned lab values,
-   protect your cutoff with `window = c(L, U)`, and quantify precision gains
-   over binary `glm()`.
-3. **Dropouts, Adverse Events, and Composite Responders**
-   (`vignette("intercurrent-events")`) — How to avoid bias when dropouts or
-   side effects count as non-response, using right-censoring,
-   `two_part_responder()`, and `tmle_responder()`.
-4. **Under the Hood: Math, Splines, Penalties, and 2D Smooths**
-   (`vignette("model-parameterization")`) — The full mathematical formulation
-   with interactive visuals covering monotone I-splines, Ridge + Roughness
-   penalties, Laplace-REML, Wood (2016) standard errors, and 2D tensor smooths.
+Please report problems at <https://github.com/scjohannes/cppo/issues>.
 
 ## License
 
-MIT License (see `LICENSE`).
+MIT

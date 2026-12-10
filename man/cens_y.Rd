@@ -2,28 +2,44 @@
 % Please edit documentation in R/censoring.R
 \name{cens_y}
 \alias{cens_y}
-\title{Construct a censored continuous outcome vector}
+\title{Describe outcomes with detection limits or ranges}
 \usage{
 cens_y(lower, upper = lower)
 }
 \arguments{
-\item{lower}{Numeric vector of lower bounds. Use \code{-Inf} for left-censored
-observations and \code{NA} (in both \code{lower} and \code{upper}) for
-missing observations.}
-
-\item{upper}{Numeric vector of upper bounds (defaults to \code{lower} for
-exact observations). Use \code{Inf} for right-censored observations.}
+\item{lower, upper}{Numeric vectors with the lowest and highest possible value
+for each observation. If \code{upper} is omitted, all values are exact.}
 }
 \value{
-An object of class \code{"cppo_cens"} (a 2-column numeric matrix
-with columns \code{"lower"} and \code{"upper"}).
+An object of class \code{cppo_cens}, a two-column matrix that can be used on
+the left-hand side of a \code{\link[=cppo]{cppo()}} formula or stored in a data frame.
 }
 \description{
-Creates an S3 vector of class \code{"cppo_cens"} representing exact,
-left-censored, right-censored, interval-censored, or uninformative
-observations for use on the left-hand side of a \code{cppo()} formula.
+Some results are not single numbers: "<5" from an analyzer that cannot measure
+lower, ">300", or "between 10 and 20". \code{cens_y()} describes each result by the
+lowest and highest value it could stand for. Use it as the outcome in \code{\link[=cppo]{cppo()}}.
+}
+\details{
+\tabular{lll}{
+   Result \tab \code{lower} \tab \code{upper} \cr
+   23.4 \tab 23.4 \tab 23.4 \cr
+   <5 \tab \code{-Inf} \tab 5 \cr
+   >300 \tab 300 \tab \code{Inf} \cr
+   between 10 and 20 \tab 10 \tab 20 \cr
+   missing \tab \code{NA} \tab \code{NA} \cr
+}
 }
 \examples{
-y <- cens_y(c(110, -Inf, 140, 120, NA), c(110, 100, Inf, 130, NA))
-y
+cens_y(lower = c(23.4, -Inf, 300, 10), upper = c(23.4, 5, Inf, 20))
+
+# The urine test in the example trial is reported between 5 and 300
+trial <- diabetes_trial
+value <- suppressWarnings(as.numeric(trial$uacr))
+trial$lower <- ifelse(trial$uacr == "<5", -Inf, ifelse(trial$uacr == ">300", 300, value))
+trial$upper <- ifelse(trial$uacr == "<5", 5, ifelse(trial$uacr == ">300", Inf, value))
+
+cppo(cens_y(lower, upper) ~ arm + baseline, data = trial, cutoff = 30)
+}
+\seealso{
+\code{vignette("detection-limits")}
 }

@@ -178,31 +178,49 @@ cppo_vcov_oneway <- function(
   0.5 * (V + t(V))
 }
 
-#' Extract model coefficients from a cppo fit
+#' Coefficients of a cppo model
 #'
-#' Returns the named unconstrained parameter vector \eqn{\theta}.
+#' Returns all parameters of the model. The ones you are likely to want come first
+#' and carry the names of the covariates. A positive value means that lower
+#' outcomes are more likely. Exponentiate it to get an odds ratio. For variables in
+#' `non_po`, the coefficient is the log odds ratio at the cutoff.
 #'
-#' @param object A `"cppo"` object.
-#' @param ... Unused.
+#' Further entries describe smooth terms (`s(age).1`, ...), group effects
+#' (`re(site).S01`, ...), the shape of the outcome distribution (`eta.1`, ...) and
+#' departures from proportional odds (`npo:armdrug.1`, ...). They have no simple
+#' interpretation.
 #'
-#' @return A named numeric vector of length `object$P`.
+#' @param object A fitted [cppo()] model.
+#' @param ... Not used.
+#'
+#' @return A named numeric vector.
+#' @seealso [cppo_ranef()] for group effects, `vignette("model-and-likelihood")`
+#'   for the definition of each parameter.
+#' @examples
+#' fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+#' exp(coef(fit)["armdrug"]) # odds ratio
 #' @export
 coef.cppo <- function(object, ...) {
   object$coefficients
 }
 
-#' Extract Gaussian random-intercept estimates from a cppo fit
+#' Estimated group effects
 #'
-#' Returns the estimated random-intercept modes (BLUPs) and standard deviations
-#' (\eqn{\hat{\sigma}_g = \hat{\lambda}_{\text{re}, g}^{-1/2}}) for each
-#' `(1 | g)` or `re(g)` grouping factor in `object`.
+#' For models with random intercepts, such as `(1 | site)`, returns the estimated
+#' effect of each group on the log odds scale. Positive values mean that lower
+#' outcomes are more likely in that group than on average.
 #'
-#' @param object A `"cppo"` object.
-#' @param ... Unused.
+#' @param object A fitted [cppo()] model.
+#' @param ... Not used.
 #'
-#' @return A named list of named numeric vectors (one per grouping factor),
-#'   with attribute `"sd"` giving the estimated random-effect standard
-#'   deviations.
+#' @return A list with one named numeric vector per grouping variable. The
+#'   attribute `"sd"` holds the estimated standard deviations between groups.
+#' @seealso `vignette("covariates-and-sites")`
+#' @examples
+#' fit <- cppo(hba1c ~ arm + baseline + (1 | site), data = diabetes_trial, cutoff = 7)
+#' effects <- cppo_ranef(fit)
+#' sort(effects$site)
+#' attr(effects, "sd")
 #' @export
 cppo_ranef <- function(object, ...) {
   if (!inherits(object, "cppo")) {
@@ -211,37 +229,52 @@ cppo_ranef <- function(object, ...) {
   structure(object$ranef, sd = object$re_sd)
 }
 
-#' Extract variance-covariance matrix from a cppo fit
+#' Covariance matrix of a cppo model
 #'
-#' Computes the model-based, Wood (2016) unconditional (smoothing-parameter
-#' uncertainty adjusted), heteroskedasticity-consistent (`"HC0"`, `"HC1"`), or
-#' single-/multi-way cluster-robust (`"cluster"` or `cluster = ~ ...`)
-#' variance-covariance matrix on the unconstrained \eqn{\theta} scale.
+#' Returns the covariance matrix of the coefficients. To get robust or clustered
+#' standard errors for a risk difference, you do not need this function. Use the
+#' `vcov` argument of `marginaleffects::avg_comparisons()` instead, for example
+#' `vcov = ~site` or `vcov = "HC1"`.
 #'
-#' Robust and clustered estimators exclude zero-weight observations, subtract
-#' the exact analytic penalized score share \eqn{S_{\text{total}}(\lambda)\hat{\theta}/G}
-#' per represented sandwich unit, use the exact PSD Gram form
-#' \eqn{(U V_b)^\top (U V_b)}, and support Cameron-Gelbach-Miller (2011)
-#' multi-way clustering via inclusion-exclusion with optional PSD eigenvalue
-#' flooring (`fix = TRUE`).
+#' @param object A fitted [cppo()] model.
+#' @param type Which matrix to return:
+#'   * `"model"`: the usual model-based one.
+#'   * `"unconditional"`: model-based, with an allowance for having estimated the
+#'     amount of smoothing (Wood, Pya and Säfken 2016).
+#'   * `"HC0"`, `"HC1"`: robust (sandwich) versions. `"HC1"` includes a small-sample
+#'     correction.
+#'   * `"cluster"`: the same as `"HC0"` with `cluster`.
 #'
-#' @param object A `"cppo"` object.
-#' @param type Variance estimator type: `NULL` (defaults to `"HC0"` when
-#'   `cluster` is supplied, else `"unconditional"` when any smoothing parameter
-#'   was estimated by REML, else `"model"`), `"unconditional"`, `"model"`,
-#'   `"HC0"`, `"HC1"`, or `"cluster"`.
-#' @param cluster Optional clustering specification: a vector of length
-#'   `nrow(model.frame(object))`, a one-sided formula (`~ id` or multi-way
-#'   `~ site + physician`), column name(s) in `object$data`, or a
-#'   list/data.frame of cluster vectors.
-#' @param cadjust Logical; whether to apply the cluster finite-sample factor
-#'   \eqn{G / (G - 1)}. Defaults to `!is.null(cluster)`.
-#' @param fix Logical; for multi-way clustering (`K >= 2`), floor any negative
-#'   eigenvalues arising from inclusion-exclusion subtraction at `0` so the
-#'   resulting matrix is guaranteed positive semi-definite. Defaults to `TRUE`.
-#' @param ... Unused.
+#'   The default is `"HC0"` if `cluster` is given. Otherwise it is
+#'   `"unconditional"` if any smoothing parameter was estimated and `"model"` if
+#'   not.
+#' @param cluster Groups of observations that may be correlated, as a formula
+#'   (`~ site`), a vector, or column names of the data. With several variables
+#'   (`~ site + physician`), multiway clustering is used (Cameron, Gelbach and
+#'   Miller 2011).
+#' @param cadjust Whether to multiply by \eqn{G / (G - 1)}, where \eqn{G} is the
+#'   number of groups. On by default if `cluster` is given.
+#' @param fix Whether to set negative eigenvalues to zero, which can occur with
+#'   multiway clustering.
+#' @param ... Not used.
 #'
-#' @return A symmetric named numeric matrix of dimension `P x P`.
+#' @return A matrix with one row and column per coefficient.
+#' @references
+#' Cameron AC, Gelbach JB, Miller DL (2011). Robust inference with multiway
+#' clustering. *Journal of Business & Economic Statistics* 29:238-249.
+#' \doi{10.1198/jbes.2010.07136}
+#'
+#' Wood SN, Pya N, Säfken B (2016). Smoothing parameter and model selection for
+#' general smooth models. *Journal of the American Statistical Association*
+#' 111:1548-1563. \doi{10.1080/01621459.2016.1180986}
+#' @seealso `vignette("penalties-and-inference")`
+#' @examples
+#' fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+#'
+#' se <- function(...) sqrt(diag(vcov(fit, ...)))["armdrug"]
+#' se()
+#' se(type = "HC1")
+#' se(cluster = ~ site)
 #' @export
 vcov.cppo <- function(
   object,
@@ -372,30 +405,50 @@ vcov.cppo <- function(
   V
 }
 
-#' Predict from a fitted cppo model
+#' Predictions from a cppo model
 #'
-#' Computes conditional CDF, survival probability, domain expectation,
-#' conditional quantiles, or linear predictor values from a fitted `"cppo"`
-#' object without refitting.
+#' Predicts response probabilities, means or quantiles for individual patients. For
+#' averages over a study population and comparisons between groups, use
+#' `marginaleffects::avg_predictions()` and `avg_comparisons()`, which call this
+#' function and add confidence intervals.
 #'
-#' @param object A `"cppo"` object.
-#' @param newdata Optional data frame for prediction. When `NULL`, uses the
-#'   training design matrices.
-#' @param type Prediction target: `"cdf"` (default; `"prob"` and `"response"`
-#'   are aliases), `"survival"`, `"mean"`, `"quantile"`, or `"lp"`.
-#' @param cutoff Numeric scalar or vector of outcome thresholds for `"cdf"`,
-#'   `"survival"`, or `"prob"`. Defaults to `object$cutoff`.
-#' @param probs Numeric scalar or vector of probabilities in `(0, 1)` for
-#'   `type = "quantile"`. Defaults to `0.5`.
-#' @param re_form Optional random-effects prediction mode: `NULL` (default)
-#'   includes estimated random intercepts for known grouping levels (and `0`
-#'   for unseen levels); `NA` sets all random intercepts to `0`
-#'   (population-level conditional on \eqn{u = 0}).
-#' @param ... Unused.
+#' @param object A fitted [cppo()] model.
+#' @param newdata A data frame with the patients to predict for. By default, the
+#'   data used to fit the model.
+#' @param type What to predict:
+#'   * `"cdf"` (also `"prob"` or `"response"`): the probability of an outcome at or
+#'     below `cutoff`.
+#'   * `"survival"`: the probability of an outcome above `cutoff`.
+#'   * `"quantile"`: the value below which a fraction `probs` of outcomes falls. The
+#'     default is the median.
+#'   * `"mean"`: the mean outcome.
+#'   * `"lp"`: the linear predictor, for technical use.
+#' @param cutoff One or more cutoffs. By default, the one used in fitting.
+#' @param probs One or more probabilities between 0 and 1, for
+#'   `type = "quantile"`.
+#' @param re_form For models with random intercepts. `NULL` uses the estimated
+#'   effect of each group, and zero for groups not seen before. `NA` uses zero for
+#'   all groups.
+#' @param ... Not used.
 #'
-#' @return A plain numeric vector of length `nrow(newdata)` for scalar targets,
-#'   or a named numeric matrix when multiple `cutoff` or `probs` values are
-#'   supplied.
+#' @details
+#' The model knows nothing about the outcome outside the range it was observed in.
+#' * Probabilities stay constant beyond the smallest and largest observed value or
+#'   detection limit. Outside a `window` they are `NA`.
+#' * Quantiles that fall outside the range are `NA`.
+#' * Means count outcomes beyond a detection limit as being at the limit. They are
+#'   not available for models with a `window`.
+#'
+#' @return A numeric vector with one prediction per row, or a matrix with one column
+#'   per cutoff or probability if several were requested.
+#' @examples
+#' fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+#' patients <- data.frame(arm = c("control", "drug"), baseline = 8)
+#'
+#' predict(fit, patients) # chance of 7.0 or lower
+#' predict(fit, patients, cutoff = c(6.5, 7, 8))
+#' predict(fit, patients, type = "mean")
+#' predict(fit, patients, type = "quantile", probs = c(0.25, 0.5, 0.75))
 #' @export
 predict.cppo <- function(
   object,

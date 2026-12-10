@@ -165,40 +165,57 @@ cppo_observed_responder <- function(object, data, cutoff, ice_var = NULL) {
   S
 }
 
-#' One-Step TMLE Sensitivity Check for Responder Risk Difference
+#' Check a risk difference against the observed responders
 #'
-#' Performs a one-step logistic fluctuation targeted maximum likelihood
-#' estimation (TMLE) sensitivity check on the initial responder probability
-#' predictions \eqn{Q^0(r, X_0)} from a fitted [cppo()] or
-#' [two_part_responder()] model against the observed binary responder indicator
-#' \eqn{S_i = \mathbb{I}(Y_i \le c \land D_i = 0)}.
+#' Compares the risk difference from a [cppo()] or [two_part_responder()] model with
+#' one that is corrected to fit the observed yes/no responses. If the two differ by
+#' much more than chance would explain, the model is probably wrong at the cutoff.
 #'
-#' Targeting solves the efficient influence function (EIF) score equations at
-#' threshold `cutoff`, providing a zero-bias verification check against any
-#' parametric/semiparametric misspecification of the continuous outcome model.
-#' Note that TMLE targeting trades away the efficiency gain from borrowing
-#' continuous-outcome information across \eqn{Y} in exchange for doubly robust,
-#' asymptotically unbiased inference strictly at `cutoff`.
+#' The corrected estimate does not rely on proportional odds. In exchange, it loses
+#' the precision gained from the measured values and is about as precise as a
+#' logistic regression. Treat it as a check and not as a replacement.
 #'
-#' @param object A fitted `"cppo"` or `"two_part_responder"` object.
-#' @param trt Character string naming the binary treatment variable in `data`.
-#' @param cutoff Numeric scalar responder threshold. Defaults to
-#'   `object$cutoff`.
-#' @param data Optional data frame on which to perform targeting. Defaults to
-#'   `object$data`.
-#' @param ice_var Optional character string naming the binary intercurrent
-#'   event column (`1` = ICE occurred, `0` = ICE-free). Automatically inferred
-#'   for `"two_part_responder"` objects when available.
-#' @param ps_fit Optional fitted propensity score model supporting
-#'   `predict(ps_fit, newdata = data, type = "response")` for
-#'   \eqn{P(\text{trt} = 1 \mid X_0)}. When `NULL`, uses the empirical
-#'   treatment proportion (appropriate for randomized controlled trials).
+#' @param object A fitted [cppo()] or [two_part_responder()] model.
+#' @param trt Name of the treatment variable, which must have two values. The second
+#'   level is compared with the first.
+#' @param cutoff The cutoff. By default, the one used in `object`.
+#' @param data The data to use. By default, the data `object` was fitted to.
+#' @param ice_var Name of the event variable (1 = event) for composite endpoints.
+#'   Found automatically for [two_part_responder()] models.
+#' @param ps_fit For observational studies, a model for the probability of treatment
+#'   given covariates, such as `glm(treated ~ age, family = binomial)`. Not needed in
+#'   randomized trials with a constant allocation ratio.
 #'
-#' @return An S3 object of class `"tmle_responder"` containing the TMLE risk
-#'   difference (`rd_tmle`), EIF-based standard error (`se_tmle`), 95%
-#'   confidence interval (`ci_lower`, `ci_upper`), plug-in g-computation
-#'   estimate (`rd_plugin`), difference (`diff_vs_plugin`), arm-specific
-#'   estimates, fluctuation parameters (`epsilon`), and EIF vector (`eif_rd`).
+#' @details
+#' The method is targeted maximum likelihood estimation (TMLE, van der Laan and Rubin
+#' 2006) with one logistic update per treatment arm. In a randomized trial
+#' without missing outcomes, the corrected estimate is consistent even if `object` is
+#' misspecified. Its standard error assumes independent patients. With `ps_fit`,
+#' it is consistent if either `object` or `ps_fit` is correct.
+#'
+#' As a rough guide to the size of chance differences, the standard error of the
+#' difference is about `sqrt(se_tmle^2 - se_model^2)`, where `se_model` comes from
+#' `marginaleffects::avg_comparisons()`.
+#'
+#' Every patient must be known to be a responder or not. The function stops if a
+#' censored outcome could lie on either side of the cutoff.
+#'
+#' @return An object of class `tmle_responder`. Its most useful elements are
+#'   `rd_tmle`, `se_tmle`, `ci_lower` and `ci_upper` (the corrected risk difference
+#'   with its 95% confidence interval), `rd_plugin` (the estimate from `object`) and
+#'   `diff_vs_plugin` (corrected minus original).
+#' @references
+#' van der Laan MJ, Rubin D (2006). Targeted maximum likelihood learning.
+#' *International Journal of Biostatistics* 2(1). \doi{10.2202/1557-4679.1043}
+#' @seealso `vignette("composite-endpoints")`, `vignette("composite-theory")`
+#' @examples
+#' # One odds ratio fits HbA1c well ...
+#' fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+#' tmle_responder(fit, trt = "arm")
+#'
+#' # ... but not fasting glucose, where the gap is larger
+#' fit <- cppo(glucose ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+#' tmle_responder(fit, trt = "arm")
 #' @export
 tmle_responder <- function(
   object,
@@ -377,8 +394,9 @@ print.tmle_responder <- function(x, digits = max(3L, getOption("digits") - 3L), 
     sep = ""
   )
   cat(
-    "Note: TMLE targeting verifies zero bias strictly at cutoff = ", format(x$cutoff),
-    " by trading away the continuous-Y borrowing variance gain of CPPO.\n",
+    "Note: TMLE uses only responder status at cutoff = ", format(x$cutoff),
+    ", so it lacks the precision from continuous-Y borrowing.\n",
+    "A gap well beyond sampling noise suggests that the model is biased there.\n",
     sep = ""
   )
   invisible(x)

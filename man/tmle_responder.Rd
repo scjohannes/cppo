@@ -2,7 +2,7 @@
 % Please edit documentation in R/tmle.R
 \name{tmle_responder}
 \alias{tmle_responder}
-\title{One-Step TMLE Sensitivity Check for Responder Risk Difference}
+\title{Check a risk difference against the observed responders}
 \usage{
 tmle_responder(
   object,
@@ -14,44 +14,64 @@ tmle_responder(
 )
 }
 \arguments{
-\item{object}{A fitted \code{"cppo"} or \code{"two_part_responder"} object.}
+\item{object}{A fitted \code{\link[=cppo]{cppo()}} or \code{\link[=two_part_responder]{two_part_responder()}} model.}
 
-\item{trt}{Character string naming the binary treatment variable in \code{data}.}
+\item{trt}{Name of the treatment variable, which must have two values. The second
+level is compared with the first.}
 
-\item{cutoff}{Numeric scalar responder threshold. Defaults to
-\code{object$cutoff}.}
+\item{cutoff}{The cutoff. By default, the one used in \code{object}.}
 
-\item{data}{Optional data frame on which to perform targeting. Defaults to
-\code{object$data}.}
+\item{data}{The data to use. By default, the data \code{object} was fitted to.}
 
-\item{ice_var}{Optional character string naming the binary intercurrent
-event column (\code{1} = ICE occurred, \code{0} = ICE-free). Automatically inferred
-for \code{"two_part_responder"} objects when available.}
+\item{ice_var}{Name of the event variable (1 = event) for composite endpoints.
+Found automatically for \code{\link[=two_part_responder]{two_part_responder()}} models.}
 
-\item{ps_fit}{Optional fitted propensity score model supporting
-\code{predict(ps_fit, newdata = data, type = "response")} for
-\eqn{P(\text{trt} = 1 \mid X_0)}. When \code{NULL}, uses the empirical
-treatment proportion (appropriate for randomized controlled trials).}
+\item{ps_fit}{For observational studies, a model for the probability of treatment
+given covariates, such as \code{glm(treated ~ age, family = binomial)}. Not needed in
+randomized trials with a constant allocation ratio.}
 }
 \value{
-An S3 object of class \code{"tmle_responder"} containing the TMLE risk
-difference (\code{rd_tmle}), EIF-based standard error (\code{se_tmle}), 95\%
-confidence interval (\code{ci_lower}, \code{ci_upper}), plug-in g-computation
-estimate (\code{rd_plugin}), difference (\code{diff_vs_plugin}), arm-specific
-estimates, fluctuation parameters (\code{epsilon}), and EIF vector (\code{eif_rd}).
+An object of class \code{tmle_responder}. Its most useful elements are
+\code{rd_tmle}, \code{se_tmle}, \code{ci_lower} and \code{ci_upper} (the corrected risk difference
+with its 95\% confidence interval), \code{rd_plugin} (the estimate from \code{object}) and
+\code{diff_vs_plugin} (corrected minus original).
 }
 \description{
-Performs a one-step logistic fluctuation targeted maximum likelihood
-estimation (TMLE) sensitivity check on the initial responder probability
-predictions \eqn{Q^0(r, X_0)} from a fitted \code{\link[=cppo]{cppo()}} or
-\code{\link[=two_part_responder]{two_part_responder()}} model against the observed binary responder indicator
-\eqn{S_i = \mathbb{I}(Y_i \le c \land D_i = 0)}.
+Compares the risk difference from a \code{\link[=cppo]{cppo()}} or \code{\link[=two_part_responder]{two_part_responder()}} model with
+one that is corrected to fit the observed yes/no responses. If the two differ by
+much more than chance would explain, the model is probably wrong at the cutoff.
 }
 \details{
-Targeting solves the efficient influence function (EIF) score equations at
-threshold \code{cutoff}, providing a zero-bias verification check against any
-parametric/semiparametric misspecification of the continuous outcome model.
-Note that TMLE targeting trades away the efficiency gain from borrowing
-continuous-outcome information across \eqn{Y} in exchange for doubly robust,
-asymptotically unbiased inference strictly at \code{cutoff}.
+The corrected estimate does not rely on proportional odds. In exchange, it loses
+the precision gained from the measured values and is about as precise as a
+logistic regression. Treat it as a check and not as a replacement.
+
+The method is targeted maximum likelihood estimation (TMLE, van der Laan and Rubin
+2006) with one logistic update per treatment arm. In a randomized trial
+without missing outcomes, the corrected estimate is consistent even if \code{object} is
+misspecified. Its standard error assumes independent patients. With \code{ps_fit},
+it is consistent if either \code{object} or \code{ps_fit} is correct.
+
+As a rough guide to the size of chance differences, the standard error of the
+difference is about \code{sqrt(se_tmle^2 - se_model^2)}, where \code{se_model} comes from
+\code{marginaleffects::avg_comparisons()}.
+
+Every patient must be known to be a responder or not. The function stops if a
+censored outcome could lie on either side of the cutoff.
+}
+\examples{
+# One odds ratio fits HbA1c well ...
+fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+tmle_responder(fit, trt = "arm")
+
+# ... but not fasting glucose, where the gap is larger
+fit <- cppo(glucose ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+tmle_responder(fit, trt = "arm")
+}
+\references{
+van der Laan MJ, Rubin D (2006). Targeted maximum likelihood learning.
+\emph{International Journal of Biostatistics} 2(1). \doi{10.2202/1557-4679.1043}
+}
+\seealso{
+\code{vignette("composite-endpoints")}, \code{vignette("composite-theory")}
 }

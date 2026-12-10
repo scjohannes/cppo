@@ -1,12 +1,14 @@
-# `cppo` Architecture & Locked v1 Contract
+# Architecture
 
-This document specifies the locked v1 public API, mathematical formulation,
-unified parameter vector layout, penalty representation, observation encoding,
-and C++20 / `cpp11` numerical solver contract for the `cppo` R package.
+For people who work on the code: the public interface, the parameter layout shared by
+R and C++, and the solver. User documentation is in `vignettes/`. The mathematics is
+explained at more length in `vignettes/model-and-likelihood.Rmd`,
+`vignettes/penalties-and-inference.Rmd` and `vignettes/composite-theory.Rmd`. If this file
+and the code disagree, the code is right and this file needs fixing.
 
 ---
 
-## 1. Locked v1 Public API
+## 1. Public interface
 
 ### Core Model Fitting
 ```r
@@ -39,8 +41,8 @@ cppo_control(
 
 ### Censoring, Intercurrent Events, & Sensitivity Checks
 - `cens_y(lower, upper = lower)`: creates `"cppo_cens"` response vectors supporting exact, left-censored (`lower = -Inf`), right-censored (`upper = Inf`), interval-censored (`lower < upper`), and missing (`NA`) observations. `cppo()` also natively parses numeric vectors, `survival::Surv` (`"right"`, `"left"`, `"interval"`, `"interval2"`), and `rms::Ocens` without hard dependencies.
-- `two_part_responder(ice_fit, cont_fit, cutoff = cont_fit$cutoff, type = c("ltfu", "dependent_ae"), y_var = NULL, n_quad = 24L)`: combines an intercurrent-event (ICE) model with a continuous `cppo` fit for responder estimands $P(Y < c \land D = 0 \mid R, X_0)$ via either factorized (`"ltfu"`) or Gauss-Legendre integrated (`"dependent_ae"`) prediction, exposing the same S3 contract (`coef`, `set_coef`, `vcov`, `predict`, `insight`/`marginaleffects`) for downstream `marginaleffects::avg_comparisons()`.
-- `tmle_responder(object, trt, cutoff = object$cutoff, data = NULL, ice_var = NULL, ps_fit = NULL)`: one-step logistic fluctuation targeted maximum likelihood estimation (TMLE) sensitivity check at cutoff `c` against observed binary responder indicators.
+- `two_part_responder(ice_fit, cont_fit, cutoff = cont_fit$cutoff, type = c("ltfu", "dependent_ae"), y_var = NULL, n_quad = 24L)`: combines an intercurrent-event (ICE) model with a continuous `cppo` fit for responder estimands $P(Y \le c \land D = 0 \mid R, X_0)$ via either factorized (`"ltfu"`) or Gauss-Legendre integrated (`"dependent_ae"`) prediction, exposing the same S3 contract (`coef`, `set_coef`, `vcov`, `predict`, `insight`/`marginaleffects`) for downstream `marginaleffects::avg_comparisons()`.
+- `tmle_responder(object, trt, cutoff = object$cutoff, data = NULL, ice_var = NULL, ps_fit = NULL)`: targeted maximum likelihood (TMLE) check against the observed binary responder indicators at cutoff `c`. One logistic update with two fluctuation parameters, one per arm.
 
 ### Standard S3 & Ecosystem Contract (`marginaleffects` / `insight`)
 - `coef.cppo(object, ...)`: returns the named unconstrained parameter vector $\theta \in \mathbb{R}^P$. Operating on unconstrained $\theta$ structurally guarantees that finite-difference Jacobians and simulation draws (`marginaleffects::inferences(method = "simulation")`) can never produce crossing CDFs.
@@ -59,7 +61,7 @@ cppo_control(
 
 ---
 
-## 2. Mathematical Specification
+## 2. Model
 
 ### CDF Sign Convention & Monotone Link
 The continuous partial proportional odds model parameterizes the conditional cumulative distribution function (CDF) as:
@@ -68,16 +70,16 @@ where the strictly increasing transformation function $h(y \mid x, z)$ is:
 $$h(y \mid x, z) = x_{\text{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y), \qquad w_j(z) = \exp\!\left(\eta_j + \sum_{k=1}^{K_{\text{npo}}} Z_{ik}\, d_{k,j}\right) > 0.$$
 
 Here:
-- $I_1(y), \dots, I_J(y) \in [0, 1]$ are exact monotone cubic I-splines (Ramsay 1988, order $k = 4$) with derivative $d I_j(y) / dy = M_j(y) \ge 0$ (exact cubic M-splines) on $[L_{\text{knot}}, U_{\text{knot}}]$, satisfying $I_j(y) = 0$ for $y \le L_{\text{knot}}$ and $I_j(y) = 1$ for $y \ge U_{\text{knot}}$.
+- $I_1(y), \dots, I_J(y) \in [0, 1]$ are exact monotone cubic I-splines (Ramsay 1988, order $k = 4$) with derivative $d I_j(y) / dy = M_j(y) \ge 0$ (quadratic M-splines, order 3) on $[L_{\text{knot}}, U_{\text{knot}}]$, satisfying $I_j(y) = 0$ for $y \le L_{\text{knot}}$ and $I_j(y) = 1$ for $y \ge U_{\text{knot}}$.
 - $\tilde{I}_j(y) = I_j(y) - I_j(y_0)$ is anchored at $y_0$ (default: `cutoff` when supplied inside the knot range, else interior reference point) so the intercept $\beta_0$ directly represents the log-odds at $y_0$.
 - $h'(y \mid x, z) = \frac{\partial}{\partial y} h(y \mid x, z) = \sum_{j=1}^J w_j(z)\, M_j(y) > 0$ on $(L_{\text{knot}}, U_{\text{knot}})$.
 
-### Smooth Covariate Terms in v1 (1D Additive & 2D Tensor-Product Non-PO)
+### Smooth covariate terms
 Bare `s(var, k = ..., sp = NULL)` calls are parsed directly from formula ASTs **without exporting `s()`**, avoiding masking `mgcv::s()` or `brms::s()`. Raw covariate columns are preserved in `model.frame()` for `insight::get_data()` and `marginaleffects`.
 
 1. **1D Additive Smooths in Main `formula`** (e.g. `y ~ trt + s(x0, k = 8)`):
    - Sum-to-zero constrained cubic B-spline basis of $K_s = k - 1$ columns orthogonal to the intercept, stored with knots and constraint projection for exact zero-refit `predict(newdata)`.
-   - Appended to $X_{\text{lp}}$ with a normalized 2nd-difference roughness penalty matrix $S_x$ of size $K_s \times K_s$ (rank $r_x$) acting on its contiguous slice of $\beta_{\text{lp}}$ with smoothing parameter $\lambda_s$.
+   - Appended to $X_{\text{lp}}$ with a normalized integrated squared second derivative penalty matrix $S_x$ of size $K_s \times K_s$ (rank $r_x$) acting on its contiguous slice of $\beta_{\text{lp}}$ with smoothing parameter $\lambda_s$.
 2. **Parametric Non-PO Terms in `non_po`** (e.g. `non_po = ~ trt + stage`):
    - Continuous columns of $Z$ are centered and scaled (stored for `predict(newdata)`) so fixed smoothing parameters (e.g. `non_po_sp = 2.0`) are scale-invariant.
    - Each non-PO term with $n_{\text{cols}}$ columns maps to a contiguous $n_{\text{cols}} J$ slice of $d$ penalized by $I_{n_{\text{cols}}} \otimes S_y$, where $S_y$ is the trace-normalized ($n^{-1}\text{tr}(S_y) = 1$, i.e. $\text{tr}(S_y) = J$) full-rank ridge + 1st-difference penalty $S_{\text{raw}} = I_J + \text{penalty\_ratio} \cdot D_1^\top D_1$.
@@ -95,7 +97,7 @@ Bare `s(var, k = ..., sp = NULL)` calls are parsed directly from formula ASTs **
 
 ---
 
-## 3. Unified Parameter Vector, Penalty & Observation Contract (0-based C++)
+## 3. Parameters, penalties and observations (0-based, as in C++)
 
 ### Parameter Vector Layout
 `theta` has total length $P = P_{\text{lp}} + J + K_{\text{npo}} J$:
@@ -149,7 +151,7 @@ When `window = c(L, U)` is supplied, boundary knots are placed at `L` and `U` an
 
 ---
 
-## 4. C++20 / `cpp11` Solver Contract
+## 4. Solver (C++20, `cpp11`)
 
 ### Registered Entrypoints (`[[cpp11::register]]`)
 1. `cppo_eval_cpp(theta, X_lp, Z, It_a, M_a, It_b, obs_type, weights, S_list, S_starts, S_dims, lambdas)`
@@ -157,7 +159,7 @@ When `window = c(L, U)` is supplied, boundary knots are placed at `L` and `U` an
 2. `cppo_fit_cpp(theta_init, X_lp, Z, It_a, M_a, It_b, obs_type, weights, S_list, S_starts, S_dims, S_ranks, sp_init, sp_is_fixed, sp_min, sp_max, max_iter, tol, max_reml_iter, reml_tol, n_threads)`
    Returns `list(theta, loglik, nll_pen, grad_norm, hess_pen, vcov_model, vcov_uncond, score_mat, lambdas, edf, edf_per_term, reml, converged, iter, reml_iter)`.
 
-### Numerical & Memory Safety Guarantees
+### Numerical design
 - **Exact Analytic Derivatives**: Exact gradient and Hessian for all 5 `obs_type`s, including second derivatives of $\log h'(a_i)$ and numerically stable interval-censored second derivatives.
 - **Curved Separation Valley Retraction**: Uses exact linear-spacing retraction $u_j + \log(1 + \alpha \delta_j)$ when $\alpha \delta_j > -0.5$ on $\eta$ with Armijo step-halving and flat-step guard.
 - **Scale-Invariant Spectral Floor**: Symmetric eigendecomposition with correlation-matrix eigenvalue floor `kCorrEvFloor = 1e-12` (continuous trigger) for $\log|H_{\text{pen}}|$ and $H_{\text{pen}}^{-1}$; never relies on raw Cholesky pivots `> 0.0`.
@@ -168,7 +170,7 @@ When `window = c(L, U)` is supplied, boundary knots are placed at `L` and `U` an
 
 ---
 
-## 5. Package Module Map
+## 5. Files
 
 | File | Responsibility |
 |---|---|
@@ -181,6 +183,35 @@ When `window = c(L, U)` is supplied, boundary knots are placed at `L` and `U` an
 | `R/cppo.R` | Main `cppo()` fitting verb and `"cppo"` S3 constructor |
 | `R/methods.R` | S3 methods (`coef`, `set_coef`, `vcov`, `predict`, etc.) & `insight`/`marginaleffects` hooks |
 | `R/ice.R` | `two_part_responder()` for LTFU and dependent-AE intercurrent events |
-| `R/tmle.R` | `tmle_responder()` one-step logistic fluctuation sensitivity check |
+| `R/tmle.R` | `tmle_responder()` targeted check at the cutoff |
+| `R/data.R` | Documentation of the `diabetes_trial` example data |
 | `src/cppo_solver.cpp` | C++20 analytic NLL/grad/Hessian, Newton solver, Laplace-REML, Wood covariance |
 | `src/cpp11.cpp`, `R/cpp11.R` | `cpp11` C++ registration glue |
+
+### Documentation sources
+
+| File | Purpose |
+|---|---|
+| `vignettes/_common.R` | Setup sourced by every vignette: chunk options, plot theme, `widget()` |
+| `vignettes/widgets/*.html` | Interactive illustrations, inserted by `widget()` |
+| `vignettes/simulation-results.rds` | Summary tables shown in `simulation-study.Rmd`, written by `data-raw/simulation-study.R` |
+| `data-raw/diabetes_trial.R` | Generates the example data |
+| `data-raw/readme-figure.R` | Generates the figure in `README.md` |
+
+---
+
+## 6. Known gaps
+
+- `vcov.two_part_responder(cluster = )` adjusts the outcome block only, and
+  `get_varcov.two_part_responder()` ignores a cluster formula. `avg_comparisons(tp, vcov = ~site)`
+  therefore returns model-based standard errors without a warning.
+- `summary.cppo(cluster = )` uses clustered standard errors but labels them with the default type.
+- `two_part_responder()` cannot tell whether `type` matches the data behind the two models. A wrong `type`
+  (the default is `"ltfu"`) returns a wrong result without a warning.
+- `avg_comparisons(fit, vcov = "unconditional")` fails, because `marginaleffects` uses that word for
+  something else. The branches for it in `get_varcov.*` are not reached.
+- About 4% of fits with `non_po` and an estimated smoothing parameter do not converge with
+  `df = 8`. Effective degrees of freedom and standard errors of such fits are unreliable. A smaller
+  `df` nearly always converges.
+- `predict()` returns the value at the boundary, without a warning, for cutoffs outside the observed
+  range when no `window` is set.

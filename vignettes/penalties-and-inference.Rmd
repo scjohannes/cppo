@@ -1,0 +1,289 @@
+---
+title: "Penalties and inference"
+description: >
+  How departures from proportional odds are penalized, how the amount of smoothing is
+  estimated, and what each covariance matrix means.
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Penalties and inference}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+source("_common.R")
+library(cppo)
+```
+
+```{r widget-style, echo = FALSE, results = "asis"}
+widget("style")
+```
+
+This article continues [Model and likelihood](model-and-likelihood.html) and uses its
+notation. The parameters $\theta = (\beta, \eta, d)$ maximize a penalized log-likelihood,
+
+$$
+\ell_p(\theta, \lambda) = \ell(\theta) -
+\tfrac12 \sum_m \lambda_m\, \theta^\top S_m\, \theta .
+$$
+
+Each $S_m$ is a fixed matrix that acts on one block of $\theta$, and each $\lambda_m \ge 0$
+is a smoothing parameter. The baseline weights $\eta$ and ordinary covariates are never
+penalized. A model without `non_po`, `s()` or random intercepts is therefore fitted by plain
+maximum likelihood.
+
+| Term | Block | Penalty | Limit as $\lambda \to \infty$ |
+|:--|:--|:--|:--|
+| `non_po = ~arm` | $d_{\text{arm}}$ | $S_y$, below | Proportional odds |
+| `s(age)` | spline coefficients | Integrated squared second derivative | Linear effect |
+| random intercept for `site` | group effects | Identity matrix | No group differences |
+| `non_po = ~s(age)` | $d$ on a grid | Two penalties, below | Proportional odds (for $\lambda_y$) |
+
+## The penalty on non-proportional odds
+
+For a single `non_po` column, $d = (d_1, \dots, d_J)$ holds the log ratios of the weights.
+The penalty matrix is
+
+$$
+S_y = \frac{J}{\operatorname{tr}(S^\ast)}\, S^\ast, \qquad
+S^\ast = I_J + \kappa\, D^\top D,
+$$
+
+where $D$ takes first differences, so that
+
+$$
+d^\top S^\ast d = \sum_{j} d_j^2 + \kappa \sum_{j} (d_{j+1} - d_j)^2 .
+$$
+
+The two sums have different jobs.
+
+- **The first sum shrinks toward proportional odds.** Without it, a uniform shift
+  $d_1 = \dots = d_J$ would be free, since all its differences are zero. Such a shift is a
+  change in spread between the arms. It is a genuine violation of proportional odds, and
+  the model could never return to the simple case.
+- **The second sum prefers smooth departures.** Without it, a zigzag would cost no more than
+  a trend of the same size.
+
+`cppo_control(penalty_ratio = )` sets $\kappa$, 1 by default. The scaling factor keeps the
+average diagonal element at 1, so that a value such as `non_po_sp = 2` means roughly the same
+for different `df` and $\kappa$.
+
+```{r widget-penalty, echo = FALSE, results = "asis"}
+widget("penalty")
+```
+
+A factor with several levels contributes one such block per column, all with the same
+$\lambda$. The result then depends somewhat on which level is the reference. Different terms have separate
+$\lambda$.
+
+### A Gaussian prior in disguise
+
+The penalty is the log density of $d \sim N(0, (\lambda S_y)^{-1})$, up to a constant. This
+helps to judge a fixed `non_po_sp`:
+
+```{r prior}
+J <- 8
+S <- diag(J) + crossprod(diff(diag(J)))
+S <- S / mean(diag(S))
+
+sapply(c("0.5" = 0.5, "2" = 2, "10" = 10, "50" = 50), function(sp) {
+  sd_d <- sqrt(mean(diag(solve(sp * S))))
+  c(sd_of_d = sd_d, typical_slope_ratio = exp(sd_d))
+})
+```
+
+With `non_po_sp = 2`, slopes of $H$ that differ between the arms by a factor of
+`r sprintf("%.1f", exp(sqrt(mean(diag(solve(2 * S))))))` are only one prior standard deviation
+from proportional odds. That is a weak prior. With `non_po_sp = 50`, one standard deviation
+is a difference of about `r round(100 * (exp(sqrt(mean(diag(solve(50 * S))))) - 1))`%.
+
+### Smooth terms in `non_po`
+
+`non_po = ~ s(age, k = K + 1)` represents the departure by $K$ spline columns in age, each
+with $J$ deviations along the outcome. The $K \times J$ coefficients are penalized in both
+directions:
+
+$$
+\lambda_y\,(I_K \otimes S_y) + \lambda_x\,(S_x \otimes I_J),
+$$
+
+where $S_x$ is the penalty of the age spline. The two smoothing parameters are estimated
+separately, because there is no reason for the surface to be equally smooth along age and
+along the outcome.
+
+```{r widget-surface, echo = FALSE, results = "asis"}
+widget("surface")
+```
+
+Note the size of the last model. With the default $k = 6$ and $J = 8$ it has 40 coefficients
+for the departure alone.
+
+## Estimating the smoothing parameters
+
+Smoothing parameters that are not fixed by the user maximize the Laplace approximation to
+the restricted marginal likelihood (REML), as proposed by Wood (2011). In terms of
+$\rho = \log\lambda$, `cppo()` minimizes
+
+$$
+\mathcal V(\rho) = -\ell_p(\hat\theta_\rho, \rho)
++ \tfrac12 \log\left|\mathcal H_\rho\right|
+- \tfrac12 \log\left|S_\rho\right|_+ ,
+$$
+
+where $S_\rho = \sum_m e^{\rho_m} S_m$, $\mathcal H_\rho$ is the Hessian of $-\ell_p$ at
+$\hat\theta_\rho$, and $|\cdot|_+$ is the product of the nonzero eigenvalues. Seen as an
+empirical Bayes method, this picks the prior variance under which the data are most likely.
+
+With one free parameter, the search uses a coarse grid followed by Brent's method. With
+several, it uses a quasi-Newton method with gradients from implicit
+differentiation. The bounds are
+`cppo_control(sp_min = )` ($10^{-4}$) below and `sp_max` above, where `Inf` means
+$10^8$.
+
+**Estimates at the upper bound are common and not a failure.** When the data show no more
+departure from proportional odds than chance would produce, the criterion decreases all the
+way to $\lambda = \infty$. For HbA1c in the example trial this happens, and for glucose it
+does not:
+
+```{r boundary}
+for (y in c("hba1c", "glucose")) {
+  f <- cppo(reformulate(c("arm", "baseline"), y),
+    non_po = ~arm, data = diabetes_trial, cutoff = 7)
+  cat(sprintf("%-8s lambda = %-8.3g  edf of the departure = %.2f\n",
+    y, f$lambdas, f$edf_per_term))
+}
+```
+
+If proportional odds holds, expect this in more than half of all samples, as for other
+variance components whose true value is zero.
+
+## Effective degrees of freedom and AIC
+
+Penalized coefficients count for less than one parameter each. The effective degrees of
+freedom are
+
+$$
+\mathrm{edf} = \operatorname{tr}\left(I - \mathcal H^{-1} S_\lambda\right),
+$$
+
+which lies between the number of unpenalized parameters and the total. `logLik()` reports
+this number as `df`, and `AIC()` and `BIC()` use it.
+
+Two cautions. First, this is the *conditional* AIC without a correction for the estimation of
+$\lambda$ (Wood, Pya and Säfken 2016 discuss one). It strongly favors the more complex model:
+whenever the estimated penalty is finite, it nearly always prefers `non_po` or the random
+intercept. In a small simulation with proportional odds true, it did so in more than a third of
+samples. Do not use it to decide whether proportional odds holds or whether a random intercept is
+needed. Second, likelihoods are only comparable between models for the same
+data. Changing `window` changes the data.
+
+## Covariance matrices
+
+`vcov(fit, type = )` offers the following. In `marginaleffects`, the `vcov` argument accepts
+`"model"`, `"HC0"`, `"HC1"` and a cluster formula. The type `"unconditional"` is already the default
+there when a smoothing parameter was estimated. Do not ask for it by name: `marginaleffects` uses the
+word for something else and stops with an error.
+
+| `type` | Formula | Accounts for |
+|:--|:--|:--|
+| `"model"` | $\mathcal H^{-1}$ | Sampling variation, $\lambda$ taken as known |
+| `"unconditional"` | $\mathcal H^{-1}$ + two corrections | Also estimation of $\lambda$ |
+| `"HC0"`, `"HC1"` | Sandwich | Misspecification of the likelihood, $\lambda$ as known |
+| `cluster = ~site` | Clustered sandwich | Correlation within groups, $\lambda$ as known |
+
+The default is `"unconditional"` if any smoothing parameter was estimated and `"model"`
+otherwise.
+
+**Model-based.** $\mathcal H^{-1}$ is the posterior covariance matrix under the prior above.
+For penalized terms, the resulting intervals make an allowance for smoothing bias on average
+over the function (Nychka 1988; Marra and Wood 2012). They do not guarantee coverage at any
+single point.
+
+**Unconditional.** Following Wood, Pya and Säfken (2016),
+
+$$
+V = \mathcal H^{-1}
++ \frac{\partial\hat\theta}{\partial\rho}\, V_\rho \left(\frac{\partial\hat\theta}{\partial\rho}\right)^{\!\top}
++ V_R .
+$$
+
+The second term reflects that $\hat\theta$ moves with $\rho$. The third reflects that the
+*width* of the posterior moves with it, and is computed from the derivative of the matrix
+square root of $\mathcal H^{-1}$, ignoring that the likelihood part of $\mathcal H$ also depends on
+$\rho$. $V_\rho$ is the inverse Hessian of $\mathcal V$, with its
+eigenvalues kept from exceeding 25, since the criterion is flat near the upper bound.
+
+At the bound itself the corrections vanish and the standard errors equal those of the
+proportional odds model. They then describe the precision *if proportional odds is true*,
+not the uncertainty about whether it is. The
+[simulation study](simulation-study.html) shows what this means for coverage.
+
+**Sandwich.** With per-observation scores $s_i$,
+
+$$
+V = \mathcal H^{-1} \Big(\sum_g u_g u_g^\top\Big) \mathcal H^{-1}, \qquad
+u_g = \sum_{i \in g} s_i - \frac{S_\lambda\hat\theta}{G} .
+$$
+
+Here $g$ runs over the $G$ clusters, or over single observations without clustering. The
+subtraction is needed because at a penalized maximum the scores sum to
+$S_\lambda\hat\theta$ and not to zero. HC1 multiplies by $n / (n - \mathrm{edf})$. Clustered
+versions multiply by $G / (G - 1)$ unless `cadjust = FALSE`.
+
+With two or more clustering variables, `cluster = ~ site + physician`, the matrices for each
+variable and their intersections are added and subtracted as in Cameron, Gelbach and Miller
+(2011). The result can have negative eigenvalues, which are set to zero unless `fix = FALSE`.
+
+Sandwich matrices repair the standard errors for the wrong likelihood. They do not repair the
+estimate. If proportional odds fails, the estimate at the cutoff stays biased.
+
+### What marginal estimates add
+
+`avg_comparisons()` passes the chosen matrix through the delta method. It treats the observed
+covariates as fixed, so the interval refers to the average effect *among patients like those
+in the study*. Adding the sampling variation of the covariates usually changes little. The
+standard error of `tmle_responder()` includes it.
+
+## Random intercepts
+
+A random intercept for $G$ groups adds $G$ indicator columns to $x$ with penalty
+$\lambda\, u^\top u$, which is the prior $u_g \sim N(0, 1/\lambda)$. The reported standard
+deviation is $\hat\lambda^{-1/2}$, and `cppo_ranef()` returns the modes $\hat u_g$.
+
+The marginal likelihood is computed by a Laplace approximation, as `lme4::glmer()` does by
+default. This works well when groups are reasonably large. With two or three observations
+per group, variance estimates can be too small. The solver uses dense matrices, so fitting
+becomes slow beyond a few hundred groups.
+
+## Numerical notes
+
+- `fit$converged` is `TRUE` if the Newton iterations reached the tolerance at the selected
+  $\lambda$. The search for $\lambda$ itself is not monitored. Otherwise there is a warning, and neither standard errors nor effective degrees of
+  freedom should be used.
+- The usual culprit is a likelihood that is nearly flat in some $\eta_j$: a weight heads for
+  zero, $\eta_j \to -\infty$. The solver detects and removes such directions in most cases.
+  When it does not, a smaller `df` (6 or 5) nearly always solves the problem.
+- The C++ code is checked against a separate R implementation of the likelihood and its
+  derivatives in the package tests.
+
+## References
+
+Cameron AC, Gelbach JB, Miller DL (2011). Robust inference with multiway clustering.
+*Journal of Business & Economic Statistics* 29:238--249.
+[doi:10.1198/jbes.2010.07136](https://doi.org/10.1198/jbes.2010.07136)
+
+Marra G, Wood SN (2012). Coverage properties of confidence intervals for generalized additive
+model components. *Scandinavian Journal of Statistics* 39:53--74.
+[doi:10.1111/j.1467-9469.2011.00760.x](https://doi.org/10.1111/j.1467-9469.2011.00760.x)
+
+Nychka D (1988). Bayesian confidence intervals for smoothing splines. *Journal of the American
+Statistical Association* 83:1134--1143.
+[doi:10.1080/01621459.1988.10478711](https://doi.org/10.1080/01621459.1988.10478711)
+
+Wood SN (2011). Fast stable restricted maximum likelihood and marginal likelihood estimation
+of semiparametric generalized linear models. *Journal of the Royal Statistical Society B*
+73:3--36. [doi:10.1111/j.1467-9868.2010.00749.x](https://doi.org/10.1111/j.1467-9868.2010.00749.x)
+
+Wood SN, Pya N, Säfken B (2016). Smoothing parameter and model selection for general smooth
+models. *Journal of the American Statistical Association* 111:1548--1563.
+[doi:10.1080/01621459.2016.1180986](https://doi.org/10.1080/01621459.2016.1180986)

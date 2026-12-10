@@ -1,27 +1,31 @@
-#' Control parameters for cppo model fitting
+#' Numerical settings for cppo()
 #'
-#' Creates a control list governing the non-proportional-odds penalty shape,
-#' Newton-Raphson optimization, Laplace-REML smoothing parameter estimation,
-#' and threading for [cppo()].
+#' You should rarely need these. If a model does not converge, a smaller `df` in
+#' [cppo()] is a better first step than changing the settings here.
 #'
-#' @param penalty_ratio Non-negative numeric scalar controlling the weight of
-#'   the first-difference smoothness penalty relative to the ridge shrinkage
-#'   penalty in non-proportional-odds terms (`S = I + penalty_ratio * D1^T D1`).
-#'   Defaults to `1.0`.
-#' @param max_iter Positive integer maximum number of inner Newton-Raphson
-#'   iterations per REML evaluation. Defaults to `200L`.
-#' @param tol Positive numeric convergence tolerance for inner Newton-Raphson
-#'   (maximum absolute gradient / step criterion). Defaults to `1e-8`.
-#' @param max_reml_iter Positive integer maximum number of outer Laplace-REML
-#'   iterations. Defaults to `60L`.
-#' @param reml_tol Positive numeric convergence tolerance for outer
-#'   Laplace-REML optimization. Defaults to `1e-6`.
-#' @param sp_min Positive numeric lower bound on smoothing parameters. Defaults
-#'   to `1e-4`.
-#' @param n_threads Positive integer number of OpenMP threads. Defaults to
-#'   `1L`.
+#' @param penalty_ratio How strongly the penalty on `non_po` terms discourages
+#'   jagged changes across cutoffs, relative to how strongly it pulls toward
+#'   proportional odds. 0 turns the smoothness part off.
+#' @param max_iter Maximum number of Newton iterations for each set of smoothing
+#'   parameters.
+#' @param tol Convergence tolerance for the Newton iterations.
+#' @param max_reml_iter Maximum number of iterations when estimating smoothing
+#'   parameters.
+#' @param reml_tol Convergence tolerance when estimating smoothing parameters.
+#' @param sp_min Lower limit for estimated smoothing parameters.
+#' @param n_threads Number of threads. Only useful for very large data.
 #'
-#' @return An object of class `"cppo_control"` (a named list).
+#' @return A list of class `cppo_control`, to be passed to the `control` argument
+#'   of [cppo()].
+#' @seealso `vignette("penalties-and-inference")`
+#' @examples
+#' cppo(
+#'   glucose ~ arm + baseline,
+#'   non_po = ~ arm,
+#'   data = diabetes_trial,
+#'   cutoff = 7,
+#'   control = cppo_control(penalty_ratio = 5)
+#' )
 #' @export
 cppo_control <- function(
   penalty_ratio = 1.0,

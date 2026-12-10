@@ -141,59 +141,116 @@ cppo_resolve_nonpo_sp <- function(Z_blocks, non_po_sp) {
   ))
 }
 
-#' Fit a Continuous Partial Proportional Odds (CPPO) Model
+#' Fit a continuous proportional odds model
 #'
-#' Fits a continuous partial proportional odds (CPPO) semiparametric CDF model
-#' using monotone cubic I-splines, exact censoring/windowing likelihoods,
-#' Laplace-REML smoothing parameter selection, and Wood (2016) unconditional
-#' variance estimation.
+#' `cppo()` works like a logistic regression for the question "is the outcome at
+#' or below the cutoff?", but it uses the measured outcome instead of a yes/no
+#' version of it. It models all cutoffs at once, which usually gives a more
+#' precise answer at the one you care about.
 #'
-#' The conditional cumulative distribution function is modeled as
-#' \deqn{F(y \mid x, z) = P(Y \le y \mid x, z) = \operatorname{expit}\!\left(
-#'   x_{\mathrm{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\,\tilde{I}_j(y)
-#' \right),}
-#' where \eqn{w_j(z) = \exp(\eta_j + \sum_k Z_{ik} d_{k,j}) > 0} guarantees
-#' strict monotonicity of the conditional CDF for all covariate values and all
-#' parameter vectors \eqn{\theta}.
+#' By default, each covariate has one odds ratio that applies at every cutoff
+#' (proportional odds). Variables named in `non_po` may have odds ratios that
+#' change with the cutoff.
 #'
-#' @param formula A two-sided model formula (e.g., `y ~ trt + x0`,
-#'   `y ~ trt + s(age, k = 8)`, or `y ~ trt + x0 + (1 | site)`). Bare
-#'   `s(var, k = 8L, sp = NULL)` smooth calls and Gaussian random intercepts
-#'   `(1 | g)` (including nested `(1 | a/b)`) or `re(g, sp = NULL)` are parsed
-#'   directly from the formula AST without exporting `s()` or `re()`. The
-#'   response may be numeric, [cens_y()], `survival::Surv`, or `rms::Ocens`.
-#' @param data Optional data frame containing variables referenced in `formula`,
-#'   `non_po`, `weights`, and `subset`.
-#' @param non_po Optional one-sided formula specifying covariates whose effects
-#'   may depart from proportional odds (e.g., `~ trt` or `~ trt + s(x0, k = 6)`).
-#'   When `NULL`, a strict proportional odds model is fit.
-#' @param cutoff Optional numeric scalar outcome threshold. When supplied, an
-#'   interior spline knot is pinned at `cutoff`, the spline anchor is centered
-#'   at `cutoff`, and `predict(fit)` defaults to evaluating `F(cutoff | x, z)`.
-#' @param window Optional length-2 numeric vector `c(L, U)` with `L < U`.
-#'   Applies exact tail-censoring outside `[L, U]` and places boundary knots at
-#'   `L` and `U` so tail deviations cannot leak into the targeted window.
-#' @param df Positive integer target degrees of freedom for the baseline
-#'   monotone cubic I-spline basis. Defaults to `8L`.
-#' @param knots Optional numeric vector of explicit interior knots.
-#' @param non_po_sp Optional smoothing parameter specification for `non_po`
-#'   terms: `NULL` (default) estimates all smoothing parameters via
-#'   Laplace-REML; a positive scalar fixes a shared smoothing parameter across
-#'   `non_po` terms; or a named/positional numeric vector specifies per-term
-#'   values (with `NA` indicating REML estimation).
-#' @param sp_max Positive numeric upper bound on smoothing parameters (may be
-#'   `Inf`, the default).
-#' @param weights Optional non-negative observation weights (evaluated in
-#'   `data`).
-#' @param subset Optional subsetting expression (evaluated in `data`).
-#' @param na.action Function handling missing values. Defaults to
-#'   `stats::na.omit`.
-#' @param control A [cppo_control()] list.
+#' New to the package? Start with `vignette("cppo")`, also at
+#' <https://scjohannes.github.io/cppo/>.
 #'
-#' @return An S3 object of class `"cppo"` supporting `coef()`, `vcov()`,
-#'   `predict()`, `summary()`, `logLik()`, `nobs()`, `df.residual()`,
-#'   `formula()`, `terms()`, `model.frame()`, `fitted()`, [cppo_ranef()], and
-#'   native `insight` / `marginaleffects` integration.
+#' @param formula The outcome and covariates, as in `y ~ arm + age`. Besides
+#'   ordinary terms you can use:
+#'   * `s(age)` or `s(age, k = 6)` for a smooth, possibly curved effect. `k`
+#'     limits its flexibility (default 8, at least 4).
+#'   * `(1 | site)` for a random intercept, and `(1 | hospital/ward)` for nested
+#'     ones. Random slopes are not supported.
+#'
+#'   The outcome must be numeric, or a [cens_y()] object if some values are
+#'   censored. `survival::Surv()` and `rms::Ocens()` objects also work.
+#' @param data A data frame.
+#' @param non_po A one-sided formula with the variables whose odds ratio may
+#'   change with the cutoff, such as `~ arm`. These variables should normally
+#'   also appear in `formula`. The amount of change is penalized, so the model
+#'   stays close to proportional odds unless the data suggest otherwise.
+#' @param cutoff The cutoff of interest on the scale of the outcome. It becomes
+#'   the default for predictions and makes coefficients refer to this point. It
+#'   should lie inside the range of the data. You can still ask for other cutoffs
+#'   after fitting.
+#' @param window Two numbers, `c(lower, upper)`, on either side of `cutoff`.
+#'   Outcomes outside the window are only used as "below `lower`" or "above
+#'   `upper`". This protects the result at the cutoff from odd values far away,
+#'   at some cost in precision.
+#' @param df Number of basis functions for the shape of the outcome distribution,
+#'   at least 3. The default of 8 suits most data. Try 6 or 5 if the model does
+#'   not converge.
+#' @param knots Interior knots of the spline, to replace the automatic choice
+#'   based on `df`. Rarely needed.
+#' @param non_po_sp Strength of the penalty on `non_po` terms. `NULL`, the
+#'   default, estimates it by restricted maximum likelihood (REML). A positive
+#'   number fixes it: small values such as 2 allow a lot of change across cutoffs,
+#'   large values enforce proportional odds. Use a named vector for different
+#'   values per term. `NA` means "estimate this one".
+#' @param sp_max Upper limit for estimated penalties. Rarely needed.
+#' @param weights Optional non-negative case weights, a column of `data`.
+#' @param subset Optional condition that selects rows of `data`.
+#' @param na.action What to do with missing values. By default, incomplete rows
+#'   are dropped.
+#' @param control Numerical settings, see [cppo_control()].
+#'
+#' @return An object of class `cppo`. Useful next steps:
+#'   * `marginaleffects::avg_comparisons(fit, variables = "arm")` for the
+#'     difference in response rates, and `avg_predictions()` for the rates.
+#'   * `summary()` for coefficients. A **positive** coefficient means that
+#'     **lower** outcomes are more likely. With `non_po`, the coefficient refers
+#'     to the cutoff.
+#'   * [predict()][predict.cppo] for probabilities, means and quantiles.
+#'   * [vcov()][vcov.cppo] for robust and clustered covariance matrices.
+#'   * `AIC()`, `BIC()`, `logLik()`, `nobs()`, `fitted()` and `update()` work as
+#'     usual.
+#'
+#' @section If the model does not converge:
+#' `cppo()` warns if it did not converge. Do not use such a fit: its standard
+#' errors can be badly wrong. Refit with a smaller `df`, for example `df = 6`.
+#'
+#' @section The model:
+#' \deqn{\mathrm{logit}\,P(Y \le y \mid x, z) = x^\top\beta + \sum_{j=1}^J
+#' \exp\Big(\eta_j + \sum_k z_k d_{kj}\Big)\,\tilde I_j(y),}{
+#' logit P(Y <= y | x, z) = x'beta + sum_j exp(eta_j + sum_k z_k d_kj) I_j(y),}
+#' where the \eqn{\tilde I_j}{I_j} are increasing spline functions that are zero at
+#' `cutoff`, and \eqn{z} holds the `non_po` variables. The weights are positive for
+#' any parameter value, so fitted distribution functions always increase. See
+#' `vignette("model-and-likelihood")` and `vignette("penalties-and-inference")`.
+#'
+#' @seealso `vignette("varying-odds-ratios")` on `non_po` and `window`,
+#'   `vignette("covariates-and-sites")` on smooth terms and random intercepts,
+#'   [two_part_responder()] for composite endpoints.
+#'
+#' @examples
+#' # How many more patients reach an HbA1c of 7.0 or lower on the drug?
+#' fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+#' summary(fit)
+#'
+#' if (requireNamespace("marginaleffects", quietly = TRUE)) {
+#'   marginaleffects::avg_comparisons(fit, variables = "arm")
+#' }
+#'
+#' # Let the drug's odds ratio change with the cutoff
+#' fit_npo <- cppo(
+#'   glucose ~ arm + baseline,
+#'   non_po = ~ arm,
+#'   data = diabetes_trial,
+#'   cutoff = 7
+#' )
+#' fit_npo
+#'
+#' # Use exact values only between 6 and 8
+#' cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7, window = c(6, 8))
+#'
+#' # A smooth effect of age and a random intercept for hospital
+#' \donttest{
+#' cppo(
+#'   hba1c ~ arm + baseline + s(age) + (1 | site),
+#'   data = diabetes_trial,
+#'   cutoff = 7
+#' )
+#' }
 #' @export
 cppo <- function(
   formula,

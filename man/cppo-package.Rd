@@ -3,9 +3,28 @@
 \docType{package}
 \name{cppo-package}
 \alias{cppo-package}
-\title{cppo: Continuous Partial Proportional Odds Models}
+\title{cppo: responder analyses that use the measured outcome}
 \description{
-Fits continuous cumulative-link partial proportional odds models using monotone cubic I-spline baselines and penalized non-proportional odds deviations estimated via Laplace restricted maximum likelihood (REML). Supports exact, left-, right-, and interval-censored outcomes, tail-censoring windows around clinically relevant thresholds, one- and two-dimensional smooth covariate effects, and two-part intercurrent-event responder estimators. Provides native S3 integration with 'marginaleffects' and 'insight' for marginal risk differences, risk ratios, odds ratios, and unconditional or cluster-robust covariance estimation.
+Estimate how many patients reach a target, such as an HbA1c of 7.0 or lower,
+without throwing away the measured values.
+}
+\details{
+The main function is \code{\link[=cppo]{cppo()}}. \code{\link[=cens_y]{cens_y()}} describes outcomes with detection
+limits, \code{\link[=two_part_responder]{two_part_responder()}} handles composite endpoints, and
+\code{\link[=tmle_responder]{tmle_responder()}} checks a model against the observed responders. All
+examples use \link{diabetes_trial}.
+
+Start with \code{vignette("cppo")}, also at \url{https://scjohannes.github.io/cppo/}. \code{browseVignettes("cppo")} lists the other
+articles, which are also at \url{https://scjohannes.github.io/cppo/}.
+}
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/scjohannes/cppo}
+  \item \url{https://scjohannes.github.io/cppo/}
+  \item Report bugs at \url{https://github.com/scjohannes/cppo/issues}
+}
+
 }
 \author{
 \strong{Maintainer}: Johannes Schwenke \email{johannes.schwenke@gmail.com} [copyright holder]

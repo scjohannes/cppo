@@ -2,22 +2,30 @@
 % Please edit documentation in R/methods.R
 \name{cppo_ranef}
 \alias{cppo_ranef}
-\title{Extract Gaussian random-intercept estimates from a cppo fit}
+\title{Estimated group effects}
 \usage{
 cppo_ranef(object, ...)
 }
 \arguments{
-\item{object}{A \code{"cppo"} object.}
+\item{object}{A fitted \code{\link[=cppo]{cppo()}} model.}
 
-\item{...}{Unused.}
+\item{...}{Not used.}
 }
 \value{
-A named list of named numeric vectors (one per grouping factor),
-with attribute \code{"sd"} giving the estimated random-effect standard
-deviations.
+A list with one named numeric vector per grouping variable. The
+attribute \code{"sd"} holds the estimated standard deviations between groups.
 }
 \description{
-Returns the estimated random-intercept modes (BLUPs) and standard deviations
-(\eqn{\hat{\sigma}_g = \hat{\lambda}_{\text{re}, g}^{-1/2}}) for each
-\code{(1 | g)} or \code{re(g)} grouping factor in \code{object}.
+For models with random intercepts, such as \code{(1 | site)}, returns the estimated
+effect of each group on the log odds scale. Positive values mean that lower
+outcomes are more likely in that group than on average.
+}
+\examples{
+fit <- cppo(hba1c ~ arm + baseline + (1 | site), data = diabetes_trial, cutoff = 7)
+effects <- cppo_ranef(fit)
+sort(effects$site)
+attr(effects, "sd")
+}
+\seealso{
+\code{vignette("covariates-and-sites")}
 }

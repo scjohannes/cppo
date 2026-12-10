@@ -2,46 +2,66 @@
 % Please edit documentation in R/methods.R
 \name{vcov.cppo}
 \alias{vcov.cppo}
-\title{Extract variance-covariance matrix from a cppo fit}
+\title{Covariance matrix of a cppo model}
 \usage{
 \method{vcov}{cppo}(object, type = NULL, cluster = NULL, cadjust = NULL, fix = TRUE, ...)
 }
 \arguments{
-\item{object}{A \code{"cppo"} object.}
+\item{object}{A fitted \code{\link[=cppo]{cppo()}} model.}
 
-\item{type}{Variance estimator type: \code{NULL} (defaults to \code{"HC0"} when
-\code{cluster} is supplied, else \code{"unconditional"} when any smoothing parameter
-was estimated by REML, else \code{"model"}), \code{"unconditional"}, \code{"model"},
-\code{"HC0"}, \code{"HC1"}, or \code{"cluster"}.}
+\item{type}{Which matrix to return:
+\itemize{
+\item \code{"model"}: the usual model-based one.
+\item \code{"unconditional"}: model-based, with an allowance for having estimated the
+amount of smoothing (Wood, Pya and Säfken 2016).
+\item \code{"HC0"}, \code{"HC1"}: robust (sandwich) versions. \code{"HC1"} includes a small-sample
+correction.
+\item \code{"cluster"}: the same as \code{"HC0"} with \code{cluster}.
+}
 
-\item{cluster}{Optional clustering specification: a vector of length
-\code{nrow(model.frame(object))}, a one-sided formula (\code{~ id} or multi-way
-\code{~ site + physician}), column name(s) in \code{object$data}, or a
-list/data.frame of cluster vectors.}
+The default is \code{"HC0"} if \code{cluster} is given. Otherwise it is
+\code{"unconditional"} if any smoothing parameter was estimated and \code{"model"} if
+not.}
 
-\item{cadjust}{Logical; whether to apply the cluster finite-sample factor
-\eqn{G / (G - 1)}. Defaults to \code{!is.null(cluster)}.}
+\item{cluster}{Groups of observations that may be correlated, as a formula
+(\code{~ site}), a vector, or column names of the data. With several variables
+(\code{~ site + physician}), multiway clustering is used (Cameron, Gelbach and
+Miller 2011).}
 
-\item{fix}{Logical; for multi-way clustering (\code{K >= 2}), floor any negative
-eigenvalues arising from inclusion-exclusion subtraction at \code{0} so the
-resulting matrix is guaranteed positive semi-definite. Defaults to \code{TRUE}.}
+\item{cadjust}{Whether to multiply by \eqn{G / (G - 1)}, where \eqn{G} is the
+number of groups. On by default if \code{cluster} is given.}
 
-\item{...}{Unused.}
+\item{fix}{Whether to set negative eigenvalues to zero, which can occur with
+multiway clustering.}
+
+\item{...}{Not used.}
 }
 \value{
-A symmetric named numeric matrix of dimension \verb{P x P}.
+A matrix with one row and column per coefficient.
 }
 \description{
-Computes the model-based, Wood (2016) unconditional (smoothing-parameter
-uncertainty adjusted), heteroskedasticity-consistent (\code{"HC0"}, \code{"HC1"}), or
-single-/multi-way cluster-robust (\code{"cluster"} or \code{cluster = ~ ...})
-variance-covariance matrix on the unconstrained \eqn{\theta} scale.
+Returns the covariance matrix of the coefficients. To get robust or clustered
+standard errors for a risk difference, you do not need this function. Use the
+\code{vcov} argument of \code{marginaleffects::avg_comparisons()} instead, for example
+\code{vcov = ~site} or \code{vcov = "HC1"}.
 }
-\details{
-Robust and clustered estimators exclude zero-weight observations, subtract
-the exact analytic penalized score share \eqn{S_{\text{total}}(\lambda)\hat{\theta}/G}
-per represented sandwich unit, use the exact PSD Gram form
-\eqn{(U V_b)^\top (U V_b)}, and support Cameron-Gelbach-Miller (2011)
-multi-way clustering via inclusion-exclusion with optional PSD eigenvalue
-flooring (\code{fix = TRUE}).
+\examples{
+fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+
+se <- function(...) sqrt(diag(vcov(fit, ...)))["armdrug"]
+se()
+se(type = "HC1")
+se(cluster = ~ site)
+}
+\references{
+Cameron AC, Gelbach JB, Miller DL (2011). Robust inference with multiway
+clustering. \emph{Journal of Business & Economic Statistics} 29:238-249.
+\doi{10.1198/jbes.2010.07136}
+
+Wood SN, Pya N, Säfken B (2016). Smoothing parameter and model selection for
+general smooth models. \emph{Journal of the American Statistical Association}
+111:1548-1563. \doi{10.1080/01621459.2016.1180986}
+}
+\seealso{
+\code{vignette("penalties-and-inference")}
 }

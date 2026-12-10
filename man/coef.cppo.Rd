@@ -2,18 +2,35 @@
 % Please edit documentation in R/methods.R
 \name{coef.cppo}
 \alias{coef.cppo}
-\title{Extract model coefficients from a cppo fit}
+\title{Coefficients of a cppo model}
 \usage{
 \method{coef}{cppo}(object, ...)
 }
 \arguments{
-\item{object}{A \code{"cppo"} object.}
+\item{object}{A fitted \code{\link[=cppo]{cppo()}} model.}
 
-\item{...}{Unused.}
+\item{...}{Not used.}
 }
 \value{
-A named numeric vector of length \code{object$P}.
+A named numeric vector.
 }
 \description{
-Returns the named unconstrained parameter vector \eqn{\theta}.
+Returns all parameters of the model. The ones you are likely to want come first
+and carry the names of the covariates. A positive value means that lower
+outcomes are more likely. Exponentiate it to get an odds ratio. For variables in
+\code{non_po}, the coefficient is the log odds ratio at the cutoff.
+}
+\details{
+Further entries describe smooth terms (\verb{s(age).1}, ...), group effects
+(\verb{re(site).S01}, ...), the shape of the outcome distribution (\code{eta.1}, ...) and
+departures from proportional odds (\code{npo:armdrug.1}, ...). They have no simple
+interpretation.
+}
+\examples{
+fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+exp(coef(fit)["armdrug"]) # odds ratio
+}
+\seealso{
+\code{\link[=cppo_ranef]{cppo_ranef()}} for group effects, \code{vignette("model-and-likelihood")}
+for the definition of each parameter.
 }

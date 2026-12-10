@@ -1,0 +1,318 @@
+---
+title: "How much does cppo gain, and when does it fail?"
+description: >
+  A simulation study with a known truth: precision, bias, coverage and false positive
+  rates of cppo and logistic regression.
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{How much does cppo gain, and when does it fail?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+source("_common.R")
+if (has_pkgs) library(ggplot2)
+sim <- readRDS("simulation-results.rds")
+main <- sim$main
+
+scen <- c(
+  po = "A. Constant odds ratio",
+  increasing = "B. Odds ratio grows",
+  tail = "C. Harm in severe cases",
+  null_spread = "D. No effect at the target",
+  fading = "E. Effect fades above the target"
+)
+meth <- c(
+  glm = "Logistic regression",
+  tmle = "TMLE",
+  po = "cppo, one odds ratio",
+  po_window = "cppo, one odds ratio, window",
+  npo_reml = "cppo, non_po",
+  npo_window = "cppo, non_po, window",
+  npo_fixed = "cppo, non_po, fixed penalty"
+)
+g <- function(scenario, method, what, n = 500) {
+  main[main$scenario == scenario & main$method == method & main$n == n, what]
+}
+signed <- function(x) sub("^[+-]0\\.0$", "0.0", sprintf("%+.1f", 100 * x))
+pc <- function(x, d = 0) sprintf(paste0("%.", d, "f"), 100 * x)
+```
+
+Real data never tell you whether an estimate was right. Simulated data do. We created
+thousands of trials in which the true effect is known, analyzed each with several methods, and
+counted how often and by how much they missed.
+
+**In short**, with 500 patients:
+
+- **When one odds ratio applies at every cutoff**, the default `cppo` model was worth
+  `r pc(g("po", "po", "rel_eff") - 1)`% more patients than logistic regression. Its estimates were
+  unbiased.
+- **When that is wrong, the default model can fail badly.** In the worst scenario, the drug had no effect
+  at the target, and the model found a significant one in `r pc(g("null_spread", "po", "reject"))`% of
+  trials. It should be 5%.
+- **`non_po = ~arm` is much safer, but not always safe enough.** Confidence intervals were reliable in four of
+  five scenarios. In the fifth, where the effect fades just above the target, they contained the truth in
+  `r pc(g("fading", "npo_reml", "coverage"))`% of trials instead of 95%.
+- **With a fixed, weak penalty (`non_po_sp = 2`), intervals were reliable in all five scenarios.** That model
+  was still worth `r pc(min(sapply(names(scen), g, "npo_fixed", "rel_eff")) - 1)`% to
+  `r pc(max(sapply(names(scen), g, "npo_fixed", "rel_eff")) - 1)`% more patients.
+- **A window helps when the trouble is in the tails**, and not when it is near the target.
+
+## The simulated trials
+
+Each trial has two arms, one baseline covariate that predicts the outcome, and a target of 7. About
+28% of control patients reach it. There are five scenarios, which differ in what the drug does:
+
+```{r scenarios, echo = FALSE, fig.height = 6, fig.alt = "True odds ratio of drug versus control at every cutoff, in five panels. A: constant at about 2. B: rising from 1 below 6.2 to high values. C: constant up to 8.2, then falling below 1. D: below 1 to the left of the target, exactly 1 at the target and above 1 to the right. E: constant at 2 up to the target, then falling to 1 at 8.5."}
+H0 <- function(y) (y - 7.6) / 0.55
+inv <- list(
+  po = function(y) y + 0.55 * 0.7,
+  increasing = function(y) ifelse(y > 6.2, 6.2 + (y - 6.2) / 0.72, y),
+  tail = function(y) ifelse(y > 8.2, 8.2 + (y - 8.2) / 2.5, y) + 0.55 * 0.7,
+  null_spread = function(y) 7 + (y - 7) / 0.65,
+  fading = function(y) y + 0.55 * 0.7 * pmin(1, pmax(0, (8.5 - y) / 1.5))
+)
+gr <- seq(5.5, 10, by = 0.02)
+or <- do.call(rbind, lapply(names(inv), function(s) {
+  data.frame(scenario = s, y = gr, or = exp(H0(inv[[s]](gr)) - H0(gr)))
+}))
+or$scenario <- factor(scen[or$scenario], scen)
+ggplot(or, aes(y, or)) +
+  geom_hline(yintercept = 1, color = "#bbbbbb") +
+  geom_vline(xintercept = 7, linetype = 2, color = "#555555") +
+  geom_line(color = "#257de0", linewidth = 1) +
+  facet_wrap(~scenario, ncol = 2) +
+  scale_y_log10(breaks = c(0.25, 0.5, 1, 2, 4, 8)) +
+  labs(x = "Cutoff", y = "True odds ratio", subtitle = "For patients with the same baseline. Dashed line: the target.")
+```
+
+- **A. Constant odds ratio.** The ideal case for `cppo`.
+- **B. Odds ratio grows.** The drug pulls down high values and leaves low ones alone, as with glucose in
+  [When the effect differs across cutoffs](varying-odds-ratios.html).
+- **C. Harm in severe cases.** A constant odds ratio for most patients, but those with high values get
+  worse.
+- **D. No effect at the target.** The drug makes outcomes less variable around 7. Equally many patients
+  reach the target in both arms, so any claim of an effect there is false.
+- **E. Effect fades above the target.** The drug helps patients who are close to the target and does nothing
+  for those far above it.
+
+The methods:
+
+- **Logistic regression** on reaching the target, standardized with `avg_comparisons()`.
+- **cppo, one odds ratio:** the default.
+- **cppo, non_po:** `non_po = ~arm`, with the penalty estimated.
+- **cppo, non_po, fixed penalty:** the same with `non_po_sp = 2`.
+- The first two also with a **window** from 6.5 to 8, which keeps the exact values of 50% to 60% of
+  patients.
+- **TMLE:** the corrected estimate from `tmle_responder()`.
+
+All adjust for baseline and estimate the same difference in response rates. There were
+`r format(sim$B, big.mark = ",")` trials per scenario and sample size.
+
+## Precision and bias
+
+```{r main-figure, echo = FALSE, fig.height = 7.4, fig.alt = "Estimates of each method in five scenarios, shown as average error with a bar covering the middle 95 percent of trials. Logistic regression and TMLE are centered on zero with the widest bars. cppo with one odds ratio has the shortest bars but is shifted in scenarios B, C, D and E. cppo with non_po is close to zero except in E, where it is shifted to the left unless the penalty is fixed."}
+d <- main[main$n == 500, ]
+d$scenario <- factor(scen[d$scenario], scen)
+d$method <- factor(meth[d$method], rev(meth))
+d$cp <- grepl("cppo", d$method)
+ggplot(d, aes(100 * bias, method, color = cp)) +
+  geom_vline(xintercept = 0, color = "#888888") +
+  geom_linerange(aes(xmin = 100 * (bias - 1.96 * emp_sd), xmax = 100 * (bias + 1.96 * emp_sd)), linewidth = 1) +
+  geom_point(size = 2.4) +
+  facet_wrap(~scenario, ncol = 2) +
+  scale_color_manual(values = c("FALSE" = "#777777", "TRUE" = "#257de0"), guide = "none") +
+  labs(x = "Error of the estimated risk difference (percentage points)", y = NULL,
+    subtitle = "500 patients. Point: average error (bias). Bar: range of 95% of trials.")
+```
+
+**When the assumption holds (A)**, all methods are right on average, and every `cppo` model is more precise
+than logistic regression. Allowing the odds ratio to vary costs little: the gain is
+`r pc(g("po", "npo_reml", "rel_eff") - 1)`% instead of `r pc(g("po", "po", "rel_eff") - 1)`%.
+
+**When it does not (B and D)**, the model with one odds ratio is precise and wrong. It is off by
+`r pc(g("increasing", "po", "bias"), 1)` points in B and by `r pc(g("null_spread", "po", "bias"), 1)` points in D,
+because it carries effects from other cutoffs over to the target. A window does not repair this, since the
+odds ratio also changes inside the window.
+
+**When the problem is far from the target (C)**, the model with one odds ratio is off by
+`r pc(abs(g("tail", "po", "bias")), 1)` points. Here the window does its job and removes the bias.
+
+**When the effect sits at the target and fades above it (E)**, all `cppo` models make it look smaller than it is.
+With one odds ratio, `r pc(abs(g("fading", "po", "bias")), 1)` of `r pc(g("fading", "po", "truth"), 1)` points are lost, and the
+model finds an effect less often than logistic regression
+(`r pc(g("fading", "po", "reject"))`% against `r pc(g("fading", "glm", "reject"))`% of trials). With `non_po`,
+`r pc(abs(g("fading", "npo_reml", "bias")), 1)` points are lost. The change in the odds ratio is too gradual to be
+detected reliably, so the penalty stays strong and pulls toward a single odds ratio.
+
+**In the other scenarios, `non_po` has little bias**: at most
+`r pc(max(abs(sapply(setdiff(names(scen), "fading"), g, "npo_reml", "bias"))), 1)` points with 500 patients and
+`r pc(max(abs(sapply(setdiff(names(scen), "fading"), g, "npo_reml", "bias", n = 200))), 1)` points with 200.
+
+**With the penalty fixed at 2**, the pull is always weak. The bias is at most
+`r pc(max(abs(main$bias[main$method == "npo_fixed"])), 1)` points anywhere, including E. The price is a smaller gain
+when one odds ratio does apply: `r pc(g("po", "npo_fixed", "rel_eff") - 1)`%.
+
+**TMLE** gives nearly the same results as logistic regression. It is a check on the model and not a way to
+gain precision.
+
+```{r main-table, echo = FALSE}
+tab <- function(n) {
+  m <- main[main$n == n, ]
+  out <- do.call(rbind, lapply(names(scen), function(s) {
+    x <- m[m$scenario == s, ]
+    x <- x[match(names(meth), x$method), ]
+    data.frame(
+      Scenario = c(sub("\\..*", "", scen[[s]]), rep("", nrow(x) - 1)), Method = meth,
+      Bias = signed(x$bias), SD = sprintf("%.1f", 100 * x$emp_sd),
+      SE = sprintf("%.1f", 100 * x$mean_se), RMSE = sprintf("%.1f", 100 * x$rmse),
+      Coverage = paste0(sprintf("%.1f", 100 * x$coverage), "%"),
+      Significant = paste0(sprintf("%.0f", 100 * x$reject), "%")
+    )
+  }))
+  knitr::kable(out, row.names = FALSE, align = "llrrrrrr",
+    col.names = c("", "Method", "Bias", "SD", "Mean SE", "RMSE", "95% CI covers", "p < 0.05"))
+}
+```
+
+## Confidence intervals and false positives
+
+A 95% confidence interval should contain the truth in 95% of trials. And in scenario D, where the drug
+does nothing at the target, only 5% of trials should come out significant.
+
+```{r coverage-figure, echo = FALSE, fig.height = 6.4, fig.alt = "Coverage of 95 percent confidence intervals by method and scenario, for 200 and 500 patients. Logistic regression and TMLE are near 95 percent everywhere. cppo with one odds ratio falls far below in scenarios B, D and E. cppo with non_po is near 95 percent except in E."}
+d <- main
+d$scenario <- factor(scen[d$scenario], scen)
+d$method <- factor(meth[d$method], rev(meth))
+d$n <- factor(paste(d$n, "patients"))
+ggplot(d, aes(100 * coverage, method, color = n)) +
+  geom_vline(xintercept = 95, color = "#888888") +
+  geom_point(size = 2.4, position = position_dodge(width = 0.5)) +
+  facet_wrap(~scenario, ncol = 2) +
+  scale_color_manual(values = c("200 patients" = "#f47230", "500 patients" = "#257de0")) +
+  labs(x = "Intervals that contain the truth (%)", y = NULL)
+```
+
+With one odds ratio, intervals are reliable in A. In B they contain the truth in only
+`r pc(g("increasing", "po", "coverage"))`% of trials with 500 patients, in D in
+`r pc(g("null_spread", "po", "coverage"))`%, and in E in `r pc(g("fading", "po", "coverage"))`%. **More patients make it worse:** the interval gets narrower around
+the wrong value.
+
+With `non_po`, coverage is between
+`r pc(min(main$coverage[main$method == "npo_reml" & main$scenario != "fading"]), 1)`% and
+`r pc(max(main$coverage[main$method == "npo_reml" & main$scenario != "fading"]), 1)`% in A to D. In E it is
+`r pc(g("fading", "npo_reml", "coverage", n = 200))`% with 200 patients and
+`r pc(g("fading", "npo_reml", "coverage"))`% with 500. With the fixed penalty, it is never below
+`r pc(min(main$coverage[main$method == "npo_fixed"]), 1)`%. In D, `non_po` gives
+`r pc(g("null_spread", "npo_reml", "reject"), 1)`% false positives with 500 patients and
+`r pc(g("null_spread", "npo_reml", "reject", n = 200), 1)`% with 200.
+
+### All numbers
+
+<details><summary>500 patients</summary>
+
+```{r table-500, echo = FALSE}
+tab(500)
+```
+
+</details>
+
+<details><summary>200 patients</summary>
+
+```{r table-200, echo = FALSE}
+tab(200)
+```
+
+</details>
+
+Bias, SD (the standard deviation of the estimates), mean SE and RMSE are in percentage points. The true
+differences are `r pc(g("po", "glm", "truth"), 1)` (A), `r pc(g("increasing", "glm", "truth"), 1)` (B),
+`r pc(g("tail", "glm", "truth"), 1)` (C), `r pc(abs(g("null_spread", "glm", "truth")), 1)` (D) and
+`r pc(g("fading", "glm", "truth"), 1)` (E) points. With
+`r format(sim$B, big.mark = ",")` trials, a true coverage of 95% is estimated to within about
+±`r sprintf("%.0f", 196 * sqrt(0.05 * 0.95 / sim$B))` point.
+
+## The gain depends on the target
+
+How much there is to gain depends on how many patients reach the target. Theory predicts the gain when
+one odds ratio applies (see [cppo for statisticians](statistical-overview.html#where-the-efficiency-comes-from)).
+The simulations agree:
+
+```{r efficiency-figure, echo = FALSE, fig.height = 3.8, fig.alt = "Extra patients that logistic regression would need to match cppo, by the percentage of patients at or below the cutoff. Curves from theory are lowest, at 33 percent, in the middle, and rise steeply toward 10 and 90 percent. Simulated points lie close to the curves. The window curve is slightly lower."}
+e <- sim$efficiency
+long <- rbind(
+  data.frame(p = e$p, emp = e$emp_full, theo = e$theory_full, m = "Full range"),
+  data.frame(p = e$p, emp = e$emp_window, theo = e$theory_window, m = "Window")
+)
+pp_ <- seq(0.1, 0.9, 0.005)
+lo <- pmax(pp_ - 0.25, 0.02)
+hi <- pmin(pp_ + 0.25, 0.98)
+th <- rbind(
+  data.frame(p = pp_, r = 1 / (3 * pp_ * (1 - pp_)), m = "Full range"),
+  data.frame(p = pp_, r = (1 - lo^3 - (1 - hi)^3) / (3 * pp_ * (1 - pp_)), m = "Window")
+)
+ggplot(th, aes(100 * p, 100 * (r - 1), color = m)) +
+  geom_line(linewidth = 0.9) +
+  geom_point(data = long, aes(y = 100 * (emp - 1)), size = 2.6) +
+  scale_color_manual(values = c("Full range" = "#257de0", Window = "#f47230")) +
+  coord_cartesian(ylim = c(0, NA)) +
+  labs(x = "Patients at or below the cutoff (%)", y = "Extra patients needed by\nlogistic regression (%)",
+    subtitle = "Lines: theory. Points: simulation. Window: cutoff percentile ± 25 points.")
+```
+
+The gain is smallest in the middle, where a yes/no split loses least, and large for targets that few or
+nearly all patients reach. The window
+costs little in the middle and more at the ends, where fewer exact values remain.
+
+## Composite endpoints
+
+Finally, trials with 500 patients in which success also requires the absence of an event, as in
+[Composite endpoints](composite-endpoints.html). Rescue medication depends on treatment and baseline.
+Hypoglycemia depends on treatment and on the outcome itself. One odds ratio holds for the outcome.
+
+```{r composite-table, echo = FALSE}
+cm <- c(
+  glm = "Logistic regression on success", tmle = "TMLE", two_part = "Two-part model, matching type",
+  two_part_ltfu = 'Two-part model, `"ltfu"`', multiply_rates = "Multiply overall rates",
+  drop_events = "Drop patients with the event"
+)
+x <- sim$composite
+x <- x[order(x$event != "rescue", match(x$method, names(cm))), ]
+knitr::kable(
+  data.frame(
+    ifelse(duplicated(x$event), "", ifelse(x$event == "rescue", "Rescue medication", "Hypoglycemia")),
+    cm[x$method], signed(x$bias), sprintf("%.1f", 100 * x$emp_sd),
+    paste0(sprintf("%.1f", 100 * x$coverage), "%")
+  ),
+  row.names = FALSE, align = "llrrr", col.names = c("Event", "Method", "Bias", "SD", "95% CI covers")
+)
+```
+
+The two-part model is unbiased when its type matches the event, and more precise than logistic regression on
+the composite.
+
+For hypoglycemia, which is related to the outcome, the shortcuts fail. Multiplying the overall rates ignores
+that low values and hypoglycemia go together, and is off by
+`r pc(sim$composite$bias[sim$composite$event == "hypo" & sim$composite$method == "multiply_rates"], 1)` points.
+Dropping the patients with an event answers a different question and is off by
+`r pc(sim$composite$bias[sim$composite$event == "hypo" & sim$composite$method == "drop_events"], 1)` points. The
+model of type `"ltfu"`, which is meant for events after which the outcome is not used, is only slightly off
+here.
+
+## Convergence
+
+In `r pc(mean(main$warned[main$method == "npo_reml"]), 1)`% of fits with `non_po` and an estimated penalty,
+`cppo()` warned that it had not converged. We then refitted with `df` of 6, 5 and 4 until it did, as the
+documentation recommends, and used that result. For the default model this happened in
+`r pc(mean(main$warned[main$method == "po"]), 1)`% of fits.
+
+## Limits of this study
+
+- Outcomes were continuous, with logistic errors and one covariate with a constant odds ratio. Covariates
+  that violate proportional odds were not studied.
+- The five scenarios were chosen to show strengths and weaknesses and not because they are equally likely.
+  There will be others in which the fixed penalty does worse than here.
+- The authors of the package ran the study. The code is in
+  [`data-raw/simulation-study.R`](https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-study.R).
+  You can change the scenarios and run it yourself.

@@ -2,7 +2,7 @@
 % Please edit documentation in R/cppo.R
 \name{cppo}
 \alias{cppo}
-\title{Fit a Continuous Partial Proportional Odds (CPPO) Model}
+\title{Fit a continuous proportional odds model}
 \usage{
 cppo(
   formula,
@@ -21,70 +21,136 @@ cppo(
 )
 }
 \arguments{
-\item{formula}{A two-sided model formula (e.g., \code{y ~ trt + x0},
-\code{y ~ trt + s(age, k = 8)}, or \code{y ~ trt + x0 + (1 | site)}). Bare
-\code{s(var, k = 8L, sp = NULL)} smooth calls and Gaussian random intercepts
-\code{(1 | g)} (including nested \code{(1 | a/b)}) or \code{re(g, sp = NULL)} are parsed
-directly from the formula AST without exporting \code{s()} or \code{re()}. The
-response may be numeric, \code{\link[=cens_y]{cens_y()}}, \code{survival::Surv}, or \code{rms::Ocens}.}
+\item{formula}{The outcome and covariates, as in \code{y ~ arm + age}. Besides
+ordinary terms you can use:
+\itemize{
+\item \code{s(age)} or \code{s(age, k = 6)} for a smooth, possibly curved effect. \code{k}
+limits its flexibility (default 8, at least 4).
+\item \code{(1 | site)} for a random intercept, and \code{(1 | hospital/ward)} for nested
+ones. Random slopes are not supported.
+}
 
-\item{data}{Optional data frame containing variables referenced in \code{formula},
-\code{non_po}, \code{weights}, and \code{subset}.}
+The outcome must be numeric, or a \code{\link[=cens_y]{cens_y()}} object if some values are
+censored. \code{survival::Surv()} and \code{rms::Ocens()} objects also work.}
 
-\item{non_po}{Optional one-sided formula specifying covariates whose effects
-may depart from proportional odds (e.g., \code{~ trt} or \code{~ trt + s(x0, k = 6)}).
-When \code{NULL}, a strict proportional odds model is fit.}
+\item{data}{A data frame.}
 
-\item{cutoff}{Optional numeric scalar outcome threshold. When supplied, an
-interior spline knot is pinned at \code{cutoff}, the spline anchor is centered
-at \code{cutoff}, and \code{predict(fit)} defaults to evaluating \code{F(cutoff | x, z)}.}
+\item{non_po}{A one-sided formula with the variables whose odds ratio may
+change with the cutoff, such as \code{~ arm}. These variables should normally
+also appear in \code{formula}. The amount of change is penalized, so the model
+stays close to proportional odds unless the data suggest otherwise.}
 
-\item{window}{Optional length-2 numeric vector \code{c(L, U)} with \code{L < U}.
-Applies exact tail-censoring outside \verb{[L, U]} and places boundary knots at
-\code{L} and \code{U} so tail deviations cannot leak into the targeted window.}
+\item{cutoff}{The cutoff of interest on the scale of the outcome. It becomes
+the default for predictions and makes coefficients refer to this point. It
+should lie inside the range of the data. You can still ask for other cutoffs
+after fitting.}
 
-\item{df}{Positive integer target degrees of freedom for the baseline
-monotone cubic I-spline basis. Defaults to \code{8L}.}
+\item{window}{Two numbers, \code{c(lower, upper)}, on either side of \code{cutoff}.
+Outcomes outside the window are only used as "below \code{lower}" or "above
+\code{upper}". This protects the result at the cutoff from odd values far away,
+at some cost in precision.}
 
-\item{knots}{Optional numeric vector of explicit interior knots.}
+\item{df}{Number of basis functions for the shape of the outcome distribution,
+at least 3. The default of 8 suits most data. Try 6 or 5 if the model does
+not converge.}
 
-\item{non_po_sp}{Optional smoothing parameter specification for \code{non_po}
-terms: \code{NULL} (default) estimates all smoothing parameters via
-Laplace-REML; a positive scalar fixes a shared smoothing parameter across
-\code{non_po} terms; or a named/positional numeric vector specifies per-term
-values (with \code{NA} indicating REML estimation).}
+\item{knots}{Interior knots of the spline, to replace the automatic choice
+based on \code{df}. Rarely needed.}
 
-\item{sp_max}{Positive numeric upper bound on smoothing parameters (may be
-\code{Inf}, the default).}
+\item{non_po_sp}{Strength of the penalty on \code{non_po} terms. \code{NULL}, the
+default, estimates it by restricted maximum likelihood (REML). A positive
+number fixes it: small values such as 2 allow a lot of change across cutoffs,
+large values enforce proportional odds. Use a named vector for different
+values per term. \code{NA} means "estimate this one".}
 
-\item{weights}{Optional non-negative observation weights (evaluated in
-\code{data}).}
+\item{sp_max}{Upper limit for estimated penalties. Rarely needed.}
 
-\item{subset}{Optional subsetting expression (evaluated in \code{data}).}
+\item{weights}{Optional non-negative case weights, a column of \code{data}.}
 
-\item{na.action}{Function handling missing values. Defaults to
-\code{stats::na.omit}.}
+\item{subset}{Optional condition that selects rows of \code{data}.}
 
-\item{control}{A \code{\link[=cppo_control]{cppo_control()}} list.}
+\item{na.action}{What to do with missing values. By default, incomplete rows
+are dropped.}
+
+\item{control}{Numerical settings, see \code{\link[=cppo_control]{cppo_control()}}.}
 }
 \value{
-An S3 object of class \code{"cppo"} supporting \code{coef()}, \code{vcov()},
-\code{predict()}, \code{summary()}, \code{logLik()}, \code{nobs()}, \code{df.residual()},
-\code{formula()}, \code{terms()}, \code{model.frame()}, \code{fitted()}, \code{\link[=cppo_ranef]{cppo_ranef()}}, and
-native \code{insight} / \code{marginaleffects} integration.
+An object of class \code{cppo}. Useful next steps:
+\itemize{
+\item \code{marginaleffects::avg_comparisons(fit, variables = "arm")} for the
+difference in response rates, and \code{avg_predictions()} for the rates.
+\item \code{summary()} for coefficients. A \strong{positive} coefficient means that
+\strong{lower} outcomes are more likely. With \code{non_po}, the coefficient refers
+to the cutoff.
+\item \link[=predict.cppo]{predict()} for probabilities, means and quantiles.
+\item \link[=vcov.cppo]{vcov()} for robust and clustered covariance matrices.
+\item \code{AIC()}, \code{BIC()}, \code{logLik()}, \code{nobs()}, \code{fitted()} and \code{update()} work as
+usual.
+}
 }
 \description{
-Fits a continuous partial proportional odds (CPPO) semiparametric CDF model
-using monotone cubic I-splines, exact censoring/windowing likelihoods,
-Laplace-REML smoothing parameter selection, and Wood (2016) unconditional
-variance estimation.
+\code{cppo()} works like a logistic regression for the question "is the outcome at
+or below the cutoff?", but it uses the measured outcome instead of a yes/no
+version of it. It models all cutoffs at once, which usually gives a more
+precise answer at the one you care about.
 }
 \details{
-The conditional cumulative distribution function is modeled as
-\deqn{F(y \mid x, z) = P(Y \le y \mid x, z) = \operatorname{expit}\!\left(
-  x_{\mathrm{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\,\tilde{I}_j(y)
-\right),}
-where \eqn{w_j(z) = \exp(\eta_j + \sum_k Z_{ik} d_{k,j}) > 0} guarantees
-strict monotonicity of the conditional CDF for all covariate values and all
-parameter vectors \eqn{\theta}.
+By default, each covariate has one odds ratio that applies at every cutoff
+(proportional odds). Variables named in \code{non_po} may have odds ratios that
+change with the cutoff.
+
+New to the package? Start with \code{vignette("cppo")}, also at
+\url{https://scjohannes.github.io/cppo/}.
+}
+\section{If the model does not converge}{
+
+\code{cppo()} warns if it did not converge. Do not use such a fit: its standard
+errors can be badly wrong. Refit with a smaller \code{df}, for example \code{df = 6}.
+}
+
+\section{The model}{
+
+\deqn{\mathrm{logit}\,P(Y \le y \mid x, z) = x^\top\beta + \sum_{j=1}^J
+\exp\Big(\eta_j + \sum_k z_k d_{kj}\Big)\,\tilde I_j(y),}{
+logit P(Y <= y | x, z) = x'beta + sum_j exp(eta_j + sum_k z_k d_kj) I_j(y),}
+where the \eqn{\tilde I_j}{I_j} are increasing spline functions that are zero at
+\code{cutoff}, and \eqn{z} holds the \code{non_po} variables. The weights are positive for
+any parameter value, so fitted distribution functions always increase. See
+\code{vignette("model-and-likelihood")} and \code{vignette("penalties-and-inference")}.
+}
+
+\examples{
+# How many more patients reach an HbA1c of 7.0 or lower on the drug?
+fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+summary(fit)
+
+if (requireNamespace("marginaleffects", quietly = TRUE)) {
+  marginaleffects::avg_comparisons(fit, variables = "arm")
+}
+
+# Let the drug's odds ratio change with the cutoff
+fit_npo <- cppo(
+  glucose ~ arm + baseline,
+  non_po = ~ arm,
+  data = diabetes_trial,
+  cutoff = 7
+)
+fit_npo
+
+# Use exact values only between 6 and 8
+cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7, window = c(6, 8))
+
+# A smooth effect of age and a random intercept for hospital
+\donttest{
+cppo(
+  hba1c ~ arm + baseline + s(age) + (1 | site),
+  data = diabetes_trial,
+  cutoff = 7
+)
+}
+}
+\seealso{
+\code{vignette("varying-odds-ratios")} on \code{non_po} and \code{window},
+\code{vignette("covariates-and-sites")} on smooth terms and random intercepts,
+\code{\link[=two_part_responder]{two_part_responder()}} for composite endpoints.
 }

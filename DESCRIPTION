@@ -17,6 +17,7 @@ License: MIT + file LICENSE
 URL: https://github.com/scjohannes/cppo, https://scjohannes.github.io/cppo/
 BugReports: https://github.com/scjohannes/cppo/issues
 Encoding: UTF-8
+LazyData: true
 Roxygen: list(markdown = TRUE)
 SystemRequirements: C++20
 Depends:
@@ -29,6 +30,7 @@ LinkingTo:
     cpp11
 Suggests:
     data.table,
+    ggplot2,
     insight,
     knitr,
     marginaleffects,

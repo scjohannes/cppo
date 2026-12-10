@@ -1,22 +1,35 @@
 # Censoring Constructor (cens_y) and Unified Response Parser
 
-#' Construct a censored continuous outcome vector
+#' Describe outcomes with detection limits or ranges
 #'
-#' Creates an S3 vector of class \code{"cppo_cens"} representing exact,
-#' left-censored, right-censored, interval-censored, or uninformative
-#' observations for use on the left-hand side of a \code{cppo()} formula.
+#' Some results are not single numbers: "<5" from an analyzer that cannot measure
+#' lower, ">300", or "between 10 and 20". `cens_y()` describes each result by the
+#' lowest and highest value it could stand for. Use it as the outcome in [cppo()].
 #'
-#' @param lower Numeric vector of lower bounds. Use \code{-Inf} for left-censored
-#'   observations and \code{NA} (in both \code{lower} and \code{upper}) for
-#'   missing observations.
-#' @param upper Numeric vector of upper bounds (defaults to \code{lower} for
-#'   exact observations). Use \code{Inf} for right-censored observations.
+#' | Result | `lower` | `upper` |
+#' |:--|:--|:--|
+#' | 23.4 | 23.4 | 23.4 |
+#' | <5 | `-Inf` | 5 |
+#' | >300 | 300 | `Inf` |
+#' | between 10 and 20 | 10 | 20 |
+#' | missing | `NA` | `NA` |
 #'
-#' @return An object of class \code{"cppo_cens"} (a 2-column numeric matrix
-#'   with columns \code{"lower"} and \code{"upper"}).
+#' @param lower,upper Numeric vectors with the lowest and highest possible value
+#'   for each observation. If `upper` is omitted, all values are exact.
+#'
+#' @return An object of class `cppo_cens`, a two-column matrix that can be used on
+#'   the left-hand side of a [cppo()] formula or stored in a data frame.
+#' @seealso `vignette("detection-limits")`
 #' @examples
-#' y <- cens_y(c(110, -Inf, 140, 120, NA), c(110, 100, Inf, 130, NA))
-#' y
+#' cens_y(lower = c(23.4, -Inf, 300, 10), upper = c(23.4, 5, Inf, 20))
+#'
+#' # The urine test in the example trial is reported between 5 and 300
+#' trial <- diabetes_trial
+#' value <- suppressWarnings(as.numeric(trial$uacr))
+#' trial$lower <- ifelse(trial$uacr == "<5", -Inf, ifelse(trial$uacr == ">300", 300, value))
+#' trial$upper <- ifelse(trial$uacr == "<5", 5, ifelse(trial$uacr == ">300", Inf, value))
+#'
+#' cppo(cens_y(lower, upper) ~ arm + baseline, data = trial, cutoff = 30)
 #' @export
 cens_y <- function(lower, upper = lower) {
   if (is.logical(lower) && all(is.na(lower))) lower <- as.numeric(lower)

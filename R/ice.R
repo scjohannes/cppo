@@ -73,44 +73,77 @@ cppo_set_submodel_coef <- function(fit, coefs) {
   rlang::abort("`ice_fit` does not support in-place coefficient updates (`$coefficients`).")
 }
 
-#' Two-Part Composite Responder Model for Intercurrent Events
+#' Response rates for composite endpoints
 #'
-#' Combines a fitted intercurrent-event (ICE) probability model `ice_fit` with
-#' a continuous outcome [cppo()] fit `cont_fit` to estimate the composite
-#' responder probability \eqn{P(Y \le c \land D = 0 \mid R, X_0)}, where
-#' \eqn{D = 1} indicates an intercurrent event (treatment failure /
-#' non-responder) and \eqn{D = 0} indicates ICE-free status.
+#' Use this when success means reaching the cutoff *without* some event, such as
+#' rescue medication, dropout or a side effect. The function combines a model for
+#' the event with a [cppo()] model for the outcome. The result works with
+#' `marginaleffects::avg_predictions()` and `avg_comparisons()`.
 #'
-#' Two factorization strategies are supported:
-#' - `"ltfu"` (loss-to-follow-up / baseline-covariate factorization):
-#'   \deqn{P(Y \le c \land D = 0 \mid R, X_0) = P(D = 0 \mid R, X_0)\, F_Y(c \mid D = 0, R, X_0),}
-#'   where `ice_fit` models \eqn{P(D = 1 \mid R, X_0)} on all subjects and
-#'   `cont_fit` models \eqn{Y \mid D = 0, R, X_0}.
-#' - `"dependent_ae"` (outcome-dependent adverse-event / rescue factorization):
-#'   \deqn{P(Y \le c \land D = 0 \mid R, X_0) = \int_{-\infty}^{c} P(D = 0 \mid Y = y, R, X_0)\, dF_Y(y \mid R, X_0),}
-#'   evaluated via `n_quad`-point Gauss-Legendre quadrature over `[L_knot, c]`
-#'   plus exact boundary mass at `L_knot`.
+#' There are two ways to combine the models:
+#' * `type = "ltfu"`: for events after which the outcome is missing or no longer
+#'   relevant, such as rescue medication or dropout. Fit `cont_fit` to the patients
+#'   **without** the event.
+#' * `type = "dependent_ae"`: for events that are related to the outcome itself, such
+#'   as hypoglycemia when blood sugar gets too low. The outcome must be known for
+#'   everyone. Fit `cont_fit` to **all** patients and include the outcome as a
+#'   predictor in `ice_fit`.
 #'
-#' The returned `"two_part_responder"` object implements the full S3 contract
-#' (`coef`, `vcov`, `predict`, `model.frame`, `terms`, `formula`, `nobs`,
-#' `print`, `summary`) plus `insight` and `marginaleffects` delayed S3 methods,
-#' so `marginaleffects::avg_comparisons(tp, variables = "trt")` works directly
-#' with joint block-diagonal uncertainty propagation.
+#' @param ice_fit A binary regression for the event in all patients, with the event
+#'   coded as 1. Usually `glm(event ~ arm + baseline, family = binomial)`. (ICE
+#'   stands for *intercurrent event*.)
+#' @param cont_fit A [cppo()] model for the outcome.
+#' @param cutoff Success requires an outcome at or below this value. By default, the
+#'   cutoff of `cont_fit`.
+#' @param type How to combine the models, see above. Always set it explicitly: the
+#'   function cannot tell whether the models were fitted to the right patients, and a
+#'   mismatch gives a wrong result without a warning.
+#' @param y_var For `type = "dependent_ae"`, the name of the outcome variable in
+#'   `ice_fit`. Found automatically if `ice_fit` and `cont_fit` use the same name.
+#' @param n_quad For `type = "dependent_ae"`, the number of points for numerical
+#'   integration.
 #'
-#' @param ice_fit A fitted binary model for the intercurrent event indicator
-#'   \eqn{P(D = 1 \mid \dots)} (e.g., `glm(D ~ trt + x0, family = binomial)`),
-#'   supporting `coef()`, `vcov()`, and `predict(..., type = "response")`.
-#' @param cont_fit A fitted `"cppo"` object for the continuous outcome \eqn{Y}.
-#' @param cutoff Numeric scalar responder threshold. Defaults to
-#'   `cont_fit$cutoff`.
-#' @param type Factorization type: `"ltfu"` (default) or `"dependent_ae"`.
-#' @param y_var Character name of the continuous outcome variable appearing in
-#'   `ice_fit` when `type = "dependent_ae"`. If `NULL`, inferred from
-#'   `cont_fit`'s response when unambiguous.
-#' @param n_quad Positive integer number of Gauss-Legendre quadrature points
-#'   for `type = "dependent_ae"`. Defaults to `24L`.
+#' @details
+#' With event \eqn{D} and outcome \eqn{Y}, the success probability is computed as
+#' \deqn{P(D = 0 \mid x)\, P(Y \le c \mid D = 0, x)}
+#' for `"ltfu"` and as
+#' \deqn{\int_{-\infty}^c P(D = 0 \mid Y = y, x)\, dF(y \mid x)}
+#' for `"dependent_ae"`.
 #'
-#' @return An S3 object of class `"two_part_responder"`.
+#' If success means being *above* a cutoff, reverse the sign of the outcome in both
+#' models and use the negative cutoff.
+#'
+#' @section Limitations:
+#' * Clustered standard errors are not available. `vcov = ~site` in
+#'   `avg_comparisons()` is ignored without a warning.
+#' * Avoid `type = "dependent_ae"` with a `cont_fit` that uses a `window`.
+#'
+#' @return An object of class `two_part_responder`, with methods for `predict()`,
+#'   `coef()`, `vcov()` and `summary()`.
+#' @seealso `vignette("composite-endpoints")` for a worked example,
+#'   `vignette("composite-theory")` for derivations, [tmle_responder()] for a check.
+#' @examples
+#' # Success: HbA1c of 7.0 or lower without rescue medication
+#' event <- glm(rescue ~ arm + baseline, family = binomial, data = diabetes_trial)
+#' outcome <- cppo(
+#'   hba1c ~ arm + baseline,
+#'   data = subset(diabetes_trial, rescue == 0),
+#'   cutoff = 7
+#' )
+#' success <- two_part_responder(event, outcome, type = "ltfu")
+#'
+#' if (requireNamespace("marginaleffects", quietly = TRUE)) {
+#'   marginaleffects::avg_comparisons(success, variables = "arm")
+#' }
+#'
+#' # Success: HbA1c of 7.0 or lower without hypoglycemia
+#' event <- glm(hypo ~ arm + baseline + hba1c, family = binomial, data = diabetes_trial)
+#' outcome <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+#' success <- two_part_responder(event, outcome, type = "dependent_ae")
+#'
+#' if (requireNamespace("marginaleffects", quietly = TRUE)) {
+#'   marginaleffects::avg_comparisons(success, variables = "arm")
+#' }
 #' @export
 two_part_responder <- function(
   ice_fit,

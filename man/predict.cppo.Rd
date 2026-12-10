@@ -2,7 +2,7 @@
 % Please edit documentation in R/methods.R
 \name{predict.cppo}
 \alias{predict.cppo}
-\title{Predict from a fitted cppo model}
+\title{Predictions from a cppo model}
 \usage{
 \method{predict}{cppo}(
   object,
@@ -15,34 +15,59 @@
 )
 }
 \arguments{
-\item{object}{A \code{"cppo"} object.}
+\item{object}{A fitted \code{\link[=cppo]{cppo()}} model.}
 
-\item{newdata}{Optional data frame for prediction. When \code{NULL}, uses the
-training design matrices.}
+\item{newdata}{A data frame with the patients to predict for. By default, the
+data used to fit the model.}
 
-\item{type}{Prediction target: \code{"cdf"} (default; \code{"prob"} and \code{"response"}
-are aliases), \code{"survival"}, \code{"mean"}, \code{"quantile"}, or \code{"lp"}.}
+\item{type}{What to predict:
+\itemize{
+\item \code{"cdf"} (also \code{"prob"} or \code{"response"}): the probability of an outcome at or
+below \code{cutoff}.
+\item \code{"survival"}: the probability of an outcome above \code{cutoff}.
+\item \code{"quantile"}: the value below which a fraction \code{probs} of outcomes falls. The
+default is the median.
+\item \code{"mean"}: the mean outcome.
+\item \code{"lp"}: the linear predictor, for technical use.
+}}
 
-\item{cutoff}{Numeric scalar or vector of outcome thresholds for \code{"cdf"},
-\code{"survival"}, or \code{"prob"}. Defaults to \code{object$cutoff}.}
+\item{cutoff}{One or more cutoffs. By default, the one used in fitting.}
 
-\item{probs}{Numeric scalar or vector of probabilities in \verb{(0, 1)} for
-\code{type = "quantile"}. Defaults to \code{0.5}.}
+\item{probs}{One or more probabilities between 0 and 1, for
+\code{type = "quantile"}.}
 
-\item{re_form}{Optional random-effects prediction mode: \code{NULL} (default)
-includes estimated random intercepts for known grouping levels (and \code{0}
-for unseen levels); \code{NA} sets all random intercepts to \code{0}
-(population-level conditional on \eqn{u = 0}).}
+\item{re_form}{For models with random intercepts. \code{NULL} uses the estimated
+effect of each group, and zero for groups not seen before. \code{NA} uses zero for
+all groups.}
 
-\item{...}{Unused.}
+\item{...}{Not used.}
 }
 \value{
-A plain numeric vector of length \code{nrow(newdata)} for scalar targets,
-or a named numeric matrix when multiple \code{cutoff} or \code{probs} values are
-supplied.
+A numeric vector with one prediction per row, or a matrix with one column
+per cutoff or probability if several were requested.
 }
 \description{
-Computes conditional CDF, survival probability, domain expectation,
-conditional quantiles, or linear predictor values from a fitted \code{"cppo"}
-object without refitting.
+Predicts response probabilities, means or quantiles for individual patients. For
+averages over a study population and comparisons between groups, use
+\code{marginaleffects::avg_predictions()} and \code{avg_comparisons()}, which call this
+function and add confidence intervals.
+}
+\details{
+The model knows nothing about the outcome outside the range it was observed in.
+\itemize{
+\item Probabilities stay constant beyond the smallest and largest observed value or
+detection limit. Outside a \code{window} they are \code{NA}.
+\item Quantiles that fall outside the range are \code{NA}.
+\item Means count outcomes beyond a detection limit as being at the limit. They are
+not available for models with a \code{window}.
+}
+}
+\examples{
+fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+patients <- data.frame(arm = c("control", "drug"), baseline = 8)
+
+predict(fit, patients) # chance of 7.0 or lower
+predict(fit, patients, cutoff = c(6.5, 7, 8))
+predict(fit, patients, type = "mean")
+predict(fit, patients, type = "quantile", probs = c(0.25, 0.5, 0.75))
 }

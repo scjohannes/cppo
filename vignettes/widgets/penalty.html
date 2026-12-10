@@ -1,0 +1,292 @@
+<div class="cppo-viz" id="viz-act2">
+  <div class="cppo-viz-title">What the two parts of the penalty do</div>
+  <p class="cppo-viz-sub">
+    Think of the penalty as springs. Hollow rings are unpenalized estimates (drag them), solid dots the penalized ones.
+    <strong style="color:var(--cv-c1);">Ridge springs</strong> pull each d<sub>j</sub> toward 0, that is, toward proportional odds.
+    <strong style="color:var(--cv-warn);">Roughness springs</strong> pull neighbors together. Schematic: every d<sub>j</sub> is taken to be estimated equally well.
+  </p>
+
+  <div class="cppo-viz-row">
+    <div class="cppo-btn-group">
+      <button type="button" class="cppo-btn" data-a2="flat">Uniform shift</button>
+      <button type="button" class="cppo-btn" data-a2="zigzag">Zigzag</button>
+      <button type="button" class="cppo-btn active" data-a2="trend">Trend plus noise</button>
+    </div>
+    <div class="cppo-btn-group">
+      <button type="button" class="cppo-btn" id="v2-ridge">&kappa; = 0</button>
+      <button type="button" class="cppo-btn" id="v2-bal">&kappa; = 1 (default)</button>
+      <button type="button" class="cppo-btn" id="v2-rough">&kappa; = 50</button>
+    </div>
+  </div>
+
+  <div class="cppo-controls-bar">
+    <label class="cppo-slider-lbl">
+      <span>Overall strength <strong class="cppo-mono">&lambda;</strong></span>
+      <input id="v2-lam" type="range" min="0" max="100" value="48" />
+      <span id="v2-lam-v" class="cppo-mono" style="min-width:34px;">2.0</span>
+    </label>
+    <label class="cppo-slider-lbl">
+      <span>Roughness share <strong class="cppo-mono">&kappa;</strong></span>
+      <input id="v2-kap" type="range" min="0" max="100" value="47" />
+      <span id="v2-kap-v" class="cppo-mono" style="min-width:34px;">1.0</span>
+    </label>
+  </div>
+
+  <div class="cppo-grid-2-wide">
+    <div>
+      <div class="cppo-panel-head"><strong>Deviations d<sub>j</sub></strong><span>drag the rings</span></div>
+      <svg id="v2-springs" viewBox="0 0 460 245" class="cppo-svg"></svg>
+    </div>
+    <div>
+      <div class="cppo-panel-head"><strong>Implied log odds ratio at y</strong><span>dashed: unpenalized</span></div>
+      <svg id="v2-lor" viewBox="0 0 320 245" class="cppo-svg"></svg>
+    </div>
+  </div>
+
+  <div style="margin-top:14px;">
+    <div class="cppo-panel-head">
+      <strong>The eight eigenvectors of the penalty and their relative cost</strong>
+      <span>smooth is cheap, jagged is expensive</span>
+    </div>
+    <div id="v2-modes" class="cppo-grid-4"></div>
+    <div id="v2-insight" class="cppo-note"></div>
+  </div>
+</div>
+<script>
+(function() {
+  const J = 8, yMin = 5.5, yMax = 9.5, cCut = 7;
+  const centers = Array.from({ length: J }, (_, j) => yMin + ((j + 0.5) / J) * (yMax - yMin));
+  const width = (yMax - yMin) / (J * 0.68);
+  const sig = x => 1 / (1 + Math.exp(-x));
+  const Ibasis = (y, j) => sig((y - centers[j]) / (width * 0.42));
+  const IatC = Array.from({ length: J }, (_, j) => Ibasis(cCut, j));
+  const alpha0 = -0.35, betaAtC = 0.55;
+
+  function hVal(y, dVec, isTrt) {
+    let s = alpha0 + (isTrt ? betaAtC : 0);
+    for (let j = 0; j < J; j++) {
+      s += Math.exp(isTrt ? dVec[j] : 0) * (Ibasis(y, j) - IatC[j]) * 0.95;
+    }
+    return s;
+  }
+
+  function solveLin(A, b) {
+    const n = b.length;
+    const M = A.map((r, i) => [...r, b[i]]);
+    for (let i = 0; i < n; i++) {
+      let piv = i;
+      for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[piv][i])) piv = r;
+      [M[i], M[piv]] = [M[piv], M[i]];
+      const div = M[i][i];
+      for (let c = i; c <= n; c++) M[i][c] /= div;
+      for (let r = 0; r < n; r++) {
+        if (r === i) continue;
+        const f = M[r][i];
+        for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c];
+      }
+    }
+    return M.map(r => r[n]);
+  }
+
+  function solvePen(raw, lam, kap) {
+    if (lam <= 1e-6) return raw.slice();
+    const S = Array.from({ length: J }, () => Array(J).fill(0));
+    let tr = 0;
+    for (let i = 0; i < J; i++) {
+      let dg = 1.0;
+      if (i > 0) { dg += kap; S[i][i - 1] -= kap; }
+      if (i < J - 1) { dg += kap; S[i][i + 1] -= kap; }
+      S[i][i] = dg; tr += dg;
+    }
+    const sc = J / tr;
+    const A = Array.from({ length: J }, (_, i) =>
+      Array.from({ length: J }, (_, j) => (i === j ? 1.0 : 0.0) + lam * S[i][j] * sc)
+    );
+    return solveLin(A, raw);
+  }
+
+  function springPath(x1, y1, x2, y2, coils, amp) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+    if (len < 6) return `M${x1.toFixed(1)},${y1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}`;
+    const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    const lead = Math.min(7, len * 0.18), body = len - 2 * lead;
+    const pts = [`M${x1.toFixed(1)},${y1.toFixed(1)}`, `L${(x1 + ux * lead).toFixed(1)},${(y1 + uy * lead).toFixed(1)}`];
+    const steps = coils * 2;
+    for (let k = 1; k <= steps; k++) {
+      const t = lead + (k - 0.5) / steps * body;
+      const side = (k % 2 === 1 ? 1 : -1) * amp;
+      pts.push(`L${(x1 + ux * t + nx * side).toFixed(1)},${(y1 + uy * t + ny * side).toFixed(1)}`);
+    }
+    pts.push(`L${(x2 - ux * lead).toFixed(1)},${(y2 - uy * lead).toFixed(1)}`, `L${x2.toFixed(1)},${y2.toFixed(1)}`);
+    return pts.join(" ");
+  }
+
+  const PRESETS = {
+    flat:   [0.60, 0.60, 0.60, 0.60, 0.60, 0.60, 0.60, 0.60],
+    zigzag: [0.58, -0.58, 0.58, -0.58, 0.58, -0.58, 0.58, -0.58],
+    trend:  [0.70, 0.14, 0.54, -0.05, 0.24, -0.34, -0.04, -0.56]
+  };
+  const MODE_NAMES = ["Uniform", "Tilt", "U-shape", "S-shape", "Wave", "Faster wave", "Jagged", "Zigzag"];
+
+  let raw = PRESETS.trend.slice(), dragIdx = -1;
+  const root = document.getElementById("viz-act2");
+  const slLam = document.getElementById("v2-lam");
+  const slKap = document.getElementById("v2-kap");
+  const lamV = document.getElementById("v2-lam-v");
+  const kapV = document.getElementById("v2-kap-v");
+  const svgS = document.getElementById("v2-springs");
+  const svgL = document.getElementById("v2-lor");
+  const modesEl = document.getElementById("v2-modes");
+  const insightEl = document.getElementById("v2-insight");
+
+  const sToLam = v => v <= 0 ? 0 : Math.pow(10, (v / 100) * 2.8 - 1.0);
+  const sToKap = v => v <= 0 ? 0 : Math.pow(10, (v / 100) * 3.2 - 1.5);
+  const fmt = x => x === 0 ? "0" : x < 0.1 ? x.toFixed(2) : x < 10 ? x.toFixed(1) : Math.round(x).toString();
+
+  function render() {
+    const lam = sToLam(+slLam.value);
+    const kap = sToKap(+slKap.value);
+    lamV.textContent = fmt(lam);
+    kapV.textContent = fmt(kap);
+
+    const uHat = solvePen(raw, lam, kap);
+    const W = 460, H = 245, pL = 44, pR = 20, pT = 32, pB = 28;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const xOf = j => pL + ((j + 0.5) / J) * pw;
+    const yOf = v => pT + ((0.9 - v) / 1.8) * ph;
+    const y0 = yOf(0);
+    const tr = J + 2 * (J - 1) * kap;
+    const effRidge = lam * (J / tr), effRough = lam * kap * (J / tr);
+
+    let out = `<line x1="${pL - 6}" y1="${y0}" x2="${W - pR + 6}" y2="${y0}" stroke="var(--cv-fg)" stroke-opacity="0.3" stroke-width="1.3" stroke-dasharray="5 4"/>`;
+    out += `<text x="${pL - 8}" y="${y0 + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0</text>`;
+    out += `<text x="${pL - 8}" y="${yOf(0.7) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">+0.7</text>`;
+    out += `<text x="${pL - 8}" y="${yOf(-0.7) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">-0.7</text>`;
+
+    if (effRidge > 0.01) {
+      const op = Math.min(0.95, 0.25 + Math.log10(1 + effRidge * 3) * 0.65);
+      const sw = Math.min(3.0, 1.1 + Math.log10(1 + effRidge * 2) * 1.4);
+      for (let j = 0; j < J; j++) {
+        out += `<path d="${springPath(xOf(j), y0, xOf(j), yOf(uHat[j]), 5, 4.5)}" fill="none" stroke="var(--cv-c1)" stroke-opacity="${op.toFixed(2)}" stroke-width="${sw.toFixed(2)}"/>`;
+      }
+    }
+    if (effRough > 0.01) {
+      const op = Math.min(0.95, 0.25 + Math.log10(1 + effRough * 3) * 0.65);
+      const sw = Math.min(3.2, 1.1 + Math.log10(1 + effRough * 2) * 1.5);
+      for (let j = 0; j < J - 1; j++) {
+        out += `<path d="${springPath(xOf(j), yOf(uHat[j]), xOf(j + 1), yOf(uHat[j + 1]), 5, 4.5)}" fill="none" stroke="var(--cv-warn)" stroke-opacity="${op.toFixed(2)}" stroke-width="${sw.toFixed(2)}"/>`;
+      }
+    }
+    for (let j = 0; j < J; j++) {
+      const x = xOf(j), yr = yOf(raw[j]), yb = yOf(uHat[j]);
+      out += `<line x1="${x.toFixed(1)}" y1="${yr.toFixed(1)}" x2="${x.toFixed(1)}" y2="${yb.toFixed(1)}" stroke="var(--cv-muted)" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="2 2"/>`;
+      out += `<circle data-rawidx="${j}" class="cppo-bead" cx="${x.toFixed(1)}" cy="${yr.toFixed(1)}" r="6" fill="var(--cv-bg)" stroke="var(--cv-muted)" stroke-width="1.8" stroke-dasharray="3 2"/>`;
+      out += `<circle cx="${x.toFixed(1)}" cy="${yb.toFixed(1)}" r="5.5" fill="var(--cv-fg)" stroke="var(--cv-bg)" stroke-width="1.8"/>`;
+      out += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">d${j + 1}</text>`;
+    }
+    out += `
+      <circle cx="48" cy="14" r="4" fill="var(--cv-bg)" stroke="var(--cv-muted)" stroke-width="1.5" stroke-dasharray="2 2"/>
+      <text x="57" y="18" font-size="11" fill="var(--cv-muted)">Raw</text>
+      <line x1="98" y1="14" x2="114" y2="14" stroke="var(--cv-c1)" stroke-width="2.4"/>
+      <text x="119" y="18" font-size="11" fill="var(--cv-muted)">Ridge</text>
+      <line x1="168" y1="14" x2="184" y2="14" stroke="var(--cv-warn)" stroke-width="2.4"/>
+      <text x="189" y="18" font-size="11" fill="var(--cv-muted)">Roughness</text>
+      <circle cx="272" cy="14" r="4.5" fill="var(--cv-fg)"/>
+      <text x="281" y="18" font-size="11" fill="var(--cv-fg)">Fitted d&#770;</text>
+    `;
+    svgS.innerHTML = out;
+
+    const WL = 320, HL = 245, pl = 38, pr = 14, pt = 32, pb = 28;
+    const pwl = WL - pl - pr, phl = HL - pt - pb;
+    const xY = y => pl + ((y - yMin) / (yMax - yMin)) * pwl;
+    const yL = v => pt + ((2.2 - Math.max(-1.2, Math.min(2.2, v))) / 3.4) * phl;
+    const ys = Array.from({ length: 75 }, (_, k) => yMin + (k / 74) * (yMax - yMin));
+    const rawPts = ys.map(y => `${xY(y).toFixed(1)},${yL(hVal(y, raw, true) - hVal(y, raw, false)).toFixed(1)}`).join(" ");
+    const fitPts = ys.map(y => `${xY(y).toFixed(1)},${yL(hVal(y, uHat, true) - hVal(y, uHat, false)).toFixed(1)}`).join(" ");
+    let ml = `
+      <line x1="${xY(cCut).toFixed(1)}" y1="${pt}" x2="${xY(cCut).toFixed(1)}" y2="${HL - pb}" stroke="var(--cv-border)" stroke-dasharray="3 3"/>
+      <line x1="${pl}" y1="${yL(betaAtC).toFixed(1)}" x2="${WL - pr}" y2="${yL(betaAtC).toFixed(1)}" stroke="var(--cv-c3)" stroke-opacity="0.7" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="${pl - 5}" y="${yL(1.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">1.5</text>
+      <text x="${pl - 5}" y="${yL(0.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0.5</text>
+      <text x="${pl - 5}" y="${yL(-0.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">-0.5</text>
+      <polyline points="${rawPts}" fill="none" stroke="var(--cv-muted)" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <polyline points="${fitPts}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
+      <circle cx="${xY(cCut).toFixed(1)}" cy="${yL(betaAtC).toFixed(1)}" r="4.2" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.5"/>
+      <text x="${pl + 4}" y="18" font-size="11" fill="var(--cv-fg)">Log odds ratio</text>
+    `;
+    [5.5, 7, 8.5, 9.5].forEach(yt => {
+      ml += `<text x="${xY(yt).toFixed(1)}" y="${HL - 8}" text-anchor="middle" font-size="11" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
+    });
+    svgL.innerHTML = ml;
+
+    const eigs = Array.from({ length: J }, (_, m) => 1 + kap * 4 * Math.sin(Math.PI * m / (2 * J)) ** 2);
+    const maxE = Math.max(...eigs, 1.0);
+    let mHtml = "";
+    for (let m = 0; m < J; m++) {
+      const vec = Array.from({ length: J }, (_, j) => Math.cos(Math.PI * m * (j + 0.5) / J));
+      const maxV = Math.max(...vec.map(Math.abs), 1e-6);
+      const norm = vec.map(v => v / maxV);
+      const mu = eigs[m], ratio = mu / eigs[0], pct = Math.max(5, (mu / maxE) * 100);
+      const col = m === 0 ? "var(--cv-c1)" : (m <= 2 ? "var(--cv-c2)" : "var(--cv-warn)");
+      const pts = norm.map((v, j) => `${(10 + (j / (J - 1)) * 120).toFixed(1)},${(26 - v * 16).toFixed(1)}`).join(" ");
+      const dots = norm.map((v, j) => `<circle cx="${(10 + (j / (J - 1)) * 120).toFixed(1)}" cy="${(26 - v * 16).toFixed(1)}" r="2.4" fill="${col}"/>`).join("");
+      mHtml += `
+        <div class="cppo-mode-card">
+          <div style="display:flex;justify-content:space-between;font-weight:600;">
+            <span>Mode ${m + 1}</span>
+            <span class="cppo-mono" style="color:var(--cv-muted);">${ratio.toFixed(1)}&times;</span>
+          </div>
+          <div style="color:var(--cv-muted);font-size:11px;">${MODE_NAMES[m]}</div>
+          <svg viewBox="0 0 140 52" style="width:100%;height:46px;display:block;">
+            <line x1="6" y1="26" x2="134" y2="26" stroke="var(--cv-border)" stroke-dasharray="3 2"/>
+            <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2"/>
+            ${dots}
+          </svg>
+          <div class="cppo-mode-bar-bg"><div style="width:${pct.toFixed(1)}%;height:100%;background:${col};border-radius:99px;"></div></div>
+        </div>
+      `;
+    }
+    modesEl.innerHTML = mHtml;
+
+    const zigRatio = (eigs[J - 1] / eigs[0]).toFixed(1);
+    if (kap < 0.05) {
+      insightEl.innerHTML = "<strong>&kappa; = 0.</strong> All shapes cost the same. The penalty shrinks a smooth shift as hard as a zigzag.";
+    } else {
+      insightEl.innerHTML = `<strong>&kappa; = ${fmt(kap)}.</strong> A zigzag costs ${zigRatio} times as much as a uniform shift of the same size. The uniform shift still costs something, which is what lets the model return to proportional odds.`;
+    }
+  }
+
+  function svgY(el, clientY) {
+    const pt = el.createSVGPoint();
+    pt.x = 0; pt.y = clientY;
+    return pt.matrixTransform(el.getScreenCTM().inverse()).y;
+  }
+  svgS.addEventListener("pointerdown", e => {
+    if (e.target.dataset && e.target.dataset.rawidx !== undefined) {
+      dragIdx = +e.target.dataset.rawidx;
+      svgS.setPointerCapture(e.pointerId);
+    }
+  });
+  svgS.addEventListener("pointermove", e => {
+    if (dragIdx < 0) return;
+    const sy = svgY(svgS, e.clientY);
+    raw[dragIdx] = Math.max(-0.85, Math.min(0.85, 0.9 - ((sy - 32) / (245 - 32 - 28)) * 1.8));
+    render();
+  });
+  window.addEventListener("pointerup", () => { dragIdx = -1; });
+
+  root.querySelectorAll("[data-a2]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      raw = PRESETS[btn.dataset.a2].slice();
+      root.querySelectorAll("[data-a2]").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
+  });
+  slLam.addEventListener("input", render);
+  slKap.addEventListener("input", render);
+  document.getElementById("v2-ridge").addEventListener("click", () => { slKap.value = 0; render(); });
+  document.getElementById("v2-bal").addEventListener("click", () => { slKap.value = 47; render(); });
+  document.getElementById("v2-rough").addEventListener("click", () => { slKap.value = 100; render(); });
+  render();
+})();
+</script>
