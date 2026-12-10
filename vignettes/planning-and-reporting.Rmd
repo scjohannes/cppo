@@ -33,21 +33,23 @@ library(marginaleffects)
 
 Write these down in the protocol or analysis plan:
 
-1. **The outcome and the target**, for example HbA1c at 24 weeks, 7.0% or lower. If values are reported
+1. **Why a target, and why this one.** If nothing speaks for a yes/no endpoint, compare means instead. If
+   something does, say what it is and where the cutoff comes from.
+2. **The outcome and the target**, for example HbA1c at 24 weeks, 7.0% or lower. If values are reported
    to one decimal, the cutoff for the model is 7.05
    ([why](detection-limits.html#rounded-values)).
-2. **The result to report.** Usually the difference in response rates with a 95% confidence
+3. **The result to report.** Usually the difference in response rates with a 95% confidence
    interval.
-3. **The covariates.** At least the baseline value of the outcome, plus anything used to
+4. **The covariates.** At least the baseline value of the outcome, plus anything used to
    stratify the randomization.
-4. **Whether the treatment effect may vary across cutoffs** (`non_po`), and whether to use a
+5. **Whether the treatment effect may vary across cutoffs** (`non_po`), and whether to use a
    window. See [Which one should I use?](varying-odds-ratios.html#which-one-should-i-use)
-5. **What counts as failure**: dropout, rescue medication, side effects. See
+6. **What counts as failure**: dropout, rescue medication, side effects. See
    [Composite endpoints](composite-endpoints.html).
-6. **Missing outcomes** that do not count as failure: how many you expect, and how you will handle them.
+7. **Missing outcomes** that do not count as failure: how many you expect, and how you will handle them.
    By default, `cppo()` leaves these patients out.
-7. **Sensitivity analyses.** Always include the logistic regression at the target.
-8. **What happens if the model does not converge.** For example: refit with `df` of 6, then 5, then 4, then
+8. **Sensitivity analyses.** Always include the logistic regression at the target.
+9. **What happens if the model does not converge.** For example: refit with `df` of 6, then 5, then 4, then
    fall back on the logistic regression.
 
 ## Sample size
@@ -233,6 +235,11 @@ ggplot(curves, aes(cutoff, p, color = arm)) +
 ```
 
 ## Questions from reviewers
+
+**"Why a cutoff at all?"**
+A fair question. Give your reason, for example that the endpoint is established in the field and lets readers
+compare trials. Then report the difference in means as well. The same model provides it, with
+`avg_comparisons(fit, variables = "arm", type = "mean")`, unless you used a `window`.
 
 **"The endpoint is binary. Why is the analysis not?"**
 The endpoint is a statement about a measured quantity. Both analyses estimate the same difference in

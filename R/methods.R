@@ -90,6 +90,32 @@ cppo_eval_lp_W <- function(object, X_lp, Z, theta = object$coefficients) {
   list(lp = lp, W = W)
 }
 
+# Flag finite cutoffs outside the boundary knots, beyond floating point error.
+cppo_cutoff_outside <- function(cutoff, boundary) {
+  tol <- max(1e-8 * diff(boundary), 8 * .Machine$double.eps * max(abs(boundary)))
+  is.finite(cutoff) & (cutoff < boundary[1L] - tol | cutoff > boundary[2L] + tol)
+}
+
+# Warn once about cutoffs outside the observed outcome range of a cppo fit.
+# Fits with a window have their own warning and return NA there.
+cppo_warn_cutoff_range <- function(object, cutoff) {
+  if (!is.null(object$window)) {
+    return(invisible(NULL))
+  }
+  bnd <- object$knot_spec$boundary
+  bad <- unique(cutoff[cppo_cutoff_outside(cutoff, bnd)])
+  if (length(bad) > 0L) {
+    shown <- paste(signif(bad[seq_len(min(5L, length(bad)))], 7L), collapse = ", ")
+    rlang::warn(paste0(
+      "Requested `cutoff` value(s) outside the observed range [",
+      format(bnd[1L]), ", ", format(bnd[2L]), "] of the outcome: ",
+      shown, if (length(bad) > 5L) paste0(" and ", length(bad) - 5L, " more"),
+      ". The probability at the nearest end of the range is returned."
+    ))
+  }
+  invisible(NULL)
+}
+
 # Resolve a single or multi-way cluster specification (vector, one-sided
 # formula `~ id` or `~ site + physician`, character vector of column names,
 # or list / data.frame of vectors) into a list of cluster vectors aligned
@@ -434,7 +460,7 @@ vcov.cppo <- function(
 #' @details
 #' The model knows nothing about the outcome outside the range it was observed in.
 #' * Probabilities stay constant beyond the smallest and largest observed value or
-#'   detection limit. Outside a `window` they are `NA`.
+#'   detection limit, and there is a warning. Outside a `window` they are `NA`.
 #' * Quantiles that fall outside the range are `NA`.
 #' * Means count outcomes beyond a detection limit as being at the limit. They are
 #'   not available for models with a `window`.
@@ -489,6 +515,7 @@ predict.cppo <- function(
       rlang::abort("`cutoff` must be a finite numeric scalar or vector.")
     }
     cutoff <- as.numeric(cutoff)
+    cppo_warn_cutoff_range(object, cutoff)
 
     out_win <- rep(FALSE, length(cutoff))
     if (!is.null(object$window)) {
@@ -713,9 +740,18 @@ print.cppo <- function(x, digits = max(3L, getOption("digits") - 3L), ...) {
 }
 
 #' @export
-summary.cppo <- function(object, vcov_type = NULL, ...) {
-  V <- stats::vcov(object, type = vcov_type, ...)
-  used_type <- if (is.null(vcov_type)) object$vcov_type else vcov_type
+summary.cppo <- function(object, vcov_type = NULL, cluster = NULL, ...) {
+  V <- stats::vcov(object, type = vcov_type, cluster = cluster, ...)
+  if (is.null(cluster)) {
+    used_type <- if (is.null(vcov_type)) object$vcov_type else vcov_type
+  } else {
+    # Only HC0 and HC1 can be clustered; `type = "cluster"` is HC0
+    used_type <- if (identical(vcov_type, "HC1")) "HC1, clustered" else "HC0, clustered"
+    cl_names <- names(cppo_resolve_clusters(object, cluster))
+    if (!is.null(cl_names) && all(nzchar(cl_names))) {
+      used_type <- paste0(used_type, " by ", paste(cl_names, collapse = " + "))
+    }
+  }
   se <- sqrt(pmax(0.0, diag(V)))
   est <- object$coefficients
   z_val <- est / se

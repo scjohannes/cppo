@@ -202,16 +202,15 @@ When `window = c(L, U)` is supplied, boundary knots are placed at `L` and `U` an
 
 ## 6. Known gaps
 
-- `vcov.two_part_responder(cluster = )` adjusts the outcome block only, and
-  `get_varcov.two_part_responder()` ignores a cluster formula. `avg_comparisons(tp, vcov = ~site)`
-  therefore returns model-based standard errors without a warning.
-- `summary.cppo(cluster = )` uses clustered standard errors but labels them with the default type.
-- `two_part_responder()` cannot tell whether `type` matches the data behind the two models. A wrong `type`
-  (the default is `"ltfu"`) returns a wrong result without a warning.
+- `two_part_responder()` recognizes only clear mismatches between `type` and the two models. It compares the
+  event variable and the patients in the outcome model, and needs the event variable in the data of both.
+- `vcov.two_part_responder(type = "HC0")` without `cluster` leaves the covariance between the two models at
+  zero.
 - `avg_comparisons(fit, vcov = "unconditional")` fails, because `marginaleffects` uses that word for
   something else. The branches for it in `get_varcov.*` are not reached.
 - About 4% of fits with `non_po` and an estimated smoothing parameter do not converge with
   `df = 8`. Effective degrees of freedom and standard errors of such fits are unreliable. A smaller
   `df` nearly always converges.
-- `predict()` returns the value at the boundary, without a warning, for cutoffs outside the observed
-  range when no `window` is set.
+- `cppo_glm_hc_vcov()` (type `"HC0"` or `"HC1"` without `cluster`) is correct for binomial event models only. It
+  does not remove the dispersion of quasibinomial or Gaussian models.
+- `get_varcov.cppo(vcov = "vcovCL")` without a cluster variable returns unclustered `"HC0"`.

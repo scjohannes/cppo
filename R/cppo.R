@@ -343,6 +343,15 @@ cppo <- function(
     window = window,
     knots = knots
   )
+  if (!is.null(cutoff) && is.null(window) &&
+      cppo_cutoff_outside(cutoff, knot_spec$boundary)) {
+    rlang::warn(paste0(
+      "`cutoff = ", format(cutoff), "` is outside the observed range [",
+      format(knot_spec$boundary[1L]), ", ", format(knot_spec$boundary[2L]),
+      "] of the outcome. Predictions at this cutoff will be the probability at ",
+      "the nearest end of the range, and coefficients do not refer to it."
+    ))
+  }
 
   a_safe <- ifelse(is.finite(resp$a), resp$a, knot_spec$anchor)
   b_safe <- ifelse(is.finite(resp$b), resp$b, knot_spec$anchor)

@@ -54,6 +54,212 @@ cppo_glm_hc_vcov <- function(fit, type = c("HC0", "HC1")) {
   V
 }
 
+# Event indicator (TRUE = event) in the rows `used` of `data`, obtained by
+# evaluating the response of the event model there. NULL if it cannot be determined.
+cppo_event_indicator <- function(ice_fit, data, used) {
+  f <- tryCatch(stats::formula(ice_fit), error = function(e) NULL)
+  # Variables found outside `data` would not be aligned with its rows
+  if (!inherits(f, "formula") || length(f) != 3L || !all(all.vars(f[[2L]]) %in% names(data))) {
+    return(NULL)
+  }
+  d <- tryCatch(eval(f[[2L]], envir = data, enclos = environment(f)), error = function(e) NULL)
+  if (is.null(d) || is.matrix(d) || length(d) != nrow(data)) {
+    return(NULL)
+  }
+  d <- d[used & !is.na(d)]
+  if (is.factor(d)) {
+    # The first level counts as no event. Take it from the event model, because
+    # levels may have been dropped from `data`.
+    y_ice <- tryCatch(stats::model.response(stats::model.frame(ice_fit)), error = function(e) NULL)
+    return(if (is.factor(y_ice)) as.character(d) != levels(y_ice)[1L])
+  }
+  if (is.logical(d) || (is.numeric(d) && all(d %in% c(0, 1)))) {
+    return(as.logical(d))
+  }
+  NULL
+}
+
+# Check that the two models were fitted to the patients and predictors `type` requires
+cppo_check_two_part_type <- function(type, ice_fit, cont_fit, ice_vars, ice_data) {
+  if (type == "ltfu") {
+    # A covariate may occur in the response as well (change from baseline), so one
+    # shared variable proves nothing unless the response consists of limits.
+    y_vars <- setdiff(all.vars(cont_fit$design$lhs), cont_fit$design$all_pred_vars)
+    shared <- y_vars %in% ice_vars
+    is_limits <- inherits(stats::model.response(cont_fit$model), c("cppo_cens", "Surv", "Ocens"))
+    if (any(shared) && (is_limits || all(shared))) {
+      rlang::abort(paste0(
+        "`ice_fit` contains the outcome of `cont_fit` (",
+        paste0("`", y_vars[shared], "`", collapse = ", "),
+        ") as a predictor, which does not fit `type = 'ltfu'`. Use `type = 'dependent_ae'`, ",
+        "or remove the outcome from `ice_fit`."
+      ))
+    }
+  }
+
+  # Rows without any information on the outcome (type 4) do not contribute to the fit
+  cont_event <- cppo_event_indicator(
+    ice_fit, cont_fit$data,
+    used = cont_fit$weights > 0 & cont_fit$obs_type != 4L
+  )
+  if (length(cont_event) == 0L) {
+    return(invisible(NULL))
+  }
+
+  if (type == "ltfu" && any(cont_event)) {
+    rlang::warn(paste0(
+      "`type = 'ltfu'` requires a `cont_fit` fitted to the patients without the event, but ",
+      sum(cont_event), " of the ", length(cont_event), " patients in `cont_fit` had the event. ",
+      "The result is probably wrong."
+    ))
+  }
+  if (type == "dependent_ae" && !any(cont_event)) {
+    w <- ice_fit$prior.weights
+    ice_event <- cppo_event_indicator(
+      ice_fit, ice_data,
+      used = if (is.null(w)) rep(TRUE, nrow(ice_data)) else w > 0
+    )
+    if (any(ice_event)) {
+      rlang::warn(paste0(
+        "`type = 'dependent_ae'` requires a `cont_fit` fitted to all patients, but ",
+        "none of the patients in `cont_fit` had the event. The result is probably wrong."
+      ))
+    }
+  }
+  invisible(NULL)
+}
+
+# Cluster ids of the rows `used` of one submodel, as a list with one character
+# vector per variable. Factor codes may differ between the submodels, values do not.
+cppo_two_part_cluster_ids <- function(vars, data, used, model) {
+  missing_v <- setdiff(vars, names(data))
+  if (length(missing_v) > 0L) {
+    rlang::abort(paste0(
+      "Cluster variable(s) not found in the data of `", model, "`: ",
+      paste(paste0("`", missing_v, "`"), collapse = ", "), "."
+    ))
+  }
+  lapply(stats::setNames(vars, vars), function(v) {
+    id <- as.character(data[[v]])[used]
+    if (anyNA(id)) {
+      rlang::abort(paste0(
+        "Cluster variable `", v, "` contains missing values in the data of `", model, "`."
+      ))
+    }
+    id
+  })
+}
+
+# Joint cluster-robust sandwich of the stacked estimating equations of both
+# submodels. The same clusters contribute to both, hence the off-diagonal blocks.
+cppo_two_part_cluster_vcov <- function(object, cluster, type = NULL, cadjust = NULL, fix = TRUE) {
+  type <- match.arg(
+    if (is.null(type)) "HC0" else type,
+    c("unconditional", "model", "HC0", "HC1", "cluster")
+  )
+  if (type %in% c("model", "unconditional")) {
+    rlang::abort(paste0(
+      "`cluster` cannot be combined with `type = '", type,
+      "'`; use `type = 'HC0'`, `'HC1'`, or `'cluster'`."
+    ))
+  }
+  ice_fit <- object$ice_fit
+  cont_fit <- object$cont_fit
+  # gam and gee objects inherit from glm but solve other estimating equations
+  if (!inherits(ice_fit, "glm") || inherits(ice_fit, c("gam", "gee"))) {
+    rlang::abort("Clustered covariances require an `ice_fit` fitted with `stats::glm()`.")
+  }
+
+  if (inherits(cluster, "formula") && length(cluster) == 2L) {
+    vars <- all.vars(cluster)
+  } else if (is.character(cluster) &&
+             (length(cluster) == 1L || all(cluster %in% names(object$data)))) {
+    vars <- unique(cluster)
+  } else {
+    # Vectors cannot be matched to two models with different patients
+    rlang::abort("`cluster` must be a one-sided formula such as `~ site`, or column names of the data.")
+  }
+  if (length(vars) < 1L) {
+    rlang::abort("`cluster` formula must reference at least one clustering variable.")
+  }
+
+  # Factor of HC1 that each model would use on its own
+  hc_factor <- function(n, edf, model) {
+    if (type != "HC1") {
+      return(1.0)
+    }
+    if (n <= edf) {
+      rlang::abort(paste0("`type = 'HC1'` requires more observations than parameters in `", model, "`."))
+    }
+    (n - 1.0) / (n - edf)
+  }
+
+  # Scores are working weights times working residuals. The weights stored by glm()
+  # date from before its last iteration, so they are evaluated at the final estimate.
+  # Components are used directly because weights() and residuals() pad rows dropped
+  # by na.exclude. The dispersion cancels between scores and bread, so neither has it.
+  used <- ice_fit$prior.weights > 0
+  X <- stats::model.matrix(ice_fit)
+  fam <- stats::family(ice_fit)
+  w <- ice_fit$prior.weights * fam$mu.eta(ice_fit$linear.predictors)^2 /
+    fam$variance(ice_fit$fitted.values)
+  ice <- list(
+    S = (X * (w * ice_fit$residuals))[used, , drop = FALSE],
+    V_b = summary(ice_fit, dispersion = 1)$cov.unscaled,
+    penalty_grad = numeric(ncol(X)),
+    hc = hc_factor(sum(used), ncol(X), "ice_fit"),
+    ids = cppo_two_part_cluster_ids(vars, object$data, used, "ice_fit")
+  )
+  used <- cont_fit$weights > 0
+  cont <- list(
+    S = cont_fit$score_mat[used, , drop = FALSE],
+    V_b = cont_fit$vcov_model,
+    penalty_grad = cont_fit$penalty_grad,
+    hc = hc_factor(sum(used), cont_fit$edf, "cont_fit"),
+    ids = cppo_two_part_cluster_ids(vars, cont_fit$data, used, "cont_fit")
+  )
+
+  vcov_oneway <- function(sub) {
+    cl_ice <- do.call(paste, c(unname(ice$ids[sub]), sep = "\r"))
+    cl_cont <- do.call(paste, c(unname(cont$ids[sub]), sep = "\r"))
+    cl_all <- unique(c(cl_ice, cl_cont))
+    G <- length(cl_all)
+
+    # G x P influence matrix; clusters without patients in this model stay zero
+    influence <- function(part, cl) {
+      U <- rowsum(part$S, group = cl)
+      if (nrow(U) < 2L) {
+        rlang::abort("At least 2 clusters are required in each model for cluster-robust covariance.")
+      }
+      # Penalized score adjustment, see cppo_vcov_oneway()
+      U <- sweep(U, 2L, part$penalty_grad / nrow(U), "-")
+      out <- matrix(0.0, nrow = G, ncol = ncol(U))
+      out[match(rownames(U), cl_all), ] <- sqrt(part$hc) * U %*% part$V_b
+      out
+    }
+    adj <- if (is.null(cadjust) || isTRUE(cadjust)) G / (G - 1.0) else 1.0
+    adj * crossprod(cbind(influence(ice, cl_ice), influence(cont, cl_cont)))
+  }
+
+  # Inclusion-exclusion over all non-empty subsets of the variables, as in vcov.cppo()
+  K <- length(vars)
+  V <- 0.0
+  for (mask in seq_len(bitwShiftL(1L, K) - 1L)) {
+    sub <- which(bitwAnd(mask, bitwShiftL(1L, seq_len(K) - 1L)) != 0L)
+    V <- V + (if (length(sub) %% 2L == 1L) 1.0 else -1.0) * vcov_oneway(sub)
+  }
+  if (K > 1L && isTRUE(fix)) {
+    eig <- eigen(V, symmetric = TRUE)
+    if (any(eig$values < 0.0)) {
+      V <- eig$vectors %*% (pmax(eig$values, 0.0) * t(eig$vectors))
+    }
+  }
+  V <- 0.5 * (V + t(V))
+  nms <- names(object$coefficients)
+  dimnames(V) <- list(nms, nms)
+  V
+}
+
 # Update coefficients of an arbitrary ICE model (glm, cppo, etc.)
 cppo_set_submodel_coef <- function(fit, coefs) {
   if (inherits(fit, "cppo")) {
@@ -95,9 +301,9 @@ cppo_set_submodel_coef <- function(fit, coefs) {
 #' @param cont_fit A [cppo()] model for the outcome.
 #' @param cutoff Success requires an outcome at or below this value. By default, the
 #'   cutoff of `cont_fit`.
-#' @param type How to combine the models, see above. Always set it explicitly: the
-#'   function cannot tell whether the models were fitted to the right patients, and a
-#'   mismatch gives a wrong result without a warning.
+#' @param type How to combine the models, see above. Always set it explicitly. The
+#'   function stops or warns if the models clearly do not fit the type, but it cannot
+#'   catch every mistake.
 #' @param y_var For `type = "dependent_ae"`, the name of the outcome variable in
 #'   `ice_fit`. Found automatically if `ice_fit` and `cont_fit` use the same name.
 #' @param n_quad For `type = "dependent_ae"`, the number of points for numerical
@@ -114,8 +320,8 @@ cppo_set_submodel_coef <- function(fit, coefs) {
 #' models and use the negative cutoff.
 #'
 #' @section Limitations:
-#' * Clustered standard errors are not available. `vcov = ~site` in
-#'   `avg_comparisons()` is ignored without a warning.
+#' * Clustered standard errors, with `vcov = ~site` in `avg_comparisons()`, need an
+#'   `ice_fit` from `glm()` and the cluster variable in the data of both models.
 #' * Avoid `type = "dependent_ae"` with a `cont_fit` that uses a `window`.
 #'
 #' @return An object of class `two_part_responder`, with methods for `predict()`,
@@ -223,6 +429,8 @@ two_part_responder <- function(
   mf_full <- tryCatch(stats::model.frame(ice_fit), error = function(e) data_full)
   terms_full <- tryCatch(stats::terms(ice_fit), error = function(e) cont_fit$terms)
 
+  cppo_check_two_part_type(type, ice_fit, cont_fit, ice_vars = ice_vars, ice_data = data_full)
+
   pred_vars <- unique(c(
     setdiff(ice_vars, if (type == "dependent_ae") y_var else character(0L)),
     cont_fit$design$all_pred_vars
@@ -258,8 +466,19 @@ coef.two_part_responder <- function(object, ...) {
 }
 
 #' @export
-vcov.two_part_responder <- function(object, type = NULL, cluster = NULL, ...) {
-  V_cont <- stats::vcov(object$cont_fit, type = type, cluster = cluster, ...)
+vcov.two_part_responder <- function(
+  object,
+  type = NULL,
+  cluster = NULL,
+  cadjust = NULL,
+  fix = TRUE,
+  ...
+) {
+  if (!is.null(cluster)) {
+    return(cppo_two_part_cluster_vcov(object, cluster, type = type, cadjust = cadjust, fix = fix))
+  }
+
+  V_cont <- stats::vcov(object$cont_fit, type = type, cadjust = cadjust, ...)
   if (!is.null(type) && type %in% c("HC0", "HC1") && inherits(object$ice_fit, "glm")) {
     V_ice <- cppo_glm_hc_vcov(object$ice_fit, type = type)
   } else {
@@ -324,6 +543,7 @@ predict.two_part_responder <- function(
 
   # type == "dependent_ae": Gauss-Legendre integration over y <= cutoff
   cf <- object$cont_fit
+  cppo_warn_cutoff_range(cf, cutoff)
   ks <- cf$knot_spec
   L_k <- ks$boundary[1L]
   U_k <- ks$boundary[2L]
@@ -364,8 +584,7 @@ predict.two_part_responder <- function(
       next
     }
     if (c_val <= L_k) {
-      # Only mass at/below L_k
-      F_c <- stats::predict(cf, newdata = newdata, type = "cdf", cutoff = c_val)
+      # Only mass at/below L_k, where the fitted distribution function is constant
       nd_c <- newdata
       nd_c[[y_var]] <- rep(c_val, n_new)
       p_no_ice_c <- 1.0 - as.numeric(stats::predict(
@@ -373,7 +592,7 @@ predict.two_part_responder <- function(
         newdata = nd_c,
         type = "response"
       ))
-      out_mat[, m] <- p_no_ice_c * F_c
+      out_mat[, m] <- p_no_ice_c * F_L
       next
     }
 
@@ -563,6 +782,9 @@ get_varcov.two_part_responder <- function(x, vcov = NULL, vcov_args = NULL, ...)
   if (is.function(vcov)) {
     return(vcov(x))
   }
+  if (inherits(vcov, "formula")) {
+    return(stats::vcov(x, type = "HC0", cluster = vcov, cadjust = TRUE))
+  }
   if (is.character(vcov) && length(vcov) == 1L) {
     v_low <- tolower(vcov)
     if (v_low == "hc0") {
@@ -571,12 +793,21 @@ get_varcov.two_part_responder <- function(x, vcov = NULL, vcov_args = NULL, ...)
     if (v_low %in% c("hc1", "stata")) {
       return(stats::vcov(x, type = "HC1"))
     }
+    if (v_low == "vcovcl") {
+      cl <- if (is.list(vcov_args)) vcov_args$cluster else NULL
+      # Unlike "HC0", "cluster" is an error if no cluster variable was given
+      return(stats::vcov(x, type = "cluster", cluster = cl, cadjust = TRUE))
+    }
     if (v_low == "model") {
       return(stats::vcov(x, type = "model"))
     }
     if (v_low == "unconditional") {
       return(stats::vcov(x, type = "unconditional"))
     }
+    rlang::abort(paste0(
+      "Unsupported `vcov` specification `", vcov,
+      "` for `two_part_responder` (supported: 'unconditional', 'model', 'HC0', 'HC1', or cluster formula `~ id` / `~ a + b`)."
+    ))
   }
   stats::vcov(x)
 }

@@ -108,9 +108,20 @@ no shared parameters. The information matrix is block diagonal, and so is the ma
 
 For `type = "HC0"` or `"HC1"`, each block is replaced by its sandwich version and the blocks
 between the models are left at zero. That is justified if the models are correct. If they are not,
-which is the usual reason for a sandwich, these matrices are only partly robust. Clustered versions would need those blocks, since outcomes
-and events in the same cluster are correlated. They are not implemented: `vcov(fit, cluster = )`
-on a combined model adjusts the outcome block only and should not be used.
+which is the usual reason for a sandwich, these matrices are only partly robust. 
+
+With `cluster = ~site`, the blocks between the models are included, since events and outcomes in the same
+cluster are correlated. Let $\psi_{g}$ and $\phi_{g}$ be the sums of the scores of the event model and the
+outcome model over cluster $g$, with $\phi_g$ adjusted for the penalty, and zero for a cluster without
+patients in that model. With $A_\alpha$ and $A_\theta$ the model-based covariance matrices, the estimate is
+
+$$
+\frac{G}{G-1} \sum_{g=1}^G u_g u_g^\top,
+\qquad
+u_g = \begin{pmatrix} A_\alpha \psi_g \\ A_\theta \phi_g \end{pmatrix},
+$$
+
+the sandwich for the two sets of estimating equations taken together. It needs a `glm()` as event model.
 
 ## An alternative: censoring at the cutoff
 

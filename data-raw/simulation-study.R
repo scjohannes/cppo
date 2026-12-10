@@ -168,7 +168,8 @@ one_comp <- function(seed, n) {
       rd_row("glm", glm(ok_h ~ arm + x, family = binomial, data = d)),
       rd_row("two_part", tp_h),
       rd_row("two_part_ltfu", two_part_responder(g_h0, c_h0)),
-      rd_row("multiply_rates", two_part_responder(g_h0, c_h)),
+      # wrong on purpose, hence the warning
+      rd_row("multiply_rates", suppressWarnings(two_part_responder(g_h0, c_h))),
       tmle_row(tp_h),
       rd_row("drop_events", c_h0)
     ))

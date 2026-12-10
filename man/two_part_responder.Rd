@@ -23,9 +23,9 @@ stands for \emph{intercurrent event}.)}
 \item{cutoff}{Success requires an outcome at or below this value. By default, the
 cutoff of \code{cont_fit}.}
 
-\item{type}{How to combine the models, see above. Always set it explicitly: the
-function cannot tell whether the models were fitted to the right patients, and a
-mismatch gives a wrong result without a warning.}
+\item{type}{How to combine the models, see above. Always set it explicitly. The
+function stops or warns if the models clearly do not fit the type, but it cannot
+catch every mistake.}
 
 \item{y_var}{For \code{type = "dependent_ae"}, the name of the outcome variable in
 \code{ice_fit}. Found automatically if \code{ice_fit} and \code{cont_fit} use the same name.}
@@ -67,8 +67,8 @@ models and use the negative cutoff.
 \section{Limitations}{
 
 \itemize{
-\item Clustered standard errors are not available. \code{vcov = ~site} in
-\code{avg_comparisons()} is ignored without a warning.
+\item Clustered standard errors, with \code{vcov = ~site} in \code{avg_comparisons()}, need an
+\code{ice_fit} from \code{glm()} and the cluster variable in the data of both models.
 \item Avoid \code{type = "dependent_ae"} with a \code{cont_fit} that uses a \code{window}.
 }
 }

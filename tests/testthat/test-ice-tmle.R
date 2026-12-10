@@ -93,7 +93,11 @@ test_that("two_part_responder(type = 'dependent_ae') integrates accurately and w
 
   # 1. Identity check: when ICE model has zero dependence on y, dependent_ae == ltfu
   ice_indep <- stats::glm(d_ae ~ trt + x0, family = stats::binomial(), data = dat)
-  tp_ltfu <- two_part_responder(ice_indep, cont_fit, cutoff = 130, type = "ltfu")
+  # (fitting cont_fit to everyone is only right for "ltfu" under this independence)
+  expect_warning(
+    tp_ltfu <- two_part_responder(ice_indep, cont_fit, cutoff = 130, type = "ltfu"),
+    "without the event"
+  )
   tp_ae_const <- two_part_responder(
     ice_indep, cont_fit,
     cutoff = 130, type = "dependent_ae", y_var = "y", n_quad = 24L

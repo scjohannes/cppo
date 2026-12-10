@@ -56,7 +56,7 @@ function and add confidence intervals.
 The model knows nothing about the outcome outside the range it was observed in.
 \itemize{
 \item Probabilities stay constant beyond the smallest and largest observed value or
-detection limit. Outside a \code{window} they are \code{NA}.
+detection limit, and there is a warning. Outside a \code{window} they are \code{NA}.
 \item Quantiles that fall outside the range are \code{NA}.
 \item Means count outcomes beyond a detection limit as being at the limit. They are
 not available for models with a \code{window}.

@@ -116,8 +116,8 @@ Below 5 and above 300 the data only say how many patients there are, not where t
 So the model cannot say either.
 
 - **Response rates** are fine for any cutoff from 5 to 300. Beyond the limits the curve
-  is flat: if you ask for the chance of being below 4, you get the answer for 5,
-  without a warning. Do not set a `cutoff` outside the measurable range.
+  is flat: if you ask for the chance of being below 4, you get the answer for 5 and a
+  warning. Do not use such a result.
 - **Medians and other percentiles** are available if they fall in the measurable range.
   Otherwise you get `NA` and a warning:
 

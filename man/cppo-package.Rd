@@ -5,8 +5,8 @@
 \alias{cppo-package}
 \title{cppo: responder analyses that use the measured outcome}
 \description{
-Estimate how many patients reach a target, such as an HbA1c of 7.0 or lower,
-without throwing away the measured values.
+For studies that need to report how many patients reach a target, such as an
+HbA1c of 7.0 or lower: estimate it without throwing away the measured values.
 }
 \details{
 The main function is \code{\link[=cppo]{cppo()}}. \code{\link[=cens_y]{cens_y()}} describes outcomes with detection
@@ -14,7 +14,7 @@ limits, \code{\link[=two_part_responder]{two_part_responder()}} handles composit
 \code{\link[=tmle_responder]{tmle_responder()}} checks a model against the observed responders. All
 examples use \link{diabetes_trial}.
 
-Start with \code{vignette("cppo")}, also at \url{https://scjohannes.github.io/cppo/}. \code{browseVignettes("cppo")} lists the other
+Start with \code{vignette("cppo")}. \code{browseVignettes("cppo")} lists the other
 articles, which are also at \url{https://scjohannes.github.io/cppo/}.
 }
 \seealso{

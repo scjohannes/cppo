@@ -6,8 +6,8 @@ template:
 home:
   title: "cppo: responder analyses that use the measured outcome"
   description: >
-    Estimate how many patients reach a target without turning the measurement
-    into yes or no. An R package for continuous outcomes, with support for
+    For studies that need to report how many patients reach a target: estimate it
+    without turning the measurement into yes or no. An R package for continuous outcomes, with support for
     detection limits, composite endpoints and multicenter studies.
 
 footer:
