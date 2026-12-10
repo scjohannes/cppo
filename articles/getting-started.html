@@ -4,12 +4,16 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Get started with cppo • cppo</title>
+<title>Get Started: From Logistic Regression to cppo • cppo</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Get started with cppo">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Get Started: From Logistic Regression to cppo">
+<meta name="description" content="An applied introduction to cppo starting from standard logistic regression: fitting models, reading responder probabilities and risk differences, relaxing constant odds ratios, adding smooth curves, and handling multi-center sites.
+">
+<meta property="og:description" content="An applied introduction to cppo starting from standard logistic regression: fitting models, reading responder probabilities and risk differences, relaxing constant odds ratios, adding smooth curves, and handling multi-center sites.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -32,10 +36,11 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/getting-started.html">Getting Started with cppo</a></li>
-    <li><a class="dropdown-item" href="../articles/model-parameterization.html">Model Parameterization, Penalties &amp; 2D Tensor Splines</a></li>
-    <li><a class="dropdown-item" href="../articles/window-censoring.html">Censoring &amp; Local Borrowing Windows</a></li>
-    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent Events, Augmented Binary &amp; TMLE</a></li>
+<li><a class="dropdown-item" href="../articles/getting-started.html">1. Get Started: From Logistic Regression to cppo</a></li>
+    <li><a class="dropdown-item" href="../articles/window-censoring.html">2. Detection Limits &amp; Focusing Around Your Cutoff</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">3. Dropouts, Adverse Events &amp; Composite Responders</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/model-parameterization.html">4. Under the Hood: Math, Splines, Penalties &amp; 2D Smooths</a></li>
   </ul>
 </li>
       </ul>
@@ -56,7 +61,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Get started with cppo</h1>
+      <h1>Get Started: From Logistic Regression to cppo</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/scjohannes/cppo/blob/main/vignettes/getting-started.Rmd" class="external-link"><code>vignettes/getting-started.Rmd</code></a></small>
@@ -65,45 +70,453 @@
 
     
     
-<p><code>cppo</code> fits continuous partial proportional odds models
-for continuous or censored clinical outcomes. Instead of dichotomizing a
-biomarker at a threshold before fitting a model, you fit one
-cumulative-link model directly to the continuous outcome and then read
-off the summaries that clinicians and regulators care about:</p>
+<style>
+.cppo-viz {
+  --cv-bg: #ffffff;
+  --cv-card: #f8fafc;
+  --cv-fg: #0f172a;
+  --cv-muted: #475569;
+  --cv-border: #cbd5e1;
+  --cv-primary: #2563eb;
+  --cv-primary-fg: #ffffff;
+  --cv-accent-bg: #eff6ff;
+  --cv-accent-fg: #1d4ed8;
+  --cv-c1: #2563eb;
+  --cv-c2: #059669;
+  --cv-c3: #7c3aed;
+  --cv-warn: #d97706;
+  --cv-err: #dc2626;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--cv-fg);
+  background: var(--cv-card);
+  border: 1px solid var(--cv-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin: 18px 0 24px 0;
+  box-sizing: border-box;
+}
+html[data-bs-theme="dark"] .cppo-viz {
+  --cv-bg: #0f172a;
+  --cv-card: #1e293b;
+  --cv-fg: #f1f5f9;
+  --cv-muted: #94a3b8;
+  --cv-border: #334155;
+  --cv-primary: #3b82f6;
+  --cv-primary-fg: #ffffff;
+  --cv-accent-bg: #1e3a5f;
+  --cv-accent-fg: #93c5fd;
+  --cv-c1: #60a5fa;
+  --cv-c2: #34d399;
+  --cv-c3: #a78bfa;
+  --cv-warn: #fbbf24;
+  --cv-err: #f87171;
+}
+.cppo-viz *, .cppo-viz *::before, .cppo-viz *::after { box-sizing: border-box; }
+.cppo-viz-kicker {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cv-primary);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.cppo-viz-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 6px 0;
+  color: var(--cv-fg);
+}
+.cppo-viz-sub {
+  font-size: 13px;
+  color: var(--cv-muted);
+  margin: 0 0 12px 0;
+  line-height: 1.45;
+}
+.cppo-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.cppo-btn-group {
+  display: inline-flex;
+  border-radius: 6px;
+  border: 1px solid var(--cv-border);
+  overflow: hidden;
+}
+.cppo-btn {
+  font-size: 12px;
+  line-height: 1.25;
+  padding: 6px 11px;
+  border: none;
+  border-right: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  color: var(--cv-muted);
+  cursor: pointer;
+  font-family: inherit;
+}
+.cppo-btn:last-child { border-right: none; }
+.cppo-btn:hover { color: var(--cv-fg); }
+.cppo-btn.active {
+  background: var(--cv-primary);
+  color: var(--cv-primary-fg);
+  font-weight: 600;
+}
+.cppo-slider-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cv-muted);
+}
+.cppo-slider-lbl input[type="range"] {
+  width: 130px;
+  accent-color: var(--cv-primary);
+}
+.cppo-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--cv-fg);
+}
+.cppo-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 780px) {
+  .cppo-grid-2 { grid-template-columns: 1fr; }
+}
+.cppo-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.cppo-panel-head strong { color: var(--cv-fg); }
+.cppo-panel-head span { color: var(--cv-muted); }
+.cppo-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  user-select: none;
+}
+.cppo-note {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cv-muted);
+}
+.cppo-note strong { color: var(--cv-fg); }
+</style>
+<p>If you have ever run a logistic regression in R
+(<code>glm(..., family = binomial)</code>), you already know everything
+you need to start using <code>cppo</code>.</p>
+<p>This guide walks through a complete applied clinical trial analysis
+from start to finish in plain language. You can run every step right
+away without diving into spline algebra; technical notes are gathered in
+a dedicated section at the end, and the full mathematics lives in <a href="model-parameterization.html">Under the Hood: Math, Splines,
+Penalties, and 2D Smooths</a>.</p>
+<div class="section level2">
+<h2 id="the-idea-from-one-logistic-regression-to-every-cutoff-at-once">The idea: from one logistic regression to every cutoff at once<a class="anchor" aria-label="anchor" href="#the-idea-from-one-logistic-regression-to-every-cutoff-at-once"></a>
+</h2>
+<p>Suppose you run a randomized clinical trial of a
+blood-pressure-lowering drug. Every patient has a continuous Week-12
+systolic blood pressure measurement (<code>y</code>, in mmHg), and the
+clinical goal is a <strong>responder endpoint</strong>: reaching
+<code>y &lt;= 130 mmHg</code>.</p>
+<p>Normally, an analyst turns <code>y</code> into a <code>0/1</code>
+yes-or-no variable (<code>resp = y &lt;= 130</code>) and fits a standard
+logistic regression:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mspace width="0.167em"></mspace><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mn>130</mn><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo>+</mo><msub><mi>β</mi><mn>1</mn></msub><mspace width="0.167em"></mspace><mtext mathvariant="normal">trt</mtext><mo>+</mo><msub><mi>β</mi><mn>2</mn></msub><mspace width="0.167em"></mspace><msub><mi>x</mi><mn>0</mn></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">\operatorname{logit}\, P(Y \le 130 \mid x) = \alpha + \beta_1\,\text{trt} + \beta_2\,x_0.</annotation></semantics></math></p>
+<p>That works, and the output is easy to explain. <strong>The
+catch</strong> is that converting <code>y</code> into <code>0/1</code>
+throws away how close or far each patient was from <code>130</code>: a
+patient at <code>129 mmHg</code> and a patient at <code>98 mmHg</code>
+are both coded as <code>1</code>, while <code>131 mmHg</code> and
+<code>175 mmHg</code> are both coded as <code>0</code>. Throwing away
+that distance information leads to wider confidence intervals and less
+statistical power.</p>
+<p>Now imagine asking the <em>same</em> logistic regression question not
+just at <code>130</code>, but at <strong>every possible blood pressure
+cutoff
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+simultaneously</strong>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mspace width="0.167em"></mspace><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msub><mi>β</mi><mn>1</mn></msub><mspace width="0.167em"></mspace><mtext mathvariant="normal">trt</mtext><mo>+</mo><msub><mi>β</mi><mn>2</mn></msub><mspace width="0.167em"></mspace><msub><mi>x</mi><mn>0</mn></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">\operatorname{logit}\, P(Y \le y \mid x) = \alpha(y) + \beta_1\,\text{trt} + \beta_2\,x_0.</annotation></semantics></math></p>
+<p>Instead of a single intercept
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
+for one threshold, there is a smooth rising curve
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>
+across all thresholds
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>,
+while the treatment effect
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>β</mi><mn>1</mn></msub><annotation encoding="application/x-tex">\beta_1</annotation></semantics></math>
+and baseline covariate effect
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>β</mi><mn>2</mn></msub><annotation encoding="application/x-tex">\beta_2</annotation></semantics></math>
+borrow information across the entire continuous scale.</p>
+<p>Statisticians call this a <strong>continuous proportional odds
+model</strong>:</p>
 <ul>
 <li>
-<strong>responder probabilities</strong> at any threshold, such as
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mn>130</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \le 130)</annotation></semantics></math>;</li>
+<strong>“Continuous”</strong> because <code>y</code> stays
+continuous rather than being collapsed into <code>0/1</code>.</li>
 <li>
-<strong>treatment comparisons</strong> (risk differences, risk
-ratios, odds ratios) with confidence intervals via
-<code>marginaleffects</code>;</li>
+<strong>“Proportional odds”</strong> simply means the treatment odds
+ratio
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>β</mi><mn>1</mn></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(\beta_1)</annotation></semantics></math>
+is assumed to be the same at every cutoff
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>.</li>
 <li>
-<strong>continuous summaries</strong> such as conditional means and
-quantiles; and</li>
-<li>
-<strong>flexible extensions</strong> including penalized
-non-proportional odds, smooth covariate effects, multi-way clustered
-standard errors, and Gaussian random intercepts.</li>
+<strong>“Partial proportional odds”</strong>
+(<code>non_po = ~ trt</code>) relaxes that assumption so the treatment
+odds ratio can change smoothly across
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+— for example, if the drug also narrows the spread of blood pressures or
+works differently in severe cases.</li>
 </ul>
-<p>This article walks through a realistic multi-center clinical trial
-analysis from start to finish. At the end, a short list of questions
-points to the articles that cover the mathematical details, censoring
-windows, and intercurrent events.</p>
+<div class="section level3">
+<h3 id="visual-intuition-what-binary-glm-sees-vs--what-cppo-sees">Visual intuition: what binary <code>glm()</code> sees vs. what
+<code>cppo()</code> sees<a class="anchor" aria-label="anchor" href="#visual-intuition-what-binary-glm-sees-vs--what-cppo-sees"></a>
+</h3>
+<p>Use the toggle and cutoff slider below to compare a single binary
+logistic regression against <code>cppo</code>, and switch between a
+<strong>Constant Odds Ratio</strong> and a <strong>Varying Odds
+Ratio</strong> (when the drug also narrows blood-pressure spread).</p>
+<div class="cppo-viz" id="viz-intro">
+  <div class="cppo-viz-kicker">Interactive Intuition · Logistic Regression vs. cppo</div>
+  <div class="cppo-viz-title">Binary logistic regression sees only left vs. right of the cutoff; cppo uses every value</div>
+  <p class="cppo-viz-sub">
+    Slide the clinical cutoff and toggle between <strong>Binary glm()</strong> (collapses data to 0/1) and
+    <strong>Continuous cppo()</strong> (fits the full responder probability curve across all cutoffs at once).
+  </p>
+  <div class="cppo-controls-bar">
+    <div class="cppo-btn-group">
+      <button type="button" class="cppo-btn" data-imode="glm">Binary glm() at 1 cutoff</button>
+      <button type="button" class="cppo-btn active" data-imode="cppo">Continuous cppo() (all cutoffs)</button>
+    </div>
+    <div class="cppo-btn-group">
+      <button type="button" class="cppo-btn active" data-ior="po">Constant OR (Strict PO)</button>
+      <button type="button" class="cppo-btn" data-ior="npo">Varying OR (non_po = ~ trt)</button>
+    </div>
+    <label class="cppo-slider-lbl">
+      <span>Cutoff:</span>
+      <input id="vi-cut" type="range" min="110" max="155" value="130"><span id="vi-cut-v" class="cppo-mono" style="font-weight:700;min-width:60px;">130 mmHg</span>
+    </label>
+  </div>
+  <div class="cppo-grid-2">
+    <div>
+      <div class="cppo-panel-head">
+<strong>1. What the model sees in the data</strong><span id="vi-seen-tag">exact continuous BP</span>
+</div>
+      <svg id="vi-dots" viewbox="0 0 340 215" class="cppo-svg"></svg>
+</div>
+    <div>
+      <div class="cppo-panel-head">
+<strong>2. Responder probability P(Y ≤ cutoff)</strong><span id="vi-or-tag">OR = 2.4</span>
+</div>
+      <svg id="vi-curve" viewbox="0 0 340 215" class="cppo-svg"></svg>
+</div>
+  </div>
+  <div id="vi-note" class="cppo-note"></div>
+</div>
+<script>
+(function() {
+  const root = document.getElementById("viz-intro");
+  const svgDots = document.getElementById("vi-dots");
+  const svgCurve = document.getElementById("vi-curve");
+  const slCut = document.getElementById("vi-cut");
+  const valCut = document.getElementById("vi-cut-v");
+  const seenTag = document.getElementById("vi-seen-tag");
+  const orTag = document.getElementById("vi-or-tag");
+  const note = document.getElementById("vi-note");
+
+  let viewMode = "cppo";
+  let orMode = "po";
+
+  // Deterministic representative sample of 28 control & 28 treatment patients
+  const ctrlY = [108,113,116,119,122,124,126,128,129,131,132,134,135,136,137,138,140,141,143,145,146,148,150,152,155,158,162,167];
+  const trtPO = [101,106,109,112,115,117,119,121,122,124,125,127,128,129,130,131,133,134,136,138,139,141,143,145,148,151,155,160];
+  const trtNPO = [110,113,115,117,119,120,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,140,142,144,147,151];
+
+  const sig = z => 1 / (1 + Math.exp(-z));
+  const yMin = 95, yMax = 175;
+  function pCtrl(y) { return sig((y - 136) / 8.0); }
+  function pTrt(y) {
+    if (orMode === "po") return sig((y - 136) / 8.0 + 0.88);
+    // Tighter spread on drug (smaller scale 5.4 instead of 8.0) -> OR rises with y
+    return sig((y - 129) / 5.4);
+  }
+
+  function render() {
+    const cut = +slCut.value;
+    valCut.textContent = cut + " mmHg";
+    const trtY = orMode === "po" ? trtPO : trtNPO;
+    const pc = pCtrl(cut), pt = pTrt(cut);
+    const oddsC = pc / Math.max(1e-6, 1 - pc);
+    const oddsT = pt / Math.max(1e-6, 1 - pt);
+    const orVal = oddsT / Math.max(1e-6, oddsC);
+    const rdPP = (pt - pc) * 100;
+
+    seenTag.textContent = viewMode === "glm" ? "only 0/1 (below vs. above)" : "exact continuous BP";
+    orTag.textContent = `At ${cut}: OR = ${orVal.toFixed(1)}, RD = ${rdPP >= 0 ? "+" : ""}${rdPP.toFixed(0)}pp`;
+
+    // ---- Panel 1: Data view ----
+    const W = 340, H = 215, pL = 56, pR = 14, pT = 24, pB = 30;
+    const pw = W - pL - pR;
+    const xOf = y => pL + ((y - yMin) / (yMax - yMin)) * pw;
+    const xCut = xOf(cut);
+
+    let dOut = "";
+    dOut += `<rect x="${pL}" y="${pT}" width="${(xCut - pL).toFixed(1)}" height="${H - pT - pB}" fill="var(--cv-c2)" fill-opacity="0.08"/>`;
+    dOut += `<line x1="${xCut.toFixed(1)}" y1="${pT}" x2="${xCut.toFixed(1)}" y2="${H - pB}" stroke="var(--cv-fg)" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    dOut += `<text x="${pL + 4}" y="${pT + 13}" font-size="11" font-weight="600" fill="var(--cv-c2)">Responder (&le; ${cut})</text>`;
+    dOut += `<text x="${W - pR - 4}" y="${pT + 13}" text-anchor="end" font-size="11" fill="var(--cv-muted)">Non-responder (&gt; ${cut})</text>`;
+
+    dOut += `<text x="${pL - 6}" y="82" text-anchor="end" font-size="12" font-weight="600" fill="var(--cv-c2)">Drug</text>`;
+    dOut += `<text x="${pL - 6}" y="146" text-anchor="end" font-size="12" font-weight="600" fill="var(--cv-muted)">Control</text>`;
+
+    function drawStrip(arr, yCenter, col) {
+      if (viewMode === "cppo") {
+        arr.forEach((v, idx) => {
+          const jitter = ((idx % 5) - 2) * 4.5;
+          const x = xOf(Math.max(yMin + 1, Math.min(yMax - 1, v)));
+          const resp = v <= cut;
+          dOut += `<circle cx="${x.toFixed(1)}" cy="${(yCenter + jitter).toFixed(1)}" r="3.7" fill="${col}" fill-opacity="${resp ? 0.92 : 0.35}" stroke="var(--cv-bg)" stroke-width="0.9"/>`;
+        });
+      } else {
+        // Collapse to binary buckets left & right of cutoff
+        const nL = arr.filter(v => v <= cut).length;
+        const nR = arr.length - nL;
+        const xL = pL + (xCut - pL) * 0.5;
+        const xR = xCut + (W - pR - xCut) * 0.5;
+        const drawCluster = (count, cx, op) => {
+          const cols = Math.min(7, Math.max(1, Math.ceil(Math.sqrt(count * 1.5))));
+          for (let i = 0; i < count; i++) {
+            const r = Math.floor(i / cols), c = i % cols;
+            const px = cx + (c - (cols - 1) / 2) * 8.5;
+            const py = yCenter + (r - (Math.ceil(count / cols) - 1) / 2) * 8.5;
+            dOut += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.6" fill="${col}" fill-opacity="${op}" stroke="var(--cv-bg)" stroke-width="0.8"/>`;
+          }
+        };
+        if (nL > 0) drawCluster(nL, xL, 0.92);
+        if (nR > 0) drawCluster(nR, xR, 0.35);
+      }
+    }
+    drawStrip(trtY, 78, "var(--cv-c2)");
+    drawStrip(ctrlY, 142, "var(--cv-muted)");
+
+    dOut += `<line x1="${pL}" y1="${H - pB}" x2="${W - pR}" y2="${H - pB}" stroke="var(--cv-border)" stroke-width="1.2"/>`;
+    [100, 120, 140, 160].forEach(yt => {
+      dOut += `<text x="${xOf(yt).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">${yt}</text>`;
+    });
+    dOut += `<text x="${xCut.toFixed(1)}" y="${pT - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--cv-fg)">${cut}</text>`;
+    svgDots.innerHTML = dOut;
+
+    // ---- Panel 2: Probability curves vs single-cutoff points ----
+    const cL = 40, cR = 14, cT = 24, cB = 30;
+    const cw = W - cL - cR, ch = H - cT - cB;
+    const xC = y => cL + ((y - yMin) / (yMax - yMin)) * cw;
+    const yP = p => cT + (1 - p) * ch;
+    const ys = Array.from({ length: 81 }, (_, i) => yMin + (i / 80) * (yMax - yMin));
+
+    let cOut = "";
+    cOut += `<line x1="${xC(cut).toFixed(1)}" y1="${cT}" x2="${xC(cut).toFixed(1)}" y2="${H - cB}" stroke="var(--cv-fg)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    [0, 0.5, 1].forEach(p => {
+      cOut += `<line x1="${cL}" y1="${yP(p).toFixed(1)}" x2="${W - cR}" y2="${yP(p).toFixed(1)}" stroke="var(--cv-border)" stroke-width="${p === 0 ? 1.2 : 0.7}" stroke-dasharray="${p === 0 ? '' : '3 3'}"/>`;
+      cOut += `<text x="${cL - 5}" y="${(yP(p) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--cv-muted)">${Math.round(p * 100)}%</text>`;
+    });
+
+    const ptsC = ys.map(y => `${xC(y).toFixed(1)},${yP(pCtrl(y)).toFixed(1)}`).join(" ");
+    const ptsT = ys.map(y => `${xC(y).toFixed(1)},${yP(pTrt(y)).toFixed(1)}`).join(" ");
+    const curveOp = viewMode === "cppo" ? 1.0 : 0.16;
+    cOut += `<polyline points="${ptsC}" fill="none" stroke="var(--cv-muted)" stroke-opacity="${curveOp}" stroke-width="2.2" stroke-dasharray="5 3"/>`;
+    cOut += `<polyline points="${ptsT}" fill="none" stroke="var(--cv-c2)" stroke-opacity="${curveOp}" stroke-width="2.6"/>`;
+
+    // Highlight gap at chosen cutoff
+    cOut += `<line x1="${xC(cut).toFixed(1)}" y1="${yP(pc).toFixed(1)}" x2="${xC(cut).toFixed(1)}" y2="${yP(pt).toFixed(1)}" stroke="var(--cv-primary)" stroke-width="3"/>`;
+    cOut += `<circle cx="${xC(cut).toFixed(1)}" cy="${yP(pc).toFixed(1)}" r="5" fill="var(--cv-muted)" stroke="var(--cv-bg)" stroke-width="1.6"/>`;
+    cOut += `<circle cx="${xC(cut).toFixed(1)}" cy="${yP(pt).toFixed(1)}" r="5.5" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.6"/>`;
+
+    // Legend
+    cOut += `<line x1="${cL + 4}" y1="13" x2="${cL + 18}" y2="13" stroke="var(--cv-c2)" stroke-width="2.6"/><text x="${cL + 22}" y="17" font-size="11" fill="var(--cv-fg)">Drug (${Math.round(pt * 100)}%)</text>`;
+    cOut += `<line x1="${cL + 98}" y1="13" x2="${cL + 112}" y2="13" stroke="var(--cv-muted)" stroke-width="2.2" stroke-dasharray="4 2"/><text x="${cL + 116}" y="17" font-size="11" fill="var(--cv-muted)">Control (${Math.round(pc * 100)}%)</text>`;
+    [100, 120, 140, 160].forEach(yt => {
+      cOut += `<text x="${xC(yt).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">${yt}</text>`;
+    });
+    svgCurve.innerHTML = cOut;
+
+    if (viewMode === "glm") {
+      note.innerHTML = `<strong>Binary glm() at ${cut} mmHg:</strong> Every patient is collapsed into just two piles (&le; ${cut} vs. &gt; ${cut}), so the model only estimates two single dots on the right. Exact blood-pressure distances are discarded.`;
+    } else if (orMode === "po") {
+      note.innerHTML = `<strong>Continuous cppo() (Constant OR):</strong> Every exact patient value helps fit the smooth curves. Slide the cutoff from 110 to 155 and notice the treatment Odds Ratio stays <strong>constant at 2.4</strong> everywhere — that is what "proportional odds" means.`;
+    } else {
+      note.innerHTML = `<strong>Continuous cppo() with <code>non_po = ~ trt</code> (Varying OR):</strong> Here the drug also narrows blood-pressure spread (a steeper curve). Slide the cutoff from 110 to 155 to watch the Odds Ratio change across cutoffs (currently <strong>OR = ${orVal.toFixed(1)}</strong> at ${cut} mmHg).`;
+    }
+  }
+
+  root.querySelectorAll("[data-imode]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      viewMode = btn.dataset.imode;
+      root.querySelectorAll("[data-imode]").forEach(b => b.classList.toggle("active", b.dataset.imode === viewMode));
+      render();
+    });
+  });
+  root.querySelectorAll("[data-ior]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      orMode = btn.dataset.ior;
+      root.querySelectorAll("[data-ior]").forEach(b => b.classList.toggle("active", b.dataset.ior === orMode));
+      render();
+    });
+  });
+  slCut.addEventListener("input", render);
+  render();
+})();
+</script>
+</div>
+</div>
 <div class="section level2">
-<h2 id="the-data">The data<a class="anchor" aria-label="anchor" href="#the-data"></a>
+<h2 id="example-study-a-multi-center-blood-pressure-trial">Example study: a multi-center blood pressure trial<a class="anchor" aria-label="anchor" href="#example-study-a-multi-center-blood-pressure-trial"></a>
 </h2>
-<p>Consider a randomized trial of a blood-pressure-lowering therapy
-across 12 clinical sites (<code>n = 360</code> patients). The outcome is
-Week-12 systolic blood pressure (<code>y</code>, in mmHg), and a patient
-is classified as a clinical responder when <code>y &lt;= 130</code>.
-Baseline covariates include a standardized severity score
-(<code>x0</code>), patient age (<code>age</code>), and enrolling site
-(<code>site</code>).</p>
-<p>In the simulated trial below, treatment lowers average SBP and
-tightens its spread slightly (a mild departure from proportional odds),
-older patients have higher SBP with a nonlinear curve, and sites differ
-in their baseline averages.</p>
+<p>Let’s simulate a realistic randomized clinical trial across 12
+hospitals (<code>n = 360</code> patients):</p>
+<ul>
+<li>
+<code>y</code>: Week-12 systolic blood pressure (mmHg). Clinical
+responder target: <code>y &lt;= 130</code>.</li>
+<li>
+<code>resp</code>: the <code>0/1</code> responder indicator
+(<code>as.integer(y &lt;= 130)</code>) you would feed to
+<code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>.</li>
+<li>
+<code>trt</code>: treatment arm (<code>1</code> = new drug,
+<code>0</code> = control).</li>
+<li>
+<code>x0</code>: standardized baseline severity score (higher =
+sicker at baseline).</li>
+<li>
+<code>age</code>: patient age in years (nonlinear relationship with
+blood pressure).</li>
+<li>
+<code>site</code>: enrolling hospital (<code>S01</code> through
+<code>S12</code>).</li>
+</ul>
+<p>In this trial, the drug lowers average blood pressure <em>and</em>
+slightly narrows its spread (so the odds ratio varies mildly across
+cutoffs), older patients have higher blood pressure along a curved
+trend, and hospitals vary slightly in baseline blood pressure.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/scjohannes/cppo" class="external-link">cppo</a></span><span class="op">)</span></span>
 <span></span>
@@ -123,27 +536,29 @@ in their baseline averages.</p>
 <span><span class="va">mu_y</span>  <span class="op">&lt;-</span> <span class="fl">135</span> <span class="op">-</span> <span class="fl">5.5</span> <span class="op">*</span> <span class="va">trial</span><span class="op">$</span><span class="va">trt</span> <span class="op">+</span> <span class="fl">5.0</span> <span class="op">*</span> <span class="va">trial</span><span class="op">$</span><span class="va">x0</span> <span class="op">+</span> <span class="fl">4.5</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="fl">2.2</span> <span class="op">*</span> <span class="va">age_s</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="va">site_eff</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">site</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">sd_y</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">trt</span> <span class="op">==</span> <span class="fl">1</span>, <span class="fl">9.5</span>, <span class="fl">12.5</span><span class="op">)</span> <span class="op">+</span> <span class="fl">2.0</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmax</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">age_s</span><span class="op">)</span></span>
-<span><span class="va">trial</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="va">mu_y</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="va">sd_y</span><span class="op">)</span></span>
+<span><span class="va">trial</span><span class="op">$</span><span class="va">y</span>    <span class="op">&lt;-</span> <span class="va">mu_y</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="va">sd_y</span><span class="op">)</span></span>
+<span><span class="va">trial</span><span class="op">$</span><span class="va">resp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;=</span> <span class="fl">130</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">trial</span>, <span class="fl">5</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   site trt          x0      age        y</span></span>
-<span><span class="co">#&gt; 1  S02   1  0.76889336 70.20490 120.1791</span></span>
-<span><span class="co">#&gt; 2  S02   0  2.11461189 70.62509 140.4201</span></span>
-<span><span class="co">#&gt; 3  S05   0  0.04478098 41.24861 137.2049</span></span>
-<span><span class="co">#&gt; 4  S12   0  0.94724107 75.95777 155.1432</span></span>
-<span><span class="co">#&gt; 5  S08   0 -2.12450871 73.03472 129.4964</span></span></code></pre></div>
+<span><span class="co">#&gt;   site trt          x0      age        y resp</span></span>
+<span><span class="co">#&gt; 1  S02   1  0.76889336 70.20490 120.1791    1</span></span>
+<span><span class="co">#&gt; 2  S02   0  2.11461189 70.62509 140.4201    0</span></span>
+<span><span class="co">#&gt; 3  S05   0  0.04478098 41.24861 137.2049    0</span></span>
+<span><span class="co">#&gt; 4  S12   0  0.94724107 75.95777 155.1432    0</span></span>
+<span><span class="co">#&gt; 5  S08   0 -2.12450871 73.03472 129.4964    1</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="fit-a-proportional-odds-model">Fit a proportional odds model<a class="anchor" aria-label="anchor" href="#fit-a-proportional-odds-model"></a>
+<h2 id="step-1-fit-your-first-cppo-model-and-compare-with-glm">Step 1: Fit your first <code>cppo</code> model (and compare with
+<code>glm</code>)<a class="anchor" aria-label="anchor" href="#step-1-fit-your-first-cppo-model-and-compare-with-glm"></a>
 </h2>
-<p>Start with <code><a href="../reference/cppo.html">cppo()</a></code>. Setting <code>cutoff = 130</code>
-pins an interior spline knot at the clinical threshold, centers the
-intercept there, and tells <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> to return responder
-probabilities
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mn>130</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \le 130)</annotation></semantics></math>
-by default.</p>
+<p>Compare a standard logistic regression on <code>resp</code> with a
+continuous proportional odds model on <code>y</code>:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_po</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>, data <span class="op">=</span> <span class="va">trial</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="co"># Standard logistic regression (only knows whether y &lt;= 130)</span></span>
+<span><span class="va">fit_glm</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">resp</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>, data <span class="op">=</span> <span class="va">trial</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Continuous proportional odds model (uses exact values of y)</span></span>
+<span><span class="va">fit_po</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>, data <span class="op">=</span> <span class="va">trial</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_po</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Continuous Partial Proportional Odds (cppo) Model Summary</span></span>
 <span><span class="co">#&gt; Formula: y ~ trt + x0</span></span>
@@ -158,41 +573,88 @@ by default.</p>
 <span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Obs: 360 | Basis J: 8 | EDF: 11.0000 | LogLik: -1418.9172 | Converged: TRUE</span></span></code></pre></div>
-<p>In <code>cppo</code>, higher values of the linear predictor
-correspond to a <strong>higher</strong> cumulative probability
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">F(y) = P(Y \le y)</annotation></semantics></math>.
-Here the positive <code>trt</code> coefficient means treated patients
-have higher odds of achieving lower SBP.</p>
-<p>Individual log-odds coefficients are rarely the final reporting
-target. From the same fit, <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> computes conditional
-responder probabilities, expected SBP, and conditional medians or
-quartiles without refitting:</p>
+<p>Three practical points for reading the output:</p>
+<ol style="list-style-type: decimal">
+<li>
+<strong>Same sign convention as
+<code>glm(y &lt;= 130 ~ ...)</code></strong>: A
+<strong>positive</strong> coefficient means <strong>higher odds of
+achieving
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>≤</mo><mi>y</mi></mrow><annotation encoding="application/x-tex">Y \le y</annotation></semantics></math></strong>
+(lower blood pressure = more responders). Here <code>trt &gt; 0</code>
+means the drug increases the odds of reaching the target, and
+<code>x0 &lt; 0</code> means sicker baseline patients have lower odds of
+reaching the target.</li>
+<li>
+<strong>What <code>cutoff = 130</code> does</strong>: It tells
+<code><a href="../reference/cppo.html">cppo()</a></code> that <code>130</code> is your primary clinical
+threshold, so the <code>(Intercept)</code> is the baseline log-odds
+right at <code>y &lt;= 130</code>, extra flexibility is anchored at
+<code>130</code>, and <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> returns
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mn>130</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \le 130)</annotation></semantics></math>
+by default.</li>
+<li>
+<strong>Why the standard error shrinks</strong>: Compare the
+<code>trt</code> log-odds estimate and its standard error between binary
+<code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> and <code><a href="../reference/cppo.html">cppo()</a></code>:</li>
+</ol>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">glm_trt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_glm</span><span class="op">)</span><span class="op">$</span><span class="va">coefficients</span><span class="op">[</span><span class="st">"trt"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Estimate"</span>, <span class="st">"Std. Error"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="va">po_trt</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  Estimate     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit_po</span><span class="op">)</span><span class="op">[</span><span class="st">"trt"</span><span class="op">]</span><span class="op">)</span>,</span>
+<span>  `Std. Error` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov</a></span><span class="op">(</span><span class="va">fit_po</span><span class="op">)</span><span class="op">[</span><span class="st">"trt"</span>, <span class="st">"trt"</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="st">"Binary glm(resp ~ trt + x0)"</span> <span class="op">=</span> <span class="va">glm_trt</span>, <span class="st">"Continuous cppo(y ~ trt + x0)"</span> <span class="op">=</span> <span class="va">po_trt</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="co">#&gt;                               Estimate Std. Error</span></span>
+<span><span class="co">#&gt; Binary glm(resp ~ trt + x0)     0.8555     0.2335</span></span>
+<span><span class="co">#&gt; Continuous cppo(y ~ trt + x0)   1.0522     0.1902</span></span></code></pre></div>
+<p>Notice how <code><a href="../reference/cppo.html">cppo()</a></code> cuts the standard error substantially
+while answering the same clinical question — because it did not throw
+away how close or far each patient was from <code>130</code>.</p>
+</div>
+<div class="section level2">
+<h2 id="step-2-predictions-clinicians-actually-use">Step 2: Predictions clinicians actually use<a class="anchor" aria-label="anchor" href="#step-2-predictions-clinicians-actually-use"></a>
+</h2>
+<p>Log-odds coefficients are rarely what you put in a clinical table or
+paper. From the <strong>same single model</strong>,
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> computes responder probabilities at
+<code>130</code> (or any other cutoff!), expected average blood
+pressure, and predicted medians — all without refitting:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">profiles</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>trt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>, x0 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span></span>
 <span>  <span class="va">profiles</span>,</span>
 <span>  p_resp_130 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_po</span>, newdata <span class="op">=</span> <span class="va">profiles</span>, type <span class="op">=</span> <span class="st">"cdf"</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>  p_resp_120 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_po</span>, newdata <span class="op">=</span> <span class="va">profiles</span>, type <span class="op">=</span> <span class="st">"cdf"</span>, cutoff <span class="op">=</span> <span class="fl">120</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>,</span>
 <span>  mean_sbp   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_po</span>, newdata <span class="op">=</span> <span class="va">profiles</span>, type <span class="op">=</span> <span class="st">"mean"</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span>,</span>
 <span>  median_sbp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_po</span>, newdata <span class="op">=</span> <span class="va">profiles</span>, type <span class="op">=</span> <span class="st">"quantile"</span>, probs <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt;   trt x0 p_resp_130 mean_sbp median_sbp</span></span>
-<span><span class="co">#&gt; 1   0  0      0.277    136.6      136.9</span></span>
-<span><span class="co">#&gt; 2   1  0      0.523    129.1      129.3</span></span></code></pre></div>
+<span><span class="co">#&gt;   trt x0 p_resp_130 p_resp_120 mean_sbp median_sbp</span></span>
+<span><span class="co">#&gt; 1   0  0      0.277      0.097    136.6      136.9</span></span>
+<span><span class="co">#&gt; 2   1  0      0.523      0.236    129.1      129.3</span></span></code></pre></div>
+<p>(In <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>, <code>type = "cdf"</code> stands for
+<em>cumulative distribution function</em>, which is simply
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mtext mathvariant="normal">cutoff</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \le \text{cutoff})</annotation></semantics></math>
+— the responder probability.)</p>
 </div>
 <div class="section level2">
-<h2 id="marginal-responder-probabilities-and-treatment-comparisons">Marginal responder probabilities and treatment comparisons<a class="anchor" aria-label="anchor" href="#marginal-responder-probabilities-and-treatment-comparisons"></a>
+<h2 id="step-3-overall-treatment-comparisons-risk-difference-risk-ratio">Step 3: Overall treatment comparisons (Risk Difference &amp; Risk
+Ratio)<a class="anchor" aria-label="anchor" href="#step-3-overall-treatment-comparisons-risk-difference-risk-ratio"></a>
 </h2>
-<p><code>cppo</code> integrates directly with
-<code>marginaleffects</code>. To ask <em>“what responder rate would we
-observe if every patient received control vs. treatment?”</em>, use
-<code><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions()</a></code> and <code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code>. Both
-average predictions over the observed covariate distribution
-(g-computation) and propagate parameter uncertainty automatically via
-the delta method.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p>In the table above, we predicted for a single patient with average
+baseline severity (<code>x0 = 0</code>). Usually in a study you want the
+<strong>population-level</strong> question: <em>“What overall responder
+percentage would we see if every patient in the trial received the drug
+vs. if every patient received control?”</em></p>
+<p><code>cppo</code> integrates directly with the
+<code>marginaleffects</code> package to compute those standardized
+(g-computation) responder rates, the <strong>Risk Difference
+(RD)</strong>, and the <strong>Risk Ratio (RR)</strong> — complete with
+confidence intervals:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://marginaleffects.com/" class="external-link">marginaleffects</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Marginal responder rate P(Y &lt;= 130) in each arm</span></span>
+<span><span class="co"># Overall responder rate P(Y &lt;= 130) in each arm</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions</a></span><span class="op">(</span><span class="va">fit_po</span>, variables <span class="op">=</span> <span class="st">"trt"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  trt Estimate Std. Error    z Pr(&gt;|z|)     S 2.5 % 97.5 %</span></span>
@@ -201,7 +663,7 @@ the delta method.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Type: response</span></span>
 <span></span>
-<span><span class="co"># Marginal responder Risk Difference (RD)</span></span>
+<span><span class="co"># Overall responder Risk Difference (Drug - Control)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_po</span>, variables <span class="op">=</span> <span class="st">"trt"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate Std. Error   z Pr(&gt;|z|)    S 2.5 % 97.5 %</span></span>
@@ -211,7 +673,7 @@ the delta method.</p>
 <span><span class="co">#&gt; Type: response</span></span>
 <span><span class="co">#&gt; Comparison: 1 - 0</span></span>
 <span></span>
-<span><span class="co"># Marginal responder Risk Ratio (RR)</span></span>
+<span><span class="co"># Overall responder Risk Ratio (Drug / Control)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_po</span>, variables <span class="op">=</span> <span class="st">"trt"</span>, comparison <span class="op">=</span> <span class="st">"ratioavg"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate Std. Error    z Pr(&gt;|z|)    S 2.5 % 97.5 %</span></span>
@@ -222,25 +684,37 @@ the delta method.</p>
 <span><span class="co">#&gt; Comparison: mean(1) / mean(0)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="relaxing-proportional-odds-with-non_po">Relaxing proportional odds with <code>non_po</code><a class="anchor" aria-label="anchor" href="#relaxing-proportional-odds-with-non_po"></a>
+<h2 id="step-4-what-if-the-treatment-odds-ratio-varies-across-cutoffs-non_po">Step 4: What if the treatment odds ratio varies across cutoffs?
+(<code>non_po</code>)<a class="anchor" aria-label="anchor" href="#step-4-what-if-the-treatment-odds-ratio-varies-across-cutoffs-non_po"></a>
 </h2>
-<p>A strict proportional odds model assumes the treatment log-odds ratio
-is identical at every SBP value. When treatment also changes outcome
-variability or acts differently in the tails, pass
-<code>non_po = ~ trt</code>.</p>
-<p>By default (<code>non_po_sp = NULL</code>), <code><a href="../reference/cppo.html">cppo()</a></code>
-estimates the non-PO smoothing parameter via Laplace restricted maximum
-likelihood (REML) and defaults <code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code> to Wood (2016)
-unconditional standard errors so smoothing-parameter uncertainty is
-reflected in confidence intervals. For pre-specified Phase III
-statistical analysis plans (SAPs) where data-driven tuning is
-undesirable, you can instead fix the smoothing parameter directly with
-<code>non_po_sp = 2.0</code>:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Data-adaptive Laplace-REML (Wood 2016 unconditional SEs by default)</span></span>
+<p>Our first model (<code>fit_po</code>) assumed that the drug’s odds
+ratio is identical at every blood pressure level. What if the drug also
+narrows the spread of blood pressures (as in our simulated trial!), or
+works better around <code>130 mmHg</code> than at
+<code>165 mmHg</code>?</p>
+<p>You can relax the constant-odds-ratio assumption for <code>trt</code>
+with a single extra argument:
+<strong><code>non_po = ~ trt</code></strong>.</p>
+<p>Instead of fitting an unpenalized, overly wiggly curve,
+<code>cppo</code> smoothly shrinks unnecessary wiggle back toward a
+constant odds ratio. You have two choices for how much shrinkage to
+apply:</p>
+<ol style="list-style-type: decimal">
+<li>
+<strong>Automatic (default, <code>non_po_sp = NULL</code>)</strong>:
+<code>cppo</code> estimates the right amount of flexibility from the
+data and automatically adjusts standard errors to reflect that
+data-driven step.</li>
+<li>
+<strong>Pre-specified (<code>non_po_sp = 2.0</code>)</strong>: For
+confirmatory clinical trials with a pre-specified Statistical Analysis
+Plan (SAP), you can lock in a fixed moderate penalty ahead of time.</li>
+</ol>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Option A: Automatic data-adaptive smoothing (default)</span></span>
 <span><span class="va">fit_reml</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>, non_po <span class="op">=</span> <span class="op">~</span> <span class="va">trt</span>, data <span class="op">=</span> <span class="va">trial</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Pre-specified fixed Phase III SAP penalty</span></span>
+<span><span class="co"># Option B: Pre-specified fixed penalty for a locked trial SAP</span></span>
 <span><span class="va">fit_sap</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span></span>
 <span>  <span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>,</span>
 <span>  non_po <span class="op">=</span> <span class="op">~</span> <span class="va">trt</span>,</span>
@@ -250,54 +724,62 @@ undesirable, you can instead fix the smoothing parameter directly with
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  reml_lambda <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">lambdas</span><span class="op">)</span>,</span>
-<span>  reml_edf    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">edf</span>, <span class="fl">2</span><span class="op">)</span>,</span>
-<span>  sap_edf     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">fit_sap</span><span class="op">$</span><span class="va">edf</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span>  auto_penalty <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">lambdas</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>  auto_edf     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">$</span><span class="va">edf</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span>  sap_edf      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">fit_sap</span><span class="op">$</span><span class="va">edf</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; reml_lambda    reml_edf     sap_edf </span></span>
-<span><span class="co">#&gt;    8.286817   13.430000   15.000000</span></span></code></pre></div>
-<p>Comparing the marginal responder risk difference across all three
-models is a single loop over <code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code>:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<span><span class="co">#&gt; auto_penalty     auto_edf      sap_edf </span></span>
+<span><span class="co">#&gt;        8.287       13.430       15.000</span></span></code></pre></div>
+<p>Let’s compare the estimated responder Risk Difference and its
+standard error across binary <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> and all three
+<code>cppo</code> models:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">models</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  <span class="st">"Strict PO"</span>              <span class="op">=</span> <span class="va">fit_po</span>,</span>
-<span>  <span class="st">"Non-PO (Laplace-REML)"</span>  <span class="op">=</span> <span class="va">fit_reml</span>,</span>
+<span>  <span class="st">"Binary GLM (y &lt;= 130)"</span>  <span class="op">=</span> <span class="va">fit_glm</span>,</span>
+<span>  <span class="st">"Strict PO (cppo)"</span>       <span class="op">=</span> <span class="va">fit_po</span>,</span>
+<span>  <span class="st">"Non-PO (Automatic)"</span>     <span class="op">=</span> <span class="va">fit_reml</span>,</span>
 <span>  <span class="st">"Non-PO (Fixed SAP=2.0)"</span> <span class="op">=</span> <span class="va">fit_sap</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">models</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">ac</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">m</span>, variables <span class="op">=</span> <span class="st">"trt"</span><span class="op">)</span></span>
+<span>  <span class="va">edf_val</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">inherits</a></span><span class="op">(</span><span class="va">m</span>, <span class="st">"cppo"</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">m</span><span class="op">$</span><span class="va">edf</span>, <span class="fl">2</span><span class="op">)</span> <span class="kw">else</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>    Estimate <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">ac</span><span class="op">$</span><span class="va">estimate</span>, <span class="fl">4</span><span class="op">)</span>,</span>
 <span>    SE       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">ac</span><span class="op">$</span><span class="va">std.error</span>, <span class="fl">4</span><span class="op">)</span>,</span>
 <span>    CI_low   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">ac</span><span class="op">$</span><span class="va">conf.low</span>, <span class="fl">4</span><span class="op">)</span>,</span>
 <span>    CI_high  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">ac</span><span class="op">$</span><span class="va">conf.high</span>, <span class="fl">4</span><span class="op">)</span>,</span>
-<span>    EDF      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">m</span><span class="op">$</span><span class="va">edf</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span>    EDF      <span class="op">=</span> <span class="va">edf_val</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                        Estimate     SE CI_low CI_high   EDF</span></span>
-<span><span class="co">#&gt; Strict PO                0.2222 0.0390 0.1458  0.2987 11.00</span></span>
-<span><span class="co">#&gt; Non-PO (Laplace-REML)    0.2059 0.0431 0.1215  0.2904 13.43</span></span>
+<span><span class="co">#&gt; Binary GLM (y &lt;= 130)    0.1816 0.0483 0.0869  0.2763  3.00</span></span>
+<span><span class="co">#&gt; Strict PO (cppo)         0.2222 0.0390 0.1458  0.2987 11.00</span></span>
+<span><span class="co">#&gt; Non-PO (Automatic)       0.2059 0.0431 0.1215  0.2904 13.43</span></span>
 <span><span class="co">#&gt; Non-PO (Fixed SAP=2.0)   0.2057 0.0443 0.1188  0.2926 15.00</span></span></code></pre></div>
+<p>All three <code>cppo</code> models deliver noticeably tighter
+confidence intervals than binary <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>, and
+<code>non_po = ~ trt</code> protects against bias whenever the treatment
+effect changes across the blood-pressure scale.</p>
 </div>
 <div class="section level2">
-<h2 id="smooth-covariate-effects-and-2d-non-po-surfaces">Smooth covariate effects and 2D non-PO surfaces<a class="anchor" aria-label="anchor" href="#smooth-covariate-effects-and-2d-non-po-surfaces"></a>
+<h2 id="step-5-adding-curved-covariate-effects-sage">Step 5: Adding curved covariate effects (<code>s(age)</code>)<a class="anchor" aria-label="anchor" href="#step-5-adding-curved-covariate-effects-sage"></a>
 </h2>
-<p>Nonlinear covariate effects use bare <code>s(var, k = ...)</code>
-syntax inside either <code>formula</code> or <code>non_po</code> (parsed
-directly from the formula without exporting <code>s()</code>, so
-<code><a href="https://rdrr.io/pkg/mgcv/man/s.html" class="external-link">mgcv::s()</a></code> is never masked):</p>
+<p>Sometimes a baseline covariate like <code>age</code> does not affect
+the outcome in a straight line. Just like in generalized additive models
+(<code>mgcv</code>), you can write <code>s(age, k = 6)</code> directly
+inside the formula:</p>
 <ul>
 <li>
-<code>y ~ trt + x0 + s(age, k = 8)</code> lets age shift SBP
-nonlinearly while keeping a constant proportional odds effect across SBP
-levels.</li>
-<li>
-<code>non_po = ~ trt + s(age, k = 6)</code> allows the effect of age
-to vary smoothly in <strong>both</strong> age and SBP via a 2D
-tensor-product smooth.</li>
+<code>y ~ trt + x0 + s(age, k = 6)</code> fits a smooth curve for
+age (still assuming age’s odds ratio is constant across blood pressure
+cutoffs).</li>
+<li>Adding <code>s(age, k = 6)</code> inside
+<code>non_po = ~ trt + s(age, k = 6)</code> lets the effect of age bend
+smoothly across <strong>both</strong> age and blood pressure (a 2D
+surface).</li>
 </ul>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_1d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span> <span class="op">+</span> <span class="fu">s</span><span class="op">(</span><span class="va">age</span>, k <span class="op">=</span> <span class="fl">6</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">trial</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">fit_2d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span></span>
@@ -308,45 +790,52 @@ tensor-product smooth.</li>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>  Model  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Strict PO"</span>, <span class="st">"1D s(age)"</span>, <span class="st">"2D non_po = ~ trt + s(age)"</span><span class="op">)</span>,</span>
+<span>  Model  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Strict PO"</span>, <span class="st">"Curved age: s(age)"</span>, <span class="st">"2D age &amp; BP: non_po = ~ trt + s(age)"</span><span class="op">)</span>,</span>
 <span>  EDF    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">fit_po</span><span class="op">$</span><span class="va">edf</span>, <span class="va">fit_1d</span><span class="op">$</span><span class="va">edf</span>, <span class="va">fit_2d</span><span class="op">$</span><span class="va">edf</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>  LogLik <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">fit_po</span><span class="op">$</span><span class="va">loglik</span>, <span class="va">fit_1d</span><span class="op">$</span><span class="va">loglik</span>, <span class="va">fit_2d</span><span class="op">$</span><span class="va">loglik</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt;                        Model   EDF   LogLik</span></span>
-<span><span class="co">#&gt; 1                  Strict PO 11.00 -1418.92</span></span>
-<span><span class="co">#&gt; 2                  1D s(age) 13.45 -1414.21</span></span>
-<span><span class="co">#&gt; 3 2D non_po = ~ trt + s(age) 17.14 -1407.05</span></span></code></pre></div>
+<span><span class="co">#&gt;                                  Model   EDF   LogLik</span></span>
+<span><span class="co">#&gt; 1                            Strict PO 11.00 -1418.92</span></span>
+<span><span class="co">#&gt; 2                   Curved age: s(age) 13.45 -1414.21</span></span>
+<span><span class="co">#&gt; 3 2D age &amp; BP: non_po = ~ trt + s(age) 17.14 -1407.05</span></span></code></pre></div>
+<p><em>(Note: <code>cppo</code> parses <code>s()</code> straight from
+the formula without exporting a function named <code>s()</code>, so it
+never conflicts with <code><a href="https://rdrr.io/pkg/mgcv/man/s.html" class="external-link">mgcv::s()</a></code>.)</em></p>
 </div>
 <div class="section level2">
-<h2 id="multi-center-clustering-clustered-ses-and-random-intercepts">Multi-center clustering: clustered SEs and random intercepts<a class="anchor" aria-label="anchor" href="#multi-center-clustering-clustered-ses-and-random-intercepts"></a>
+<h2 id="step-6-multi-center-studies-clustered-ses-vs--site-random-intercepts">Step 6: Multi-center studies (clustered SEs vs. site random
+intercepts)<a class="anchor" aria-label="anchor" href="#step-6-multi-center-studies-clustered-ses-vs--site-random-intercepts"></a>
 </h2>
-<p>When patients are enrolled across clinical sites (or measured
-repeatedly), <code>cppo</code> offers two complementary approaches:</p>
+<p>In multi-center trials or repeated-measures studies, patients from
+the same hospital (<code>site</code>) tend to be slightly more alike
+than patients from different hospitals. <code>cppo</code> supports the
+two standard ways applied researchers handle clustering:</p>
 <ol style="list-style-type: decimal">
 <li>
-<strong>Cluster-robust standard errors</strong> keep the marginal
-working model and adjust the variance-covariance matrix for within-site
-correlation via <code>vcov(fit, cluster = ~ site)</code> (multi-way
-formulas such as <code>~ site + physician</code> are also supported).
-Pass <code>vcov = ~ site</code> straight into
-<code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code>.</li>
+<strong>Cluster-robust standard errors</strong>: Keep the same
+model, and simply adjust the standard errors for within-site correlation
+by passing <code>cluster = ~ site</code> to <code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code> (or
+<code>vcov = ~ site</code> directly to <code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code>).
+Multi-way clustering such as <code>~ site + physician</code> also
+works.</li>
 <li>
-<strong>Gaussian random intercepts</strong> model site-to-site
-heterogeneity explicitly with lme4-style <code>(1 | site)</code> (or
-<code>re(site)</code>), estimating the random-effect standard deviation
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mi>σ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">site</mtext></msub><annotation encoding="application/x-tex">\hat{\sigma}_{\text{site}}</annotation></semantics></math>
-via Laplace-REML.</li>
+<strong>Site random intercepts</strong>: Explicitly model
+site-to-site differences with lme4-style <code>(1 | site)</code> (or
+<code>re(site)</code>), inspect site estimates with
+<code><a href="../reference/cppo_ranef.html">cppo_ranef()</a></code>, and predict either for a specific hospital or
+for an average (“population-level”) hospital using
+<code>re_form = NA</code>.</li>
 </ol>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># 1. Cluster-robust SEs on the working model</span></span>
-<span><span class="va">se_model</span>   <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov</a></span><span class="op">(</span><span class="va">fit_reml</span>, type <span class="op">=</span> <span class="st">"unconditional"</span><span class="op">)</span><span class="op">[</span><span class="st">"trt"</span>, <span class="st">"trt"</span><span class="op">]</span><span class="op">)</span></span>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># 1. Compare standard, robust (HC1), and site-clustered SEs for trt</span></span>
+<span><span class="va">se_default</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov</a></span><span class="op">(</span><span class="va">fit_reml</span><span class="op">)</span><span class="op">[</span><span class="st">"trt"</span>, <span class="st">"trt"</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">se_hc1</span>     <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov</a></span><span class="op">(</span><span class="va">fit_reml</span>, type <span class="op">=</span> <span class="st">"HC1"</span><span class="op">)</span><span class="op">[</span><span class="st">"trt"</span>, <span class="st">"trt"</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">se_cluster</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov</a></span><span class="op">(</span><span class="va">fit_reml</span>, cluster <span class="op">=</span> <span class="op">~</span> <span class="va">site</span><span class="op">)</span><span class="op">[</span><span class="st">"trt"</span>, <span class="st">"trt"</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>unconditional <span class="op">=</span> <span class="va">se_model</span>, HC1 <span class="op">=</span> <span class="va">se_hc1</span>, cluster_site <span class="op">=</span> <span class="va">se_cluster</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span>
-<span><span class="co">#&gt; unconditional           HC1  cluster_site </span></span>
-<span><span class="co">#&gt;        0.2082        0.2071        0.2086</span></span></code></pre></div>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Cluster-robust marginal responder Risk Difference</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>default_uncond <span class="op">=</span> <span class="va">se_default</span>, robust_HC1 <span class="op">=</span> <span class="va">se_hc1</span>, cluster_site <span class="op">=</span> <span class="va">se_cluster</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="co">#&gt; default_uncond     robust_HC1   cluster_site </span></span>
+<span><span class="co">#&gt;         0.2082         0.2071         0.2086</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Cluster-robust Risk Difference in one line</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_reml</span>, variables <span class="op">=</span> <span class="st">"trt"</span>, vcov <span class="op">=</span> <span class="op">~</span> <span class="va">site</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate Std. Error   z Pr(&gt;|z|)    S 2.5 % 97.5 %</span></span>
@@ -355,8 +844,8 @@ via Laplace-REML.</li>
 <span><span class="co">#&gt; Term: trt</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
 <span><span class="co">#&gt; Comparison: 1 - 0</span></span></code></pre></div>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># 2. Explicit Gaussian random intercept by site</span></span>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># 2. Explicit Gaussian random intercept by hospital site</span></span>
 <span><span class="va">fit_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">site</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">trial</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_re</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Continuous Partial Proportional Odds (cppo) Model Summary</span></span>
@@ -386,43 +875,126 @@ via Laplace-REML.</li>
 <span><span class="co">#&gt;    S01    S02    S03    S04    S05    S06 </span></span>
 <span><span class="co">#&gt; -0.150  0.008 -0.119 -0.321  0.055  0.433</span></span>
 <span></span>
-<span><span class="co"># Population-level prediction (re_form = NA sets site random effects to 0)</span></span>
-<span><span class="va">nd_pop</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>trt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>, x0 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span>, site <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="st">"S01"</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/levels.html" class="external-link">levels</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">site</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co"># Predict for Site S01 vs. a typical/population-level site (re_form = NA)</span></span>
+<span><span class="va">nd_pop</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  trt  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>  x0   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span>,</span>
+<span>  site <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="st">"S01"</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/levels.html" class="external-link">levels</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">site</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span></span>
-<span>  trt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,</span>
-<span>  site_S01   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_re</span>, newdata <span class="op">=</span> <span class="va">nd_pop</span>, type <span class="op">=</span> <span class="st">"cdf"</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>,</span>
-<span>  pop_level  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_re</span>, newdata <span class="op">=</span> <span class="va">nd_pop</span>, type <span class="op">=</span> <span class="st">"cdf"</span>, cutoff <span class="op">=</span> <span class="fl">130</span>, re_form <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span>  trt       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>  site_S01  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_re</span>, newdata <span class="op">=</span> <span class="va">nd_pop</span>, type <span class="op">=</span> <span class="st">"cdf"</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>  pop_level <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_re</span>, newdata <span class="op">=</span> <span class="va">nd_pop</span>, type <span class="op">=</span> <span class="st">"cdf"</span>, cutoff <span class="op">=</span> <span class="fl">130</span>, re_form <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;      trt site_S01 pop_level</span></span>
 <span><span class="co">#&gt; [1,]   0    0.243     0.271</span></span>
 <span><span class="co">#&gt; [2,]   1    0.488     0.525</span></span></code></pre></div>
+<hr>
+</div>
+<div class="section level2">
+<h2 id="under-the-hood-technical-notes-for-this-workflow">Under the hood: technical notes for this workflow<a class="anchor" aria-label="anchor" href="#under-the-hood-technical-notes-for-this-workflow"></a>
+</h2>
+<p>Everything above is enough to run day-to-day applied analyses. If you
+want to know what <code>cppo</code> is doing behind the scenes, here is
+a brief technical roadmap (full derivations appear in <a href="model-parameterization.html">Under the Hood: Math, Splines,
+Penalties, and 2D Smooths</a>):</p>
+<ul>
+<li>
+<strong>Why <code>cppo</code> uses positive slope multipliers
+(avoiding intersecting linear predictors)</strong>: Classic partial
+proportional odds models add an unconstrained adjustment
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>z</mi><mi>⊤</mi></msup><mi>γ</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">z^\top \gamma(y)</annotation></semantics></math>
+to the baseline curve
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>.
+For some patient profiles or during standard-error perturbations, two
+thresholds’ linear predictors can <strong>intersect</strong>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>2</mn></msub><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>&lt;</mo><mi>h</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>1</mn></msub><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">h(y_2 \mid x) &lt; h(y_1 \mid x)</annotation></semantics></math>
+even though
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>y</mi><mn>2</mn></msub><mo>&gt;</mo><msub><mi>y</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">y_2 &gt; y_1</annotation></semantics></math>),
+predicting impossible negative probabilities between
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>y</mi><mn>1</mn></msub><annotation encoding="application/x-tex">y_1</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>y</mi><mn>2</mn></msub><annotation encoding="application/x-tex">y_2</annotation></semantics></math>.
+<code>cppo</code> avoids intersecting linear predictors completely by
+building the baseline from monotone cubic <strong>I-splines</strong>
+(Ramsay 1988) and scaling each local slope by a strictly positive
+multiplier
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>η</mi><mi>j</mi></msub><mo>+</mo><msub><mo>∑</mo><mi>k</mi></msub><msub><mi>Z</mi><mrow><mi>i</mi><mi>k</mi></mrow></msub><msub><mi>d</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">w_j(z) = \exp(\eta_j + \sum_k Z_{ik} d_{k,j}) &gt; 0</annotation></semantics></math>.
+Because every local slope stays strictly positive,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">h(y \mid x, z)</annotation></semantics></math>
+always rises with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+for every patient and every parameter value (while still allowing
+Treatment and Control curves to cross each other freely when treatment
+changes spread!).</li>
+<li>
+<strong>Cutoff anchoring</strong>: When <code>cutoff = 130</code> is
+supplied, <code>cppo</code> places an interior knot at <code>130</code>
+and subtracts the basis evaluated at <code>130</code>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mn>130</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\tilde{I}_j(y) = I_j(y) - I_j(130)</annotation></semantics></math>,
+so
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mn>130</mn><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\tilde{I}_j(130) = 0</annotation></semantics></math>
+and the linear predictor
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi></mrow><annotation encoding="application/x-tex">x^\top \beta</annotation></semantics></math>
+equals the exact log-odds at <code>130</code>.</li>
+<li>
+<strong>Automatic smoothness (<code>lambdas</code>) and
+<code>EDF</code></strong>: When <code>non_po_sp = NULL</code> (or when
+<code>s()</code> / <code>(1 | site)</code> terms are present),
+<code>cppo</code> chooses smoothing parameters
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>
+by <strong>Laplace restricted maximum likelihood (REML)</strong>.
+<code>EDF</code> (<em>effective degrees of freedom</em>) summarizes how
+many parameters the model effectively used after penalization — lower
+EDF means stronger shrinkage toward strict proportional odds or a
+straight line.</li>
+<li>
+<strong>Standard errors in <code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code></strong>:
+<ul>
+<li>When any smoothing parameter is estimated by REML,
+<code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code> defaults to <code>type = "unconditional"</code>
+(Wood 2016), which adds the uncertainty in estimating
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>λ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\lambda}</annotation></semantics></math>
+onto the usual inverse-Hessian variance
+(<code>type = "model"</code>).</li>
+<li>When all penalties are fixed (or for strict PO), <code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code>
+defaults to <code>type = "model"</code>.</li>
+<li>
+<code>"HC0"</code>, <code>"HC1"</code>, and
+<code>cluster = ~ ...</code> compute sandwich covariance matrices with
+an exact analytic penalized-score adjustment so penalization does not
+artificially inflate robust SEs.</li>
+</ul>
+</li>
+<li>
+<strong>Random intercepts</strong>: <code>(1 | site)</code> uses the
+exact Laplace-REML equivalence between Gaussian random intercepts with
+variance
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>σ</mi><mtext mathvariant="normal">site</mtext><mn>2</mn></msubsup><annotation encoding="application/x-tex">\sigma_{\text{site}}^2</annotation></semantics></math>
+and a ridge penalty
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>λ</mi><mtext mathvariant="normal">re</mtext></msub><mo>=</mo><msubsup><mi>σ</mi><mtext mathvariant="normal">site</mtext><mrow><mi>−</mi><mn>2</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">\lambda_{\text{re}} = \sigma_{\text{site}}^{-2}</annotation></semantics></math>
+on site indicators.</li>
+</ul>
 </div>
 <div class="section level2">
 <h2 id="where-to-go-next">Where to go next<a class="anchor" aria-label="anchor" href="#where-to-go-next"></a>
 </h2>
 <ul>
 <li>
-<strong>How are the monotone splines, non-PO penalties, and 2D
-tensor smooths constructed?</strong> Read the <a href="model-parameterization.html">Model Parameterization, Penalties,
-and 2D Tensor Splines</a> article for the mathematical formulation and
-interactive visual explanations of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>1</mn></msub><mi>…</mi><msub><mi>d</mi><mn>8</mn></msub></mrow><annotation encoding="application/x-tex">d_1 \dots d_8</annotation></semantics></math>,
-Ridge + Roughness springs, and 3D effect surfaces.</li>
+<strong>Do you have lab detection limits, range-binned measurements,
+or worry about extreme outliers distorting your cutoff?</strong> Read <a href="window-censoring.html">Detection Limits &amp; Focusing Around Your
+Cutoff</a> to learn about <code><a href="../reference/cens_y.html">cens_y()</a></code>,
+<code>window = c(L, U)</code>, and how much sample size
+<code>cppo</code> saves over binary <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>.</li>
 <li>
-<strong>How do I handle assay detection limits, interval censoring,
-or protect my responder estimand from extreme tail outliers?</strong>
-Read <a href="window-censoring.html">Censoring &amp; Local Borrowing
-Windows Around Clinical Cutoffs</a> to see how <code><a href="../reference/cens_y.html">cens_y()</a></code>,
-<code><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">survival::Surv()</a></code>, and <code>window = c(L, U)</code> work
-and how much effective sample size (ESS) continuous borrowing gains over
-binary <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>.</li>
+<strong>Do patients drop out, take rescue medication, or experience
+side effects that disqualify them as responders?</strong> Read <a href="intercurrent-events.html">Dropouts, Adverse Events, and Composite
+Responders</a> for right-censoring, <code><a href="../reference/two_part_responder.html">two_part_responder()</a></code>,
+and the <code><a href="../reference/tmle_responder.html">tmle_responder()</a></code> robustness check.</li>
 <li>
-<strong>What if patients discontinue treatment, drop out, or
-experience adverse events that disqualify them as responders?</strong>
-Read <a href="intercurrent-events.html">Handling Intercurrent Events
-(ICEs): Bias, Censoring, Two-Part Models, and TMLE</a> for composite
-censoring, <code><a href="../reference/two_part_responder.html">two_part_responder()</a></code>, and
-<code><a href="../reference/tmle_responder.html">tmle_responder()</a></code> sensitivity checks.</li>
+<strong>Want the full mathematical details and interactive
+spline/penalty visuals?</strong> Read <a href="model-parameterization.html">Under the Hood: Math, Splines,
+Penalties, and 2D Smooths</a>.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

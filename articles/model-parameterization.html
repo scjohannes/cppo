@@ -4,12 +4,16 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Model Parameterization, Penalties, and 2D Tensor Splines • cppo</title>
+<title>Under the Hood: Math, Splines, Penalties, and 2D Smooths • cppo</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Model Parameterization, Penalties, and 2D Tensor Splines">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Under the Hood: Math, Splines, Penalties, and 2D Smooths">
+<meta name="description" content="How cppo generalizes logistic regression without ever producing intersecting linear predictors or negative probabilities, why non-proportional odds penalties combine Ridge and Roughness springs, how Laplace-REML and Wood (2016) standard errors work, and how 2D smooth surfaces behave.
+">
+<meta property="og:description" content="How cppo generalizes logistic regression without ever producing intersecting linear predictors or negative probabilities, why non-proportional odds penalties combine Ridge and Roughness springs, how Laplace-REML and Wood (2016) standard errors work, and how 2D smooth surfaces behave.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -32,10 +36,11 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/getting-started.html">Getting Started with cppo</a></li>
-    <li><a class="dropdown-item" href="../articles/model-parameterization.html">Model Parameterization, Penalties &amp; 2D Tensor Splines</a></li>
-    <li><a class="dropdown-item" href="../articles/window-censoring.html">Censoring &amp; Local Borrowing Windows</a></li>
-    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent Events, Augmented Binary &amp; TMLE</a></li>
+<li><a class="dropdown-item" href="../articles/getting-started.html">1. Get Started: From Logistic Regression to cppo</a></li>
+    <li><a class="dropdown-item" href="../articles/window-censoring.html">2. Detection Limits &amp; Focusing Around Your Cutoff</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">3. Dropouts, Adverse Events &amp; Composite Responders</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/model-parameterization.html">4. Under the Hood: Math, Splines, Penalties &amp; 2D Smooths</a></li>
   </ul>
 </li>
       </ul>
@@ -56,7 +61,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Model Parameterization, Penalties, and 2D Tensor Splines</h1>
+      <h1>Under the Hood: Math, Splines, Penalties, and 2D Smooths</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/scjohannes/cppo/blob/main/vignettes/model-parameterization.Rmd" class="external-link"><code>vignettes/model-parameterization.Rmd</code></a></small>
@@ -90,23 +95,21 @@
   margin: 18px 0 24px 0;
   box-sizing: border-box;
 }
-@media (prefers-color-scheme: dark) {
-  .cppo-viz {
-    --cv-bg: #0f172a;
-    --cv-card: #1e293b;
-    --cv-fg: #f1f5f9;
-    --cv-muted: #94a3b8;
-    --cv-border: #334155;
-    --cv-primary: #3b82f6;
-    --cv-primary-fg: #ffffff;
-    --cv-accent-bg: #1e3a5f;
-    --cv-accent-fg: #93c5fd;
-    --cv-c1: #60a5fa;
-    --cv-c2: #34d399;
-    --cv-c3: #a78bfa;
-    --cv-warn: #fbbf24;
-    --cv-err: #f87171;
-  }
+html[data-bs-theme="dark"] .cppo-viz {
+  --cv-bg: #0f172a;
+  --cv-card: #1e293b;
+  --cv-fg: #f1f5f9;
+  --cv-muted: #94a3b8;
+  --cv-border: #334155;
+  --cv-primary: #3b82f6;
+  --cv-primary-fg: #ffffff;
+  --cv-accent-bg: #1e3a5f;
+  --cv-accent-fg: #93c5fd;
+  --cv-c1: #60a5fa;
+  --cv-c2: #34d399;
+  --cv-c3: #a78bfa;
+  --cv-warn: #fbbf24;
+  --cv-err: #f87171;
 }
 .cppo-viz *, .cppo-viz *::before, .cppo-viz *::after { box-sizing: border-box; }
 .cppo-viz-kicker {
@@ -272,123 +275,210 @@
   background: var(--cv-accent-bg);
 }
 </style>
-<p>The <a href="getting-started.html">Get started</a> article shows how
-to fit <code>cppo</code> models and compute marginal responder
-contrasts. This article opens the hood: how the conditional CDF is
-guaranteed never to cross backward, why non-proportional odds deviations
-combine a Ridge and a Roughness penalty, how Laplace-REML and Wood
-(2016) unconditional standard errors work, and how 2D tensor-product
-smooths bend across both outcome
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
-and covariate
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mn>0</mn></msub><annotation encoding="application/x-tex">x_0</annotation></semantics></math>.</p>
+<p>You do not need to read this article to run applied analyses with
+<code>cppo</code> — start with <a href="getting-started.html">Get
+Started: From Logistic Regression to <code>cppo</code></a> if you have
+not already.</p>
+<p>Read this article when you want to open the hood as an applied
+researcher or statistician: <strong>how</strong> <code>cppo</code>
+parameterizes continuous cumulative probabilities so different cutoffs’
+linear predictors can <strong>never intersect</strong>,
+<strong>why</strong> its non-proportional odds penalty combines two
+kinds of springs, <strong>how</strong> Laplace-REML and Wood (2016)
+standard errors work, and <strong>what</strong> a 2D smooth
+(<code>non_po = ~ s(age)</code>) actually looks like.</p>
+<hr>
 <div class="section level2">
-<h2 id="monotone-i-splines-and-guaranteed-non-crossing-cdfs">Monotone I-Splines and Guaranteed Non-Crossing CDFs<a class="anchor" aria-label="anchor" href="#monotone-i-splines-and-guaranteed-non-crossing-cdfs"></a>
+<h2 id="the-parameterization-and-why-we-avoid-intersecting-linear-predictors">1. The parameterization — and why we avoid intersecting linear
+predictors<a class="anchor" aria-label="anchor" href="#the-parameterization-and-why-we-avoid-intersecting-linear-predictors"></a>
 </h2>
-<p><code>cppo</code> models the conditional cumulative distribution
-function directly on the logit scale:
-<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mspace width="-0.167em"></mspace><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo><mo>=</mo><mfrac><mn>1</mn><mrow><mn>1</mn><mo>+</mo><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">F(y \mid x, z) = P(Y \le y \mid x, z) = \operatorname{expit}\!\big(h(y \mid x, z)\big) = \frac{1}{1 + \exp(-h(y \mid x, z))}.</annotation></semantics></math></p>
-<p>For
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">F(y \mid x, z)</annotation></semantics></math>
-to be a valid probability distribution for <strong>every</strong>
-covariate vector
+<div class="section level3">
+<h3 id="starting-from-logistic-regression">Starting from logistic regression<a class="anchor" aria-label="anchor" href="#starting-from-logistic-regression"></a>
+</h3>
+<p>In standard logistic regression at a single cutoff
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>,
+you model one linear predictor:
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mspace width="0.167em"></mspace><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>α</mi><mi>c</mi></msub><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">\operatorname{logit}\, P(Y \le c \mid x) = \alpha_c + x^\top \beta.</annotation></semantics></math></p>
+<p>To model the whole continuous distribution at once, we replace the
+single intercept
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>α</mi><mi>c</mi></msub><annotation encoding="application/x-tex">\alpha_c</annotation></semantics></math>
+with a continuous function of the threshold
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>,
+giving a cumulative linear predictor
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">h(y \mid x, z)</annotation></semantics></math>:
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mspace width="-0.167em"></mspace><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo><mo>=</mo><mfrac><mn>1</mn><mrow><mn>1</mn><mo>+</mo><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mspace width="-0.167em"></mspace><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><mo>−</mo><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">F(y \mid x, z) = P(Y \le y \mid x, z) = \operatorname{expit}\!\big(h(y \mid x, z)\big) = \frac{1}{1 + \exp\!\big(-h(y \mid x, z)\big)}.</annotation></semantics></math></p>
+</div>
+<div class="section level3">
+<h3 id="the-trap-in-classic-partial-proportional-odds-intersecting-linear-predictors">The trap in classic partial proportional odds: intersecting linear
+predictors<a class="anchor" aria-label="anchor" href="#the-trap-in-classic-partial-proportional-odds-intersecting-linear-predictors"></a>
+</h3>
+<p>Now suppose you want the effect of a covariate
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>
+(like treatment or age) to vary across cutoffs
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+(non-proportional odds). The textbook way to write a partial
+proportional odds model is <strong>additive</strong>:
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>h</mi><mtext mathvariant="normal">additive</mtext></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>+</mo><msup><mi>z</mi><mi>⊤</mi></msup><mi>γ</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">h_{\text{additive}}(y \mid x, z) = \alpha(y) + x^\top \beta + z^\top \gamma(y).</annotation></semantics></math></p>
+<p>That looks harmless — until you notice a fatal flaw for applied work.
+For any patient with covariates
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(x, z)</annotation></semantics></math>,
-the transformation
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">h(y \mid x, z)</annotation></semantics></math>
-must be strictly increasing in
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>.
-Traditional partial proportional odds models add linear terms
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>z</mi><mi>⊤</mi></msup><msub><mi>γ</mi><mi>y</mi></msub></mrow><annotation encoding="application/x-tex">z^\top \gamma_y</annotation></semantics></math>
-across thresholds, which can invert ordering
-(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>2</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>&lt;</mo><mi>F</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>1</mn></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">F(y_2) &lt; F(y_1)</annotation></semantics></math>
-for
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>y</mi><mn>2</mn></msub><mo>&gt;</mo><msub><mi>y</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">y_2 &gt; y_1</annotation></semantics></math>)
-and break delta-method or simulation inference.</p>
-<p><code>cppo</code> eliminates crossing structurally by parameterizing
-the <strong>positive local slopes</strong> of Ramsay (1988) monotone
-cubic I-splines
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>I</mi><mn>1</mn></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>I</mi><mi>J</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">I_1(y), \dots, I_J(y) \in [0, 1]</annotation></semantics></math>
-(whose exact derivatives are the non-negative cubic M-splines
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>M</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>d</mi><msub><mi>I</mi><mi>j</mi></msub><mi>/</mi><mi>d</mi><mi>y</mi><mo>≥</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">M_j(y) = d I_j / dy \ge 0</annotation></semantics></math>):
-<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msubsup><mi>x</mi><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">p</mi></mrow><mi>⊤</mi></msubsup><mi>β</mi><mo>+</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>J</mi></munderover><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>η</mi><mi>j</mi></msub><mo>+</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><msub><mi>K</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">o</mi></mrow></msub></munderover><msub><mi>Z</mi><mrow><mi>i</mi><mi>k</mi></mrow></msub><mspace width="0.167em"></mspace><msub><mi>d</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>&gt;</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">h(y \mid x, z) = x_{\mathrm{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\,\tilde{I}_j(y), \qquad w_j(z) = \exp\!\left(\eta_j + \sum_{k=1}^{K_{\mathrm{npo}}} Z_{ik}\, d_{k,j}\right) &gt; 0.</annotation></semantics></math></p>
-<p>Three design details make this parameterization both interpretable
-and numerically safe:</p>
+the probability of being below <code>140 mmHg</code>
+<strong>must</strong> be at least as large as the probability of being
+below <code>130 mmHg</code>:
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>y</mi><mn>1</mn></msub><mo>&lt;</mo><msub><mi>y</mi><mn>2</mn></msub><mspace width="1.0em"></mspace><mo>⇒</mo><mspace width="1.0em"></mspace><mi>h</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>1</mn></msub><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>&lt;</mo><mi>h</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>2</mn></msub><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">y_1 &lt; y_2 \quad \Longrightarrow \quad h(y_1 \mid x, z) &lt; h(y_2 \mid x, z).</annotation></semantics></math></p>
+<p>In an additive model, the extra term
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>z</mi><mi>⊤</mi></msup><mi>γ</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">z^\top \gamma(y)</annotation></semantics></math>
+is unconstrained. If
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>z</mi><mi>⊤</mi></msup><mi>γ</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">z^\top \gamma(y)</annotation></semantics></math>
+drops faster than
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>
+rises — either for a patient with a large covariate value
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>,
+or when an inference algorithm nudges parameters slightly to compute
+standard errors — the linear predictors for two thresholds
+<strong>intersect</strong>:
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>2</mn></msub><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>&lt;</mo><mi>h</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>1</mn></msub><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">h(y_2 \mid x, z) &lt; h(y_1 \mid x, z)</annotation></semantics></math>
+even though
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>y</mi><mn>2</mn></msub><mo>&gt;</mo><msub><mi>y</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">y_2 &gt; y_1</annotation></semantics></math>!</p>
+<p>Intersecting linear predictors break an applied analysis in three
+painful ways:</p>
 <ol style="list-style-type: decimal">
 <li>
-<strong>Cutoff anchoring</strong>:
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\tilde{I}_j(y) = I_j(y) - I_j(y_0)</annotation></semantics></math>
-subtracts the basis evaluated at the clinical anchor
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>y</mi><mn>0</mn></msub><mo>=</mo><mtext mathvariant="monospace">𝚌𝚞𝚝𝚘𝚏𝚏</mtext></mrow><annotation encoding="application/x-tex">y_0 = \texttt{cutoff}</annotation></semantics></math>
-(with an interior knot pinned at <code>cutoff</code>). Because
+<strong>Impossible negative probabilities</strong>: The model
+predicts
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>1</mn></msub><mo>&lt;</mo><mi>Y</mi><mo>≤</mo><msub><mi>y</mi><mn>2</mn></msub><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>F</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>2</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mi>F</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>1</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>&lt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">P(y_1 &lt; Y \le y_2 \mid x, z) = F(y_2) - F(y_1) &lt; 0</annotation></semantics></math>
+(and a negative probability density
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>&lt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">f(y) &lt; 0</annotation></semantics></math>,
+where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log f(y)</annotation></semantics></math>
+is undefined!).</li>
+<li>
+<strong>Fragile optimization and out-of-sample prediction</strong>:
+A fit that happens to stay monotone on the training rows can still cross
+backward for a new patient in <code>predict(newdata)</code>.</li>
+<li>
+<strong>Broken delta-method and simulation confidence
+intervals</strong>: Packages like <code>marginaleffects</code> compute
+standard errors by perturbing parameters slightly (finite-difference
+Jacobians) or drawing multivariate normal parameter simulations. Under
+additive non-PO, a small parameter nudge near a flat region can cross
+two cutoffs and blow up the variance calculation.</li>
+</ol>
+<blockquote>
+<p><strong>Important distinction:</strong> Avoiding intersecting linear
+predictors does <strong>not</strong> stop the <strong>Drug</strong>
+curve and the <strong>Control</strong> curve from crossing each other!
+If a drug tightens the spread of blood pressure, the Drug CDF
+<em>should</em> cross the Control CDF cleanly. What must never cross are
+<strong>two cutoffs for the same patient</strong> — each patient’s own
+curve
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">F(y \mid x, z)</annotation></semantics></math>
+must always climb uphill as
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+increases.</p>
+</blockquote>
+</div>
+<div class="section level3">
+<h3 id="cppos-solution-strictly-positive-local-slope-multipliers">
+<code>cppo</code>’s solution: strictly positive local slope
+multipliers<a class="anchor" aria-label="anchor" href="#cppos-solution-strictly-positive-local-slope-multipliers"></a>
+</h3>
+<p>Instead of <em>adding</em> an unconstrained function
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>z</mi><mi>⊤</mi></msup><mi>γ</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">z^\top \gamma(y)</annotation></semantics></math>
+that can turn the slope negative, <code>cppo</code> builds
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">h(y \mid x, z)</annotation></semantics></math>
+out of smooth, strictly uphill building blocks — Ramsay (1988) monotone
+cubic <strong>I-splines</strong>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>I</mi><mn>1</mn></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>I</mi><mi>J</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>∈</mo><mo stretchy="false" form="prefix">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">I_1(y), \dots, I_J(y) \in [0, 1]</annotation></semantics></math>
+(whose derivatives are the non-negative cubic M-splines
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>M</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>d</mi><msub><mi>I</mi><mi>j</mi></msub><mi>/</mi><mi>d</mi><mi>y</mi><mo>≥</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">M_j(y) = dI_j / dy \ge 0</annotation></semantics></math>)
+— and <strong>stretches or compresses</strong> each local slope by an
+exponentiated (always positive!) multiplier:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msubsup><mi>x</mi><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">p</mi></mrow><mi>⊤</mi></msubsup><mi>β</mi><mo>+</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>J</mi></munderover><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>η</mi><mi>j</mi></msub><mo>+</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><msub><mi>K</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">o</mi></mrow></msub></munderover><msub><mi>Z</mi><mrow><mi>i</mi><mi>k</mi></mrow></msub><mspace width="0.167em"></mspace><msub><mi>d</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>&gt;</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">h(y \mid x, z) = x_{\mathrm{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\,\tilde{I}_j(y), \qquad w_j(z) = \exp\!\left(\eta_j + \sum_{k=1}^{K_{\mathrm{npo}}} Z_{ik}\, d_{k,j}\right) &gt; 0.</annotation></semantics></math></p>
+<p>Why this parameterization is so clean for both applied work and
+computation:</p>
+<ol style="list-style-type: decimal">
+<li>
+<strong>Structurally impossible for linear predictors to
+intersect</strong>: Because
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>…</mi><mo stretchy="false" form="postfix">)</mo><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">w_j(z) = \exp(\dots) &gt; 0</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>M</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>≥</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">M_j(y) \ge 0</annotation></semantics></math>,
+the slope along
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+is
+<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>h</mi><mo>′</mo></msup><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mfrac><mi>∂</mi><mrow><mi>∂</mi><mi>y</mi></mrow></mfrac><mi>h</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>J</mi></munderover><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mi>M</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">h'(y \mid x, z) = \frac{\partial}{\partial y} h(y \mid x, z) = \sum_{j=1}^J w_j(z)\, M_j(y) &gt; 0</annotation></semantics></math>
+for <strong>every</strong> covariate profile
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(x, z)</annotation></semantics></math>
+and <strong>every</strong> unconstrained parameter vector
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>β</mi><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">p</mi></mrow></msub><mo>,</mo><mi>η</mi><mo>,</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo><mo>∈</mo><msup><mi>ℝ</mi><mi>P</mi></msup></mrow><annotation encoding="application/x-tex">\theta = (\beta_{\mathrm{lp}}, \eta, d) \in \mathbb{R}^P</annotation></semantics></math>.
+No constraints, no boundary crashes, and 100% safe finite-difference
+Jacobians and simulation draws in <code>marginaleffects</code>.</li>
+<li>
+<strong>Direct interpretation at your clinical cutoff</strong>:
+Setting <code>cutoff = y_0</code> pins an interior knot at
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>y</mi><mn>0</mn></msub><annotation encoding="application/x-tex">y_0</annotation></semantics></math>
+and centers the basis as
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\tilde{I}_j(y) = I_j(y) - I_j(y_0)</annotation></semantics></math>.
+Because
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\tilde{I}_j(y_0) = 0</annotation></semantics></math>,
 the linear predictor
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>x</mi><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">p</mi></mrow><mi>⊤</mi></msubsup><mi>β</mi></mrow><annotation encoding="application/x-tex">x_{\mathrm{lp}}^\top \beta</annotation></semantics></math>
-equals the exact log-odds at <code>cutoff</code>.</li>
+equals the <strong>exact log-odds at <code>cutoff</code></strong> — just
+like standard logistic regression at <code>y &lt;= cutoff</code>!</li>
 <li>
-<strong>Unconstrained parameter space</strong>: All coefficients
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>β</mi><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">p</mi></mrow></msub><mo>,</mo><mi>η</mi><mo>,</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo><mo>∈</mo><msup><mi>ℝ</mi><mi>P</mi></msup></mrow><annotation encoding="application/x-tex">\theta = (\beta_{\mathrm{lp}}, \eta, d) \in \mathbb{R}^P</annotation></semantics></math>
-are completely unconstrained. Because
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>η</mi><mi>j</mi></msub><mo>+</mo><msub><mo>∑</mo><mi>k</mi></msub><msub><mi>Z</mi><mrow><mi>i</mi><mi>k</mi></mrow></msub><msub><mi>d</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">w_j(z) = \exp(\eta_j + \sum_k Z_{ik} d_{k,j}) &gt; 0</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>h</mi><mo>′</mo></msup><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mo>∑</mo><mi>j</mi></msub><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><msub><mi>M</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">h'(y \mid x, z) = \sum_j w_j(z) M_j(y) &gt; 0</annotation></semantics></math>
-for <em>any</em>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>∈</mo><msup><mi>ℝ</mi><mi>P</mi></msup></mrow><annotation encoding="application/x-tex">\theta \in \mathbb{R}^P</annotation></semantics></math>—including
-finite-difference Jacobian steps and multivariate normal simulation
-draws in <code>marginaleffects</code>.</li>
-<li>
-<strong>Strict PO as the exact zero point</strong>: Setting
+<strong>Strict proportional odds is the exact zero point</strong>:
+Setting all
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">d_{k,j} = 0</annotation></semantics></math>
-for all
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math>
 makes
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">w_j(z)</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>η</mi><mi>j</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">w_j(z) = \exp(\eta_j)</annotation></semantics></math>
 independent of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>,
-collapsing the model exactly to strict proportional odds with constant
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>≡</mo><msub><mi>β</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">\log \mathrm{OR}(y) \equiv \beta_k</annotation></semantics></math>.</li>
+collapsing the model cleanly to strict proportional odds with a flat
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>≡</mo><msub><mi>β</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">\log\mathrm{OR}(y) \equiv \beta_k</annotation></semantics></math>.</li>
 </ol>
+</div>
 <div class="section level3">
-<h3 id="interactive-geometry-how-d_1-dots-d_8-warp-the-cdf-and-log-mathrmory">Interactive Geometry: How
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>1</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>d</mi><mn>8</mn></msub></mrow><annotation encoding="application/x-tex">d_1, \dots, d_8</annotation></semantics></math>
-Warp the CDF and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log \mathrm{OR}(y)</annotation></semantics></math><a class="anchor" aria-label="anchor" href="#interactive-geometry-how-d_1-dots-d_8-warp-the-cdf-and-log-mathrmory"></a>
+<h3 id="interactive-view-how-local-slope-multipliers-bend-the-treatment-effect-safely">Interactive view: how local slope multipliers bend the treatment
+effect safely<a class="anchor" aria-label="anchor" href="#interactive-view-how-local-slope-multipliers-bend-the-treatment-effect-safely"></a>
 </h3>
-<p><strong>Drag any bead vertically</strong> below (or pick a preset) to
-see how local log-slope stretches
+<p>Pick a clinical scenario preset below — or <strong>drag any blue dot
+up/down</strong> — to see how changing local slopes
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>1</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>d</mi><mn>8</mn></msub></mrow><annotation encoding="application/x-tex">d_1, \dots, d_8</annotation></semantics></math>
-reshape the treatment CDF and bend
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log \mathrm{OR}(y)</annotation></semantics></math>
-while keeping both CDFs strictly monotone.</p>
+reshapes the Drug curve and the treatment log-odds ratio while keeping
+both probability curves strictly uphill (never intersecting
+backward).</p>
 <div class="cppo-viz" id="viz-act1">
-  <div class="cppo-viz-kicker">Interactive Geometry · Local Non-PO Slopes</div>
-  <div class="cppo-viz-title">Each <code>d<sub>j</sub></code> stretches the treatment slope in one local SBP band</div>
+  <div class="cppo-viz-kicker">Interactive Parameterization · Non-Intersecting Linear Predictors</div>
+  <div class="cppo-viz-title">Positive slope multipliers let the treatment effect bend freely without ever crossing backward</div>
   <p class="cppo-viz-sub">
-    Control climbs along <code>h<sub>0</sub>(y)</code> with slope <code>e<sup>η<sub>j</sub></sup></code>; treatment climbs with slope <code>e<sup>η<sub>j</sub> + d<sub>j</sub></sup> &gt; 0</code>.
-    Because exponentials are always positive, the treatment CDF can bend freely—or even cross the control CDF—without ever losing monotonicity.
+    Control climbs along the baseline curve with slope <code>e<sup>η<sub>j</sub></sup></code>; Drug climbs with slope
+    <code>e<sup>η<sub>j</sub> + d<sub>j</sub></sup> &gt; 0</code>. Drag any dot in Panel 1 to make the Drug curve steeper (up) or flatter (down) in that BP band.
   </p>
   <div class="cppo-viz-row">
     <div class="cppo-btn-group">
-      <button type="button" class="cppo-btn" data-a1="po">Exact PO (all 0)</button>
-      <button type="button" class="cppo-btn active" data-a1="scale">Variance Shift (flat)</button>
-      <button type="button" class="cppo-btn" data-a1="kink">High-BP Tail Kink</button>
-      <button type="button" class="cppo-btn" data-a1="wiggle">Noisy Zigzag</button>
+      <button type="button" class="cppo-btn" data-a1="po">Constant OR (Strict PO)</button>
+      <button type="button" class="cppo-btn active" data-a1="scale">Tighter Spread on Drug</button>
+      <button type="button" class="cppo-btn" data-a1="kink">Severe High-BP Tail</button>
+      <button type="button" class="cppo-btn" data-a1="wiggle">Noisy Overfit Zigzag</button>
     </div>
   </div>
   <div class="cppo-grid-3">
     <div>
       <div class="cppo-panel-head">
-<strong>1. Drag d<sub>1</sub>…d<sub>8</sub></strong><span>vertical drag</span>
+<strong>1. Drag slopes d<sub>1</sub>…d<sub>8</sub></strong><span>up = steeper</span>
 </div>
       <svg id="v1-d" viewbox="0 0 300 220" class="cppo-svg"></svg>
 </div>
     <div>
       <div class="cppo-panel-head">
-<strong>2. Resulting CDFs F(y)</strong><span>always monotone</span>
+<strong>2. Responder curves P(Y ≤ y)</strong><span>always uphill</span>
 </div>
       <svg id="v1-cdf" viewbox="0 0 300 220" class="cppo-svg"></svg>
 </div>
     <div>
       <div class="cppo-panel-head">
-<strong>3. Log-odds gap log OR(y)</strong><span>flat = PO</span>
+<strong>3. Treatment log-OR(y)</strong><span>flat = constant OR</span>
 </div>
       <svg id="v1-lor" viewbox="0 0 300 220" class="cppo-svg"></svg>
 </div>
@@ -436,16 +526,16 @@ while keeping both CDFs strictly monotone.</p>
     const y0 = yD(0);
 
     let mD = `<line x1="${pL}" y1="${y0}" x2="${W - pR}" y2="${y0}" stroke="var(--cv-border)" stroke-width="1.2" stroke-dasharray="4 3"/>`;
-    mD += `<text x="${pL - 5}" y="${yD(0.8) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">+0.8</text>`;
-    mD += `<text x="${pL - 5}" y="${y0 + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0</text>`;
-    mD += `<text x="${pL - 5}" y="${yD(-0.8) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">-0.8</text>`;
+    mD += `<text x="${pL - 5}" y="${yD(0.8) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">+0.8</text>`;
+    mD += `<text x="${pL - 5}" y="${y0 + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0</text>`;
+    mD += `<text x="${pL - 5}" y="${yD(-0.8) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">-0.8</text>`;
     const dPts = dVec.map((d, j) => `${xJ(j).toFixed(1)},${yD(d).toFixed(1)}`).join(" ");
     mD += `<polyline points="${dPts}" fill="none" stroke="var(--cv-c1)" stroke-width="2.2"/>`;
     dVec.forEach((d, j) => {
       const cx = xJ(j), cy = yD(d);
       mD += `<line x1="${cx.toFixed(1)}" y1="${y0}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="var(--cv-c1)" stroke-opacity="0.28" stroke-width="7" stroke-linecap="round"/>`;
       mD += `<circle data-idx="${j}" class="cppo-bead" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6.5" fill="var(--cv-c1)" stroke="var(--cv-bg)" stroke-width="2"/>`;
-      mD += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--cv-muted)">d${j + 1}</text>`;
+      mD += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">d${j + 1}</text>`;
     });
     svgD.innerHTML = mD;
 
@@ -456,18 +546,18 @@ while keeping both CDFs strictly monotone.</p>
     const p1Pts = ys.map(y => `${xY(y).toFixed(1)},${yP(sig(hVal(y, dVec, true))).toFixed(1)}`).join(" ");
     let mC = `
       <line x1="${xY(cCut).toFixed(1)}" y1="${pT}" x2="${xY(cCut).toFixed(1)}" y2="${H - pB}" stroke="var(--cv-border)" stroke-dasharray="3 3"/>
-      <text x="${pL - 5}" y="${yP(1) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">1.0</text>
-      <text x="${pL - 5}" y="${yP(0.5) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0.5</text>
-      <text x="${pL - 5}" y="${yP(0) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0.0</text>
+      <text x="${pL - 5}" y="${yP(1) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">100%</text>
+      <text x="${pL - 5}" y="${yP(0.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">50%</text>
+      <text x="${pL - 5}" y="${yP(0) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0%</text>
       <polyline points="${p0Pts}" fill="none" stroke="var(--cv-muted)" stroke-width="2.2" stroke-dasharray="5 3"/>
       <polyline points="${p1Pts}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
       <line x1="${pL + 4}" y1="13" x2="${pL + 20}" y2="13" stroke="var(--cv-muted)" stroke-width="2" stroke-dasharray="4 2"/>
-      <text x="${pL + 24}" y="17" font-size="12" fill="var(--cv-muted)">Control</text>
+      <text x="${pL + 24}" y="17" font-size="11" fill="var(--cv-muted)">Control</text>
       <line x1="${pL + 84}" y1="13" x2="${pL + 100}" y2="13" stroke="var(--cv-c2)" stroke-width="2.6"/>
-      <text x="${pL + 104}" y="17" font-size="12" fill="var(--cv-fg)">Treatment</text>
+      <text x="${pL + 104}" y="17" font-size="11" fill="var(--cv-fg)">Drug</text>
     `;
     [100, 130, 160, 180].forEach(yt => {
-      mC += `<text x="${xY(yt).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
+      mC += `<text x="${xY(yt).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
     });
     svgC.innerHTML = mC;
 
@@ -478,16 +568,16 @@ while keeping both CDFs strictly monotone.</p>
       <line x1="${xY(cCut).toFixed(1)}" y1="${pT}" x2="${xY(cCut).toFixed(1)}" y2="${H - pB}" stroke="var(--cv-border)" stroke-dasharray="3 3"/>
       <line x1="${pL}" y1="${yL(betaAtC).toFixed(1)}" x2="${W - pR}" y2="${yL(betaAtC).toFixed(1)}" stroke="var(--cv-c3)" stroke-opacity="0.75" stroke-width="1.5" stroke-dasharray="5 3"/>
       <line x1="${pL}" y1="${yL(0).toFixed(1)}" x2="${W - pR}" y2="${yL(0).toFixed(1)}" stroke="var(--cv-border)" stroke-width="1"/>
-      <text x="${pL - 5}" y="${yL(2.0) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">+2</text>
-      <text x="${pL - 5}" y="${yL(0.0) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0</text>
-      <text x="${pL - 5}" y="${yL(-1.0) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">-1</text>
+      <text x="${pL - 5}" y="${yL(2.0) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">+2</text>
+      <text x="${pL - 5}" y="${yL(0.0) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0</text>
+      <text x="${pL - 5}" y="${yL(-1.0) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">-1</text>
       <polyline points="${lPts}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
       <circle cx="${xY(cCut).toFixed(1)}" cy="${yL(betaAtC).toFixed(1)}" r="4.5" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.5"/>
       <line x1="${pL + 4}" y1="13" x2="${pL + 20}" y2="13" stroke="var(--cv-c3)" stroke-width="1.6" stroke-dasharray="4 2"/>
-      <text x="${pL + 24}" y="17" font-size="12" fill="var(--cv-muted)">Exact PO (&beta;)</text>
+      <text x="${pL + 24}" y="17" font-size="11" fill="var(--cv-muted)">Strict PO (&beta;)</text>
     `;
     [100, 130, 160, 180].forEach(yt => {
-      mL += `<text x="${xY(yt).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
+      mL += `<text x="${xY(yt).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
     });
     svgL.innerHTML = mL;
 
@@ -495,13 +585,13 @@ while keeping both CDFs strictly monotone.</p>
     const maxAbs = Math.max(...dVec.map(Math.abs));
     const rough = dVec.slice(1).reduce((s, v, i) => s + (v - dVec[i]) ** 2, 0);
     if (maxAbs < 0.03) {
-      note.innerHTML = "<strong>Exact Proportional Odds:</strong> All d<sub>j</sub> = 0 gives identical slopes everywhere, so log OR(y) is a perfectly flat horizontal line at &beta; = +0.55.";
+      note.innerHTML = "<strong>Constant Odds Ratio (Strict PO):</strong> Every d<sub>j</sub> = 0 gives identical slopes in both arms, so log-OR(y) is a flat horizontal line at &beta; = +0.55.";
     } else if (rough < 0.04 && Math.abs(meanD) > 0.1) {
-      note.innerHTML = `<strong>Pure Variance / Scale Shift (d<sub>j</sub> &approx; ${meanD.toFixed(2)}):</strong> Treatment CDF is ${meanD > 0 ? "steeper (tighter spread)" : "flatter (wider spread)"} than control, so the CDFs cross smoothly and log OR(y) tilts linearly—yet adjacent differences d<sub>j+1</sub> &minus; d<sub>j</sub> = 0!`;
+      note.innerHTML = `<strong>Tighter/Wider Spread on Drug (d<sub>j</sub> &approx; ${meanD.toFixed(2)}):</strong> The Drug curve is ${meanD > 0 ? "steeper (narrower spread)" : "flatter (wider spread)"} than Control. Notice Drug and Control cross each other smoothly in Panel 2, while neither curve ever dips downward!`;
     } else if (rough > 1.4) {
-      note.innerHTML = "<strong>High Roughness (jagged wiggles):</strong> Adjacent slopes fight each other, creating bumpy CDF steps and an undulating log OR(y)—exactly what the roughness penalty suppresses.";
+      note.innerHTML = "<strong>Noisy Overfit Zigzag:</strong> Adjacent slopes fight each other, creating bumpy steps in the CDF and an undulating log-OR(y) — exactly the random noise the roughness penalty below suppresses.";
     } else {
-      note.innerHTML = "<strong>Localized Non-PO Shape:</strong> Non-zero d<sub>j</sub> in only one SBP region bends the treatment curve locally (e.g., a refractory high-BP tail) while leaving the rest of the curve PO-like.";
+      note.innerHTML = "<strong>Localized Non-PO (e.g. Severe High-BP Tail):</strong> Changing d<sub>j</sub> only in the high-BP region bends the treatment effect locally while keeping the rest of the curve close to constant odds ratios.";
     }
   }
 
@@ -539,17 +629,18 @@ while keeping both CDFs strictly monotone.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="ridge-roughness-penalties-laplace-reml-and-wood-2016-ses">Ridge + Roughness Penalties, Laplace-REML, and Wood (2016) SEs<a class="anchor" aria-label="anchor" href="#ridge-roughness-penalties-laplace-reml-and-wood-2016-ses"></a>
+<h2 id="preventing-overfitting-ridge-roughness-penalties">2. Preventing overfitting: Ridge + Roughness penalties<a class="anchor" aria-label="anchor" href="#preventing-overfitting-ridge-roughness-penalties"></a>
 </h2>
-<p>Allowing
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>J</mi><annotation encoding="application/x-tex">J</annotation></semantics></math>
-unconstrained non-PO parameters per covariate would overfit local tail
-noise. Instead, <code>cppo</code> adds a trace-normalized full-rank
-quadratic penalty
+<p>Giving a treatment variable
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>J</mi><mo>=</mo><mn>8</mn></mrow><annotation encoding="application/x-tex">J = 8</annotation></semantics></math>
+completely unconstrained local slopes
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>1</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>d</mi><mn>8</mn></msub></mrow><annotation encoding="application/x-tex">d_1, \dots, d_8</annotation></semantics></math>
+would invite overfitting to random noise in the tails. <code>cppo</code>
+therefore adds a full-rank quadratic penalty
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>λ</mi><mspace width="0.167em"></mspace><msup><mi>d</mi><mi>⊤</mi></msup><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>κ</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi></mrow><annotation encoding="application/x-tex">\frac{1}{2}\lambda\, d^\top S(\kappa)\, d</annotation></semantics></math>
-to the negative log-likelihood:
-<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">w</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>κ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>I</mi><mi>J</mi></msub><mo>+</mo><mi>κ</mi><mspace width="0.167em"></mspace><msubsup><mi>D</mi><mn>1</mn><mi>⊤</mi></msubsup><msub><mi>D</mi><mn>1</mn></msub><mo>,</mo><mspace width="2.0em"></mspace><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>κ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mfrac><mi>J</mi><mrow><mrow><mi mathvariant="normal">tr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>S</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">w</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo></mrow></mfrac><mspace width="0.167em"></mspace><msub><mi>S</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">w</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>κ</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">S_{\mathrm{raw}}(\kappa) = I_J + \kappa\, D_1^\top D_1, \qquad S(\kappa) = \frac{J}{\operatorname{tr}(S_{\mathrm{raw}})}\, S_{\mathrm{raw}}(\kappa),</annotation></semantics></math>
-where
+to the negative log-likelihood:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">w</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>κ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>I</mi><mi>J</mi></msub><mo>+</mo><mi>κ</mi><mspace width="0.167em"></mspace><msubsup><mi>D</mi><mn>1</mn><mi>⊤</mi></msubsup><msub><mi>D</mi><mn>1</mn></msub><mo>,</mo><mspace width="2.0em"></mspace><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>κ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mfrac><mi>J</mi><mrow><mrow><mi mathvariant="normal">tr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>S</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">w</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo></mrow></mfrac><mspace width="0.167em"></mspace><msub><mi>S</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">w</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>κ</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">S_{\mathrm{raw}}(\kappa) = I_J + \kappa\, D_1^\top D_1, \qquad S(\kappa) = \frac{J}{\operatorname{tr}(S_{\mathrm{raw}})}\, S_{\mathrm{raw}}(\kappa),</annotation></semantics></math></p>
+<p>where
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>κ</mi><mo>=</mo><mtext mathvariant="monospace">𝚌𝚘𝚗𝚝𝚛𝚘𝚕$𝚙𝚎𝚗𝚊𝚕𝚝𝚢_𝚛𝚊𝚝𝚒𝚘</mtext></mrow><annotation encoding="application/x-tex">\kappa = \texttt{control\$penalty\_ratio}</annotation></semantics></math>
 (default <code>1.0</code>) and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>D</mi><mn>1</mn></msub><annotation encoding="application/x-tex">D_1</annotation></semantics></math>
@@ -557,15 +648,11 @@ is the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>J</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mo>×</mo><mi>J</mi></mrow><annotation encoding="application/x-tex">(J - 1) \times J</annotation></semantics></math>
 first-difference matrix. Normalizing
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><mi>J</mi></mfrac><mrow><mi mathvariant="normal">tr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>S</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\frac{1}{J}\operatorname{tr}(S) = 1</annotation></semantics></math>
-keeps the interpretation of a fixed smoothing parameter (such as
-<code>non_po_sp = 2.0</code>) consistent across different spline degrees
-of freedom <code>df</code> and values of
+keeps the meaning of a fixed penalty (such as
+<code>non_po_sp = 2.0</code>) comparable even if you change
+<code>df</code> or
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>κ</mi><annotation encoding="application/x-tex">\kappa</annotation></semantics></math>.</p>
-<p>Why combine <strong>both</strong>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>I</mi><mi>J</mi></msub><annotation encoding="application/x-tex">I_J</annotation></semantics></math>
-(Ridge) and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>D</mi><mn>1</mn><mi>⊤</mi></msubsup><msub><mi>D</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">D_1^\top D_1</annotation></semantics></math>
-(Roughness)?</p>
+<p>Why combine <strong>both</strong> penalties instead of just one?</p>
 <ul>
 <li>
 <strong>Blue Ridge springs
@@ -574,59 +661,59 @@ pull every
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>j</mi></msub><annotation encoding="application/x-tex">d_j</annotation></semantics></math>
 toward
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math>
-(strict PO). Without them, a constant variance shift
+(constant odds ratio / strict PO). Without Ridge, a uniform variance
+shift
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>1</mn></msub><mo>=</mo><mi>…</mi><mo>=</mo><msub><mi>d</mi><mi>J</mi></msub><mo>=</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">d_1 = \dots = d_J = c</annotation></semantics></math>)
-lies in the nullspace of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>D</mi><mn>1</mn></msub><annotation encoding="application/x-tex">D_1</annotation></semantics></math>
-and would escape penalization completely.</li>
+has zero differences
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mn>1</mn></msub><mi>d</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">D_1 d = 0</annotation></semantics></math>)
+and would never be shrunk toward PO at all.</li>
 <li>
 <strong>Orange Roughness springs
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>κ</mi><msubsup><mi>D</mi><mn>1</mn><mi>⊤</mi></msubsup><msub><mi>D</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">\kappa D_1^\top D_1</annotation></semantics></math>)</strong>
-pull neighboring slopes together. Without them, pure Ridge penalizes a
-smooth monotone tilt just as heavily as an erratic alternating
-zigzag.</li>
+pull neighboring slopes together. Without Roughness, pure Ridge
+penalizes a real smooth tilt just as heavily as an erratic alternating
+zigzag!</li>
 </ul>
 <div class="section level3">
-<h3 id="interactive-physics-wave-eigenmodes">Interactive Physics &amp; Wave Eigenmodes<a class="anchor" aria-label="anchor" href="#interactive-physics-wave-eigenmodes"></a>
+<h3 id="interactive-view-how-the-two-springs-smooth-noise-while-keeping-real-shifts">Interactive view: how the two springs smooth noise while keeping
+real shifts<a class="anchor" aria-label="anchor" href="#interactive-view-how-the-two-springs-smooth-noise-while-keeping-real-shifts"></a>
 </h3>
-<p>Drag the hollow raw data targets, slide
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>
-and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>κ</mi><annotation encoding="application/x-tex">\kappa</annotation></semantics></math>,
-and inspect how the spring equilibrium and the 8 orthogonal wave
-eigenmodes of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>κ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">S(\kappa)</annotation></semantics></math>
-(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>μ</mi><mi>m</mi></msub><mo>=</mo><mn>1</mn><mo>+</mo><mi>κ</mi><mo>⋅</mo><mn>4</mn><msup><mrow><mi mathvariant="normal">sin</mi><mo>⁡</mo></mrow><mn>2</mn></msup><mo stretchy="false" form="prefix">(</mo><mi>π</mi><mo stretchy="false" form="prefix">(</mo><mi>m</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>2</mn><mi>J</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\mu_m = 1 + \kappa \cdot 4\sin^2(\pi(m-1)/(2J))</annotation></semantics></math>)
-respond.</p>
+<p>Drag the hollow unpenalized estimates, move the shrinkage
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>)
+and smoothness-ratio
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>κ</mi><annotation encoding="application/x-tex">\kappa</annotation></semantics></math>)
+sliders, and look below at how the penalty splits any curve into 8
+orthogonal wave patterns (eigenmodes) with stiffness
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>μ</mi><mi>m</mi></msub><mo>=</mo><mn>1</mn><mo>+</mo><mi>κ</mi><mo>⋅</mo><mn>4</mn><msup><mrow><mi mathvariant="normal">sin</mi><mo>⁡</mo></mrow><mn>2</mn></msup><mspace width="-0.167em"></mspace><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><mi>π</mi><mo stretchy="false" form="prefix">(</mo><mi>m</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>2</mn><mi>J</mi><mo stretchy="false" form="postfix">)</mo><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\mu_m = 1 + \kappa \cdot 4\sin^2\!\big(\pi(m - 1)/(2J)\big)</annotation></semantics></math>.</p>
 <div class="cppo-viz" id="viz-act2">
-  <div class="cppo-viz-kicker">Interactive Physics &amp; Eigenmodes · Penalty Matrix S(κ)</div>
-  <div class="cppo-viz-title">Penalized non-PO is a physical spring equilibrium over 8 wave modes</div>
+  <div class="cppo-viz-kicker">Interactive Regularization · Penalty Matrix S(κ)</div>
+  <div class="cppo-viz-title">Blue springs shrink toward constant OR; orange springs iron out random wiggles</div>
   <p class="cppo-viz-sub">
-    Hollow rings show unpenalized data pulls; solid beads show the penalized equilibrium <code>d̂</code>.
-    <strong style="color:var(--cv-c1);">Blue Ridge springs</strong> pull every bead to 0 (PO);
-    <strong style="color:var(--cv-warn);">Orange Roughness springs</strong> pull neighbors together.
+    Hollow rings show noisy unpenalized estimates; solid dots show the penalized fit <code>d̂</code>.
+    <strong style="color:var(--cv-c1);">Blue Ridge springs</strong> pull every slope toward 0 (strict PO);
+    <strong style="color:var(--cv-warn);">Orange Roughness springs</strong> pull neighboring slopes together.
   </p>
 
   <div class="cppo-viz-row">
     <div class="cppo-btn-group">
-      <button type="button" class="cppo-btn" data-a2="flat">Flat Shift</button>
-      <button type="button" class="cppo-btn" data-a2="zigzag">Pure Zigzag</button>
-      <button type="button" class="cppo-btn active" data-a2="trend">Smooth Trend + Noise</button>
+      <button type="button" class="cppo-btn" data-a2="flat">Real Spread Shift (keep)</button>
+      <button type="button" class="cppo-btn" data-a2="zigzag">Pure Noise Zigzag (flatten)</button>
+      <button type="button" class="cppo-btn active" data-a2="trend">Real Trend + Noise (smooth)</button>
     </div>
     <div class="cppo-btn-group">
-      <button type="button" class="cppo-btn" id="v2-ridge">κ = 0 (Ridge)</button>
-      <button type="button" class="cppo-btn" id="v2-bal">κ = 1 (Balanced)</button>
-      <button type="button" class="cppo-btn" id="v2-rough">κ = 50 (Roughness)</button>
+      <button type="button" class="cppo-btn" id="v2-ridge">κ = 0 (Ridge only)</button>
+      <button type="button" class="cppo-btn" id="v2-bal">κ = 1 (Default balanced)</button>
+      <button type="button" class="cppo-btn" id="v2-rough">κ = 50 (Strong smoothing)</button>
     </div>
   </div>
 
   <div class="cppo-controls-bar">
     <label class="cppo-slider-lbl">
-      <span>Overall stiffness <strong class="cppo-mono">λ</strong></span>
+      <span>Shrinkage strength <strong class="cppo-mono">λ</strong></span>
       <input id="v2-lam" type="range" min="0" max="100" value="48"><span id="v2-lam-v" class="cppo-mono" style="min-width:34px;">2.0</span>
     </label>
     <label class="cppo-slider-lbl">
-      <span><code>penalty_ratio</code> <strong class="cppo-mono">κ</strong></span>
+      <span>Smoothness ratio <strong class="cppo-mono">κ</strong></span>
       <input id="v2-kap" type="range" min="0" max="100" value="47"><span id="v2-kap-v" class="cppo-mono" style="min-width:34px;">1.0</span>
     </label>
   </div>
@@ -634,13 +721,13 @@ respond.</p>
   <div class="cppo-grid-2-wide">
     <div>
       <div class="cppo-panel-head">
-<strong>Spring equilibrium (drag hollow rings!)</strong><span>Blue = Ridge, Orange = Diff</span>
+<strong>Spring equilibrium (drag hollow rings!)</strong><span>Blue = Ridge, Orange = Smooth</span>
 </div>
       <svg id="v2-springs" viewbox="0 0 460 245" class="cppo-svg"></svg>
 </div>
     <div>
       <div class="cppo-panel-head">
-<strong>Implied log OR(y)</strong><span>dashed = unpenalized</span>
+<strong>Implied treatment log-OR(y)</strong><span>dashed = overfit raw</span>
 </div>
       <svg id="v2-lor" viewbox="0 0 320 245" class="cppo-svg"></svg>
 </div>
@@ -648,8 +735,8 @@ respond.</p>
 
   <div style="margin-top:14px;">
     <div class="cppo-panel-head">
-      <strong>Eigenmode stiffness spectrum: μ<sub>m</sub> = 1 + κ·4 sin²(π(m−1) / 2J)</strong>
-      <span>smooth modes cheap, zigzags expensive</span>
+      <strong>Spectral view: 8 orthogonal wave modes μ<sub>m</sub> = 1 + κ·4 sin²(π(m−1) / 2J)</strong>
+      <span>smooth shapes cheap, zigzags expensive</span>
     </div>
     <div id="v2-modes" class="cppo-grid-4"></div>
     <div id="v2-insight" class="cppo-note"></div>
@@ -762,9 +849,9 @@ respond.</p>
     const effRidge = lam * (J / tr), effRough = lam * kap * (J / tr);
 
     let out = `<line x1="${pL - 6}" y1="${y0}" x2="${W - pR + 6}" y2="${y0}" stroke="var(--cv-fg)" stroke-opacity="0.3" stroke-width="1.3" stroke-dasharray="5 4"/>`;
-    out += `<text x="${pL - 8}" y="${y0 + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0</text>`;
-    out += `<text x="${pL - 8}" y="${yOf(0.7) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">+0.7</text>`;
-    out += `<text x="${pL - 8}" y="${yOf(-0.7) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">-0.7</text>`;
+    out += `<text x="${pL - 8}" y="${y0 + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0</text>`;
+    out += `<text x="${pL - 8}" y="${yOf(0.7) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">+0.7</text>`;
+    out += `<text x="${pL - 8}" y="${yOf(-0.7) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">-0.7</text>`;
 
     if (effRidge > 0.01) {
       const op = Math.min(0.95, 0.25 + Math.log10(1 + effRidge * 3) * 0.65);
@@ -785,17 +872,17 @@ respond.</p>
       out += `<line x1="${x.toFixed(1)}" y1="${yr.toFixed(1)}" x2="${x.toFixed(1)}" y2="${yb.toFixed(1)}" stroke="var(--cv-muted)" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="2 2"/>`;
       out += `<circle data-rawidx="${j}" class="cppo-bead" cx="${x.toFixed(1)}" cy="${yr.toFixed(1)}" r="6" fill="var(--cv-bg)" stroke="var(--cv-muted)" stroke-width="1.8" stroke-dasharray="3 2"/>`;
       out += `<circle cx="${x.toFixed(1)}" cy="${yb.toFixed(1)}" r="5.5" fill="var(--cv-fg)" stroke="var(--cv-bg)" stroke-width="1.8"/>`;
-      out += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--cv-muted)">d${j + 1}</text>`;
+      out += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">d${j + 1}</text>`;
     }
     out += `
       <circle cx="48" cy="14" r="4" fill="var(--cv-bg)" stroke="var(--cv-muted)" stroke-width="1.5" stroke-dasharray="2 2"/>
-      <text x="57" y="18" font-size="12" fill="var(--cv-muted)">Raw</text>
+      <text x="57" y="18" font-size="11" fill="var(--cv-muted)">Raw</text>
       <line x1="98" y1="14" x2="114" y2="14" stroke="var(--cv-c1)" stroke-width="2.4"/>
-      <text x="119" y="18" font-size="12" fill="var(--cv-muted)">Ridge</text>
+      <text x="119" y="18" font-size="11" fill="var(--cv-muted)">Ridge</text>
       <line x1="168" y1="14" x2="184" y2="14" stroke="var(--cv-warn)" stroke-width="2.4"/>
-      <text x="189" y="18" font-size="12" fill="var(--cv-muted)">Roughness</text>
+      <text x="189" y="18" font-size="11" fill="var(--cv-muted)">Roughness</text>
       <circle cx="272" cy="14" r="4.5" fill="var(--cv-fg)"/>
-      <text x="281" y="18" font-size="12" fill="var(--cv-fg)">Fitted d&#770;</text>
+      <text x="281" y="18" font-size="11" fill="var(--cv-fg)">Fitted d&#770;</text>
     `;
     svgS.innerHTML = out;
 
@@ -809,16 +896,16 @@ respond.</p>
     let ml = `
       <line x1="${xY(cCut).toFixed(1)}" y1="${pt}" x2="${xY(cCut).toFixed(1)}" y2="${HL - pb}" stroke="var(--cv-border)" stroke-dasharray="3 3"/>
       <line x1="${pl}" y1="${yL(betaAtC).toFixed(1)}" x2="${WL - pr}" y2="${yL(betaAtC).toFixed(1)}" stroke="var(--cv-c3)" stroke-opacity="0.7" stroke-width="1.5" stroke-dasharray="5 3"/>
-      <text x="${pl - 5}" y="${yL(1.5) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">1.5</text>
-      <text x="${pl - 5}" y="${yL(0.5) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0.5</text>
-      <text x="${pl - 5}" y="${yL(-0.5) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">-0.5</text>
+      <text x="${pl - 5}" y="${yL(1.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">1.5</text>
+      <text x="${pl - 5}" y="${yL(0.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0.5</text>
+      <text x="${pl - 5}" y="${yL(-0.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">-0.5</text>
       <polyline points="${rawPts}" fill="none" stroke="var(--cv-muted)" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="3 3"/>
       <polyline points="${fitPts}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
       <circle cx="${xY(cCut).toFixed(1)}" cy="${yL(betaAtC).toFixed(1)}" r="4.2" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.5"/>
-      <text x="${pl + 4}" y="18" font-size="12" fill="var(--cv-fg)">log OR(y)</text>
+      <text x="${pl + 4}" y="18" font-size="11" fill="var(--cv-fg)">log-OR(y)</text>
     `;
     [100, 130, 160, 180].forEach(yt => {
-      ml += `<text x="${xY(yt).toFixed(1)}" y="${HL - 8}" text-anchor="middle" font-size="12" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
+      ml += `<text x="${xY(yt).toFixed(1)}" y="${HL - 8}" text-anchor="middle" font-size="11" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
     });
     svgL.innerHTML = ml;
 
@@ -839,7 +926,7 @@ respond.</p>
             <span>Mode ${m + 1}</span>
             <span class="cppo-mono" style="color:var(--cv-muted);">${ratio.toFixed(1)}&times;</span>
           </div>
-          <div style="color:var(--cv-muted);font-size:12px;">${MODE_NAMES[m]}</div>
+          <div style="color:var(--cv-muted);font-size:11px;">${MODE_NAMES[m]}</div>
           <svg viewBox="0 0 140 52" style="width:100%;height:46px;display:block;">
             <line x1="6" y1="26" x2="134" y2="26" stroke="var(--cv-border)" stroke-dasharray="3 2"/>
             <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2"/>
@@ -853,9 +940,9 @@ respond.</p>
 
     const zigRatio = (eigs[J - 1] / eigs[0]).toFixed(1);
     if (kap < 0.05) {
-      insightEl.innerHTML = "<strong>At &kappa; = 0 (Pure Ridge):</strong> All 8 modes cost 1.0&times;. The penalty cannot tell a smooth variance shift (Mode 1) apart from a noisy zigzag (Mode 8).";
+      insightEl.innerHTML = "<strong>At &kappa; = 0 (Ridge only):</strong> All 8 shapes pay the exact same penalty (1.0&times;), so the model cannot tell a smooth spread shift (Mode 1) apart from random jagged noise (Mode 8).";
     } else {
-      insightEl.innerHTML = `<strong>At &kappa; = ${fmt(kap)}:</strong> Mode 1 (flat variance shift) still has positive Ridge cost <strong>1.00</strong> (keeping S full-rank so strict PO is reachable), while Mode 8 (zigzag) is penalized <strong>${zigRatio}&times; harder</strong>.`;
+      insightEl.innerHTML = `<strong>At &kappa; = ${fmt(kap)}:</strong> A flat spread shift (Mode 1) still pays a modest Ridge cost (1.0&times;) so strict PO remains reachable, while jagged noise (Mode 8) is penalized <strong>${zigRatio}&times; harder</strong>.`;
     }
   }
 
@@ -892,29 +979,58 @@ respond.</p>
   document.getElementById("v2-rough").addEventListener("click", () => { slKap.value = 100; render(); });
   render();
 })();
-</script>
+</script><hr>
 </div>
+</div>
+<div class="section level2">
+<h2 id="automatic-smoothing-wood-2016-ses-random-intercepts-and-cluster-robust-variance">3. Automatic smoothing, Wood (2016) SEs, random intercepts, and
+cluster-robust variance<a class="anchor" aria-label="anchor" href="#automatic-smoothing-wood-2016-ses-random-intercepts-and-cluster-robust-variance"></a>
+</h2>
 <div class="section level3">
-<h3 id="laplace-reml-wood-2016-unconditional-covariance-in-practice">Laplace-REML &amp; Wood (2016) Unconditional Covariance in
-Practice<a class="anchor" aria-label="anchor" href="#laplace-reml-wood-2016-unconditional-covariance-in-practice"></a>
+<h3 id="laplace-reml-smoothing-parameter-selection">Laplace-REML smoothing parameter selection<a class="anchor" aria-label="anchor" href="#laplace-reml-smoothing-parameter-selection"></a>
 </h3>
 <p>When smoothing parameters
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><msup><mi>e</mi><mi>ρ</mi></msup></mrow><annotation encoding="application/x-tex">\lambda = e^\rho</annotation></semantics></math>
-are estimated rather than fixed, <code>cppo</code> optimizes the
-Laplace-approximated restricted marginal likelihood:
-<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">E</mi><mi mathvariant="normal">M</mi><mi mathvariant="normal">L</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>ρ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">l</mi></mrow><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">n</mi></mrow></msub><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>ρ</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mi>ρ</mi><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo><mo>+</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">|</mo><msub><mi>H</mi><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">n</mi></mrow></msub><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>ρ</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mi>ρ</mi><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">|</mo><mo>−</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">|</mo><msub><mi>S</mi><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>ρ</mi><mo stretchy="false" form="postfix">)</mo><msub><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">|</mo><mo>+</mo></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">V_{\mathrm{REML}}(\rho) = \mathrm{nll}_{\mathrm{pen}}\big(\hat{\theta}(\rho), \rho\big) + \tfrac{1}{2}\log\big|H_{\mathrm{pen}}\big(\hat{\theta}(\rho), \rho\big)\big| - \tfrac{1}{2}\log\big|S_{\mathrm{total}}(\rho)\big|_+.</annotation></semantics></math></p>
-<p>Treating
+are estimated from the data (<code>non_po_sp = NULL</code>, or whenever
+<code>s()</code> or <code>(1 | site)</code> is present),
+<code>cppo</code> minimizes the Laplace-approximated restricted marginal
+negative log-likelihood:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">E</mi><mi mathvariant="normal">M</mi><mi mathvariant="normal">L</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>ρ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">l</mi></mrow><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">n</mi></mrow></msub><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>ρ</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mi>ρ</mi><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo><mo>+</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">|</mo><msub><mi>H</mi><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">n</mi></mrow></msub><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>ρ</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mi>ρ</mi><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">|</mo><mo>−</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">|</mo><msub><mi>S</mi><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>ρ</mi><mo stretchy="false" form="postfix">)</mo><msub><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">|</mo><mo>+</mo></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">V_{\mathrm{REML}}(\rho) = \mathrm{nll}_{\mathrm{pen}}\big(\hat{\theta}(\rho), \rho\big) + \tfrac{1}{2}\log\big|H_{\mathrm{pen}}\big(\hat{\theta}(\rho), \rho\big)\big| - \tfrac{1}{2}\log\big|S_{\mathrm{total}}(\rho)\big|_+.</annotation></semantics></math></p>
+<p>Intuitively, Laplace-REML acts like automatic empirical-Bayes model
+selection: it lets a curve stay flexible when the data genuinely show
+non-proportionality or nonlinearity, and shrinks it smoothly back toward
+strict PO / linearity when apparent wiggles are consistent with sampling
+noise.</p>
+</div>
+<div class="section level3">
+<h3 id="wood-2016-unconditional-standard-errors">Wood (2016) unconditional standard errors<a class="anchor" aria-label="anchor" href="#wood-2016-unconditional-standard-errors"></a>
+</h3>
+<p>If you estimate
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>ρ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\rho}</annotation></semantics></math>
-as fixed underestimates variance. <code>cppo</code> therefore computes
-Wood’s (2016) unconditional covariance matrix by combining the penalized
-inverse Hessian
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">d</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">l</mi></mrow></msub><mo>=</mo><msubsup><mi>H</mi><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">n</mi></mrow><mrow><mi>−</mi><mn>1</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">V_{\mathrm{model}} = H_{\mathrm{pen}}^{-1}</annotation></semantics></math>,
-the implicit parameter-shift term
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>θ</mi></msub><msub><mi>V</mi><mi>ρ</mi></msub><msubsup><mi>J</mi><mi>θ</mi><mi>⊤</mi></msubsup></mrow><annotation encoding="application/x-tex">J_\theta V_\rho J_\theta^\top</annotation></semantics></math>,
-and the symmetric matrix-square-root derivative term
+from the data and then compute standard errors as if
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>ρ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\rho}</annotation></semantics></math>
+had been fixed in advance (<code>V_model = H_pen^{-1}</code>), your
+confidence intervals are slightly too narrow because they ignore
+uncertainty in the smoothing parameter itself.</p>
+<p><code>cppo</code> therefore defaults <code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code> to
+<strong>Wood (2016) unconditional covariance</strong> whenever any
+smoothing parameter is estimated by REML. It augments
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">d</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">l</mi></mrow></msub><mo>=</mo><msubsup><mi>H</mi><mrow><mi mathvariant="normal">p</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">n</mi></mrow><mrow><mi>−</mi><mn>1</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">V_{\mathrm{model}} = H_{\mathrm{pen}}^{-1}</annotation></semantics></math>
+with both:</p>
+<ul>
+<li>the implicit parameter-shift term
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>θ</mi></msub><msub><mi>V</mi><mi>ρ</mi></msub><msubsup><mi>J</mi><mi>θ</mi><mi>⊤</mi></msubsup></mrow><annotation encoding="application/x-tex">J_\theta V_\rho J_\theta^\top</annotation></semantics></math>
+(how
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>θ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\theta}</annotation></semantics></math>
+moves when
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ρ</mi><annotation encoding="application/x-tex">\rho</annotation></semantics></math>
+varies), and</li>
+<li>the symmetric matrix-square-root derivative term
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mi>R</mi><mi>/</mi><mi>∂</mi><mi>ρ</mi></mrow><annotation encoding="application/x-tex">\partial R / \partial \rho</annotation></semantics></math>
-(so unconditional variance stays strictly positive-definite even when
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>d</mi><mo accent="true">̂</mo></mover><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\hat{d} = 0</annotation></semantics></math>).</p>
+(so unconditional variance stays strictly positive-definite even if a
+penalized component shrinks all the way to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>d</mi><mo accent="true">̂</mo></mover><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\hat{d} = 0</annotation></semantics></math>).</li>
+</ul>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/scjohannes/cppo" class="external-link">cppo</a></span><span class="op">)</span></span>
 <span></span>
@@ -932,7 +1048,7 @@ and the symmetric matrix-square-root derivative term
 <span><span class="va">fit_reml</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>, non_po <span class="op">=</span> <span class="op">~</span> <span class="va">trt</span>, data <span class="op">=</span> <span class="va">df</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span></span>
 <span><span class="va">fit_sap</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>, non_po <span class="op">=</span> <span class="op">~</span> <span class="va">trt</span>, data <span class="op">=</span> <span class="va">df</span>, cutoff <span class="op">=</span> <span class="fl">130</span>, non_po_sp <span class="op">=</span> <span class="fl">2.0</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Compare model-based, Wood (2016) unconditional, and HC1 SEs on trt at cutoff=130</span></span>
+<span><span class="co"># Compare model-based, Wood (2016) unconditional, and HC1 SEs on trt at cutoff = 130</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
 <span>  reml_model  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov</a></span><span class="op">(</span><span class="va">fit_reml</span>, type <span class="op">=</span> <span class="st">"model"</span><span class="op">)</span><span class="op">[</span><span class="st">"trt"</span>, <span class="st">"trt"</span><span class="op">]</span><span class="op">)</span>,</span>
 <span>  reml_uncond <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov</a></span><span class="op">(</span><span class="va">fit_reml</span>, type <span class="op">=</span> <span class="st">"unconditional"</span><span class="op">)</span><span class="op">[</span><span class="st">"trt"</span>, <span class="st">"trt"</span><span class="op">]</span><span class="op">)</span>,</span>
@@ -941,39 +1057,96 @@ and the symmetric matrix-square-root derivative term
 <span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  reml_model reml_uncond    reml_HC1   sap_model </span></span>
 <span><span class="co">#&gt;      0.2251      0.2275      0.2216      0.2359</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="gaussian-random-intercepts-and-penalized-cluster-robust-vcov">Gaussian random intercepts and penalized cluster-robust
+<code>vcov()</code><a class="anchor" aria-label="anchor" href="#gaussian-random-intercepts-and-penalized-cluster-robust-vcov"></a>
+</h3>
+<p>Two additional features plug directly into this same machinery:</p>
+<ul>
+<li>
+<strong>Gaussian random intercepts (<code>(1 | site)</code> or
+<code>re(site)</code>)</strong>: A grouping factor with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math>
+levels appends its
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>×</mo><mi>G</mi></mrow><annotation encoding="application/x-tex">n \times G</annotation></semantics></math>
+indicator columns to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>X</mi><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">p</mi></mrow></msub><annotation encoding="application/x-tex">X_{\mathrm{lp}}</annotation></semantics></math>
+with ridge penalty
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi></mrow></msub><mo>=</mo><msub><mi>I</mi><mi>G</mi></msub></mrow><annotation encoding="application/x-tex">S_{\mathrm{re}} = I_G</annotation></semantics></math>
+and smoothing parameter
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>λ</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi></mrow></msub><mo>=</mo><msup><mi>e</mi><msub><mi>ρ</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi></mrow></msub></msup><mo>=</mo><msubsup><mi>σ</mi><mtext mathvariant="normal">site</mtext><mrow><mi>−</mi><mn>2</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">\lambda_{\mathrm{re}} = e^{\rho_{\mathrm{re}}} = \sigma_{\text{site}}^{-2}</annotation></semantics></math>
+(Wood 2011). The intercept optimality condition together with the ridge
+penalty automatically yields
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mo>∑</mo><mrow><mi>g</mi><mo>=</mo><mn>1</mn></mrow><mi>G</mi></msubsup><msub><mover><mi>u</mi><mo accent="true">̂</mo></mover><mi>g</mi></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\sum_{g=1}^G \hat{u}_g = 0</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>σ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">site</mtext></msub><mo>=</mo><msubsup><mover><mi>λ</mi><mo accent="true">̂</mo></mover><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi></mrow><mrow><mi>−</mi><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">\hat{\sigma}_{\text{site}} = \hat{\lambda}_{\mathrm{re}}^{-1/2}</annotation></semantics></math>.</li>
+<li>
+<strong>Penalized sandwich &amp; multi-way cluster
+<code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code></strong>: At a penalized optimum, the sum of
+observation likelihood scores equals the penalty gradient
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>λ</mi><mo stretchy="false" form="postfix">)</mo><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mo>≠</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">S_{\mathrm{total}}(\lambda)\hat{\theta} \neq 0</annotation></semantics></math>.
+Before forming the sandwich Gram matrix across
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math>
+represented units/clusters, <code><a href="../reference/vcov.cppo.html">vcov.cppo()</a></code> subtracts the exact
+analytic share
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>λ</mi><mo stretchy="false" form="postfix">)</mo><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mi>/</mi><mi>G</mi></mrow><annotation encoding="application/x-tex">S_{\mathrm{total}}(\lambda)\hat{\theta} / G</annotation></semantics></math>
+from each unit (preventing artificial SE inflation under penalization
+without masking unconverged fits). Multi-way formulas like
+<code>cluster = ~ site + physician</code> use Cameron–Gelbach–Miller
+(2011) inclusion–exclusion with optional PSD eigenvalue flooring
+(<code>fix = TRUE</code>).</li>
+</ul>
 <hr>
 </div>
 </div>
 <div class="section level2">
-<h2 id="d-tensor-product-non-po-smooths-non_po-sage">2D Tensor-Product Non-PO Smooths
-(<code>non_po = ~ s(age)</code>)<a class="anchor" aria-label="anchor" href="#d-tensor-product-non-po-smooths-non_po-sage"></a>
+<h2 id="d-tensor-product-smooths-non_po-sage">4. 2D Tensor-Product Smooths (<code>non_po = ~ s(age)</code>)<a class="anchor" aria-label="anchor" href="#d-tensor-product-smooths-non_po-sage"></a>
 </h2>
-<p>When a continuous covariate <code>age</code> appears inside
-<code>non_po = ~ s(age, k = 6)</code>, <code>cppo</code> builds a
-sum-to-zero constrained cubic B-spline basis
+<p>When a continuous baseline variable like <code>age</code> enters
+<code><a href="../reference/cppo.html">cppo()</a></code>, you have three levels of flexibility:</p>
+<ol style="list-style-type: decimal">
+<li>
+<strong><code>y ~ trt + x0 + s(age, k = 6)</code> (1D curved effect,
+constant across BP)</strong>: Age shifts blood pressure along a smooth
+curve, but its odds ratio is the same at every BP threshold.</li>
+<li>
+<strong><code>y ~ trt + x0 + age</code>, <code>non_po = ~ age</code>
+(Straight-line age, varying across BP)</strong>: Age enters linearly,
+but its effect can change across BP thresholds (for example, BP variance
+increases linearly with age).</li>
+<li>
+<strong><code>y ~ trt + x0 + s(age, k = 5)</code>,
+<code>non_po = ~ trt + s(age, k = 5)</code> (2D tensor
+surface)</strong>: The effect bends smoothly along <strong>both</strong>
+age and blood pressure!</li>
+</ol>
+<p>Mathematically, placing <code>s(age, k = K + 1)</code> inside
+<code>non_po</code> builds a sum-to-zero constrained cubic B-spline
+basis
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mi>x</mi></msub><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">age</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">B_x(\text{age})</annotation></semantics></math>
 with
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi><mo>=</mo><mi>k</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">K = k - 1</annotation></semantics></math>
-columns and places it into
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>K</mi><annotation encoding="application/x-tex">K</annotation></semantics></math>
+columns in
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>.
-The corresponding
+Its
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi><mo>⋅</mo><mi>J</mi></mrow><annotation encoding="application/x-tex">K \cdot J</annotation></semantics></math>
 deviation block
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></msub><annotation encoding="application/x-tex">d_{k,j}</annotation></semantics></math>
 spans the 2D grid
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mrow><mtext mathvariant="normal">outcome </mtext><mspace width="0.333em"></mspace></mrow><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>×</mo><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">covariate age</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(\text{outcome } y) \times (\text{covariate age})</annotation></semantics></math>
 and is governed by <strong>two overlapping anisotropic Kronecker
-penalties</strong> on the same parameter slice:
-<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mi>B</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>ρ</mi><mi>y</mi></msub><mo>,</mo><msub><mi>ρ</mi><mi>x</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msup><mi>e</mi><msub><mi>ρ</mi><mi>y</mi></msub></msup><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><msub><mi>I</mi><mi>K</mi></msub><mo>⊗</mo><msub><mi>S</mi><mi>y</mi></msub><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo><mo>+</mo><msup><mi>e</mi><msub><mi>ρ</mi><mi>x</mi></msub></msup><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><msub><mi>S</mi><mi>x</mi></msub><mo>⊗</mo><msub><mi>I</mi><mi>J</mi></msub><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">S_B(\rho_y, \rho_x) = e^{\rho_y}\big(I_K \otimes S_y\big) + e^{\rho_x}\big(S_x \otimes I_J\big).</annotation></semantics></math></p>
-<p>Because both penalties act on the same contiguous slice of
+penalties</strong> acting on the exact same parameter slice:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mi>B</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>ρ</mi><mi>y</mi></msub><mo>,</mo><msub><mi>ρ</mi><mi>x</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msup><mi>e</mi><msub><mi>ρ</mi><mi>y</mi></msub></msup><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><msub><mi>I</mi><mi>K</mi></msub><mo>⊗</mo><msub><mi>S</mi><mi>y</mi></msub><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo><mo>+</mo><msup><mi>e</mi><msub><mi>ρ</mi><mi>x</mi></msub></msup><mo minsize="120%" maxsize="120%" stretchy="true" form="prefix">(</mo><msub><mi>S</mi><mi>x</mi></msub><mo>⊗</mo><msub><mi>I</mi><mi>J</mi></msub><mo minsize="120%" maxsize="120%" stretchy="true" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">S_B(\rho_y, \rho_x) = e^{\rho_y}\big(I_K \otimes S_y\big) + e^{\rho_x}\big(S_x \otimes I_J\big).</annotation></semantics></math></p>
+<p>Because both penalties overlap on the same slice of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>θ</mi><annotation encoding="application/x-tex">\theta</annotation></semantics></math>,
-<code>cppo</code>’s Laplace-REML engine groups overlapping penalty
-slices into connected blocks and computes
+<code>cppo</code>’s Laplace-REML engine partitions overlapping penalties
+into connected blocks and computes
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">|</mo><msub><mi>S</mi><mi>B</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>ρ</mi><mi>y</mi></msub><mo>,</mo><msub><mi>ρ</mi><mi>x</mi></msub><mo stretchy="false" form="postfix">)</mo><msub><mo stretchy="false" form="prefix">|</mo><mo>+</mo></msub></mrow><annotation encoding="application/x-tex">\log |S_B(\rho_y, \rho_x)|_+</annotation></semantics></math>
-directly from the positive eigenvalues of the combined block
-matrix—allowing smoothness along outcome
+directly from the positive eigenvalues of the combined block matrix —
+letting smoothness along outcome
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
-and along covariate <code>age</code> to adapt independently.</p>
+and along covariate <code>age</code> adapt independently.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_1d</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span> <span class="op">+</span> <span class="fu">s</span><span class="op">(</span><span class="va">age</span>, k <span class="op">=</span> <span class="fl">6</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">df</span>, cutoff <span class="op">=</span> <span class="fl">130</span>, df <span class="op">=</span> <span class="fl">6L</span><span class="op">)</span></span>
 <span><span class="va">fit_lin</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span> <span class="op">+</span> <span class="va">age</span>, non_po <span class="op">=</span> <span class="op">~</span> <span class="va">age</span>, data <span class="op">=</span> <span class="va">df</span>, cutoff <span class="op">=</span> <span class="fl">130</span>, df <span class="op">=</span> <span class="fl">6L</span><span class="op">)</span></span>
@@ -1000,36 +1173,35 @@ and along covariate <code>age</code> to adapt independently.</p>
 <span><span class="co">#&gt; 2      Linear non_po = ~ age 11.9 -1241.82</span></span>
 <span><span class="co">#&gt; 3 2D non_po = ~ trt + s(age) 13.3 -1237.86</span></span></code></pre></div>
 <div class="section level3">
-<h3 id="interactive-3d-surface-1d-sage-vs--non_po-age-vs--2d-non_po-sage">Interactive 3D Surface: 1D <code>s(age)</code>
-vs. <code>non_po = ~ age</code> vs. 2D
-<code>non_po = ~ s(age)</code><a class="anchor" aria-label="anchor" href="#interactive-3d-surface-1d-sage-vs--non_po-age-vs--2d-non_po-sage"></a>
+<h3 id="interactive-3d-view-comparing-all-three-ways-age-can-enter-cppo">Interactive 3D view: comparing all three ways <code>age</code> can
+enter <code>cppo</code><a class="anchor" aria-label="anchor" href="#interactive-3d-view-comparing-all-three-ways-age-can-enter-cppo"></a>
 </h3>
-<p>Switch between the three model families below, <strong>drag the 3D
-surface to orbit</strong>, and move the two cutting planes to inspect
-which slices are flat, linear, or curved.</p>
+<p>Click the three model cards below, <strong>drag the 3D surface to
+rotate</strong>, and slide the Age and SBP cutting planes to see which
+slices are flat, straight, or curved.</p>
 <div class="cppo-viz" id="viz-act3">
-  <div class="cppo-viz-kicker">Interactive 3D Geometry · 1D Smooth vs. 2D Tensor Product</div>
-  <div class="cppo-viz-title">What are the two dimensions in <code>non_po = ~ s(age)</code>?</div>
+  <div class="cppo-viz-kicker">Interactive 3D Surface · 1D Curve vs. 2D Tensor Product</div>
+  <div class="cppo-viz-title">How age can affect blood pressure: curved shift, linear spread shift, or full 2D surface</div>
   <p class="cppo-viz-sub">
-    Compare a bent ribbon (<code>y ~ trt + s(age)</code>), a twisted ruled fan (<code>non_po = ~ age</code>),
-    and a full 2D rubber landscape (<code>non_po = ~ s(age)</code>) with separate anisotropic penalties λ<sub>y</sub> and λ<sub>age</sub>.
+    Compare a bent ribbon (<code>y ~ trt + s(age)</code>), a twisted fan (<code>non_po = ~ age</code>),
+    and a full 2D flexible sheet (<code>non_po = ~ s(age)</code>) with separate smoothness controls λ<sub>y</sub> and λ<sub>age</sub>.
   </p>
 
   <div class="cppo-grid-3" style="margin-bottom:12px;">
     <button type="button" class="cppo-mod-card" data-mod="po_s">
-      <div style="font-size:12px;font-weight:700;color:var(--cv-c1);">CASE 1 · 1D SMOOTH</div>
+      <div style="font-size:12px;font-weight:700;color:var(--cv-c1);">CASE 1 · 1D CURVE</div>
       <div class="cppo-mono" style="font-size:13px;font-weight:700;margin:2px 0;">y ~ trt + s(age)</div>
-      <div style="font-size:12px;color:var(--cv-muted);">Curves along Age; dead flat along SBP (y).</div>
+      <div style="font-size:12px;color:var(--cv-muted);">Curves along Age; same effect at every BP.</div>
     </button>
     <button type="button" class="cppo-mod-card" data-mod="npo_lin">
-      <div style="font-size:12px;font-weight:700;color:var(--cv-c2);">CASE 2 · 1D NON-PO</div>
+      <div style="font-size:12px;font-weight:700;color:var(--cv-c2);">CASE 2 · LINEAR NON-PO</div>
       <div class="cppo-mono" style="font-size:13px;font-weight:700;margin:2px 0;">non_po = ~ age</div>
-      <div style="font-size:12px;color:var(--cv-muted);">Curves along SBP (y); straight ruler along Age.</div>
+      <div style="font-size:12px;color:var(--cv-muted);">Curves along BP; straight line along Age.</div>
     </button>
     <button type="button" class="cppo-mod-card active" data-mod="npo_2d">
-      <div style="font-size:12px;font-weight:700;color:var(--cv-warn);">CASE 3 · 2D TENSOR</div>
+      <div style="font-size:12px;font-weight:700;color:var(--cv-warn);">CASE 3 · 2D SURFACE</div>
       <div class="cppo-mono" style="font-size:13px;font-weight:700;margin:2px 0;">non_po = ~ s(age)</div>
-      <div style="font-size:12px;color:var(--cv-muted);">Curves along BOTH SBP (y) and Age!</div>
+      <div style="font-size:12px;color:var(--cv-muted);">Curves smoothly along BOTH BP and Age!</div>
     </button>
   </div>
 
@@ -1037,14 +1209,14 @@ which slices are flat, linear, or curved.</p>
     <div>
       <div class="cppo-panel-head">
         <strong>3D Effect Surface: Δh(y, age)</strong>
-        <span>Drag to orbit · <button type="button" id="v3-reset" class="cppo-btn" style="padding:2px 7px;">Reset</button></span>
+        <span>Drag to rotate · <button type="button" id="v3-reset" class="cppo-btn" style="padding:2px 7px;">Reset</button></span>
       </div>
       <canvas id="v3-canvas" class="cppo-canvas" style="height:310px;"></canvas><div id="v3-story" class="cppo-note"></div>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px;">
       <div>
         <div class="cppo-panel-head">
-          <strong style="color:var(--cv-c2);">Slice 1: along SBP (y)</strong>
+          <strong style="color:var(--cv-c2);">Slice 1: across BP (y)</strong>
           <label class="cppo-slider-lbl" style="gap:5px;">
             <span>Age=</span>
             <input id="v3-age" type="range" min="30" max="85" value="68" style="width:76px;"><span id="v3-age-v" class="cppo-mono">68</span>
@@ -1054,9 +1226,9 @@ which slices are flat, linear, or curved.</p>
 </div>
       <div>
         <div class="cppo-panel-head">
-          <strong style="color:var(--cv-c1);">Slice 2: along Age (x<sub>0</sub>)</strong>
+          <strong style="color:var(--cv-c1);">Slice 2: across Age</strong>
           <label class="cppo-slider-lbl" style="gap:5px;">
-            <span>SBP=</span>
+            <span>BP=</span>
             <input id="v3-y" type="range" min="100" max="180" value="150" style="width:76px;"><span id="v3-y-v" class="cppo-mono">150</span>
           </label>
         </div>
@@ -1147,7 +1319,7 @@ which slices are flat, linear, or curved.</p>
     ctx.globalAlpha = 1;
     ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = C.muted; ctx.textAlign = "center";
     const lY = proj(0, -1.24, zF, cx, cy, sc);
-    ctx.fillText("Outcome y: SBP (100 -> 180)", lY.px, lY.py);
+    ctx.fillText("Blood Pressure y (100 -> 180)", lY.px, lY.py);
     const lA = proj(1.28, 0, zF, cx, cy, sc);
     ctx.fillText("Age (30 -> 85)", lA.px, lA.py);
 
@@ -1211,26 +1383,26 @@ which slices are flat, linear, or curved.</p>
     const dYx = (pL + uS * pw).toFixed(1), dYy = yZ(surfZ(uS, vS, model)).toFixed(1);
     svgSY.innerHTML = `
       <line x1="${pL}" y1="${y0.toFixed(1)}" x2="${W - pR}" y2="${y0.toFixed(1)}" stroke="var(--cv-border)" stroke-dasharray="4 3"/>
-      <text x="${pL - 5}" y="${y0 + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0</text>
+      <text x="${pL - 5}" y="${y0 + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0</text>
       <polyline points="${ptsY}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
       <circle cx="${dYx}" cy="${dYy}" r="4.5" fill="var(--cv-fg)" stroke="var(--cv-bg)" stroke-width="1.5"/>
-      <text x="${pL + 4}" y="14" font-size="12" font-weight="600" fill="var(--cv-c2)">${model === "po_s" ? "FLAT (constant PO)" : "CURVED along SBP"}</text>
-      <text x="${pL}" y="${H - 5}" font-size="12" fill="var(--cv-muted)">100</text>
-      <text x="${pL + pw / 2}" y="${H - 5}" text-anchor="middle" font-size="12" fill="var(--cv-muted)">140</text>
-      <text x="${W - pR}" y="${H - 5}" text-anchor="end" font-size="12" fill="var(--cv-muted)">180</text>
+      <text x="${pL + 4}" y="14" font-size="11" font-weight="600" fill="var(--cv-c2)">${model === "po_s" ? "FLAT (constant PO)" : "CURVED across BP"}</text>
+      <text x="${pL}" y="${H - 5}" font-size="11" fill="var(--cv-muted)">100</text>
+      <text x="${pL + pw / 2}" y="${H - 5}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">140</text>
+      <text x="${W - pR}" y="${H - 5}" text-anchor="end" font-size="11" fill="var(--cv-muted)">180</text>
     `;
 
     const ptsA = Array.from({ length: 49 }, (_, k) => `${(pL + (k / 48) * pw).toFixed(1)},${yZ(surfZ(uS, k / 48, model)).toFixed(1)}`).join(" ");
     const dAx = (pL + vS * pw).toFixed(1), dAy = yZ(surfZ(uS, vS, model)).toFixed(1);
     svgSA.innerHTML = `
       <line x1="${pL}" y1="${y0.toFixed(1)}" x2="${W - pR}" y2="${y0.toFixed(1)}" stroke="var(--cv-border)" stroke-dasharray="4 3"/>
-      <text x="${pL - 5}" y="${y0 + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0</text>
+      <text x="${pL - 5}" y="${y0 + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0</text>
       <polyline points="${ptsA}" fill="none" stroke="var(--cv-c1)" stroke-width="2.6"/>
       <circle cx="${dAx}" cy="${dAy}" r="4.5" fill="var(--cv-fg)" stroke="var(--cv-bg)" stroke-width="1.5"/>
-      <text x="${pL + 4}" y="14" font-size="12" font-weight="600" fill="var(--cv-c1)">${model === "npo_lin" ? "STRAIGHT (linear age)" : "CURVED along age"}</text>
-      <text x="${pL}" y="${H - 5}" font-size="12" fill="var(--cv-muted)">30</text>
-      <text x="${pL + pw / 2}" y="${H - 5}" text-anchor="middle" font-size="12" fill="var(--cv-muted)">58</text>
-      <text x="${W - pR}" y="${H - 5}" text-anchor="end" font-size="12" fill="var(--cv-muted)">85 yrs</text>
+      <text x="${pL + 4}" y="14" font-size="11" font-weight="600" fill="var(--cv-c1)">${model === "npo_lin" ? "STRAIGHT (linear age)" : "CURVED across age"}</text>
+      <text x="${pL}" y="${H - 5}" font-size="11" fill="var(--cv-muted)">30</text>
+      <text x="${pL + pw / 2}" y="${H - 5}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">58</text>
+      <text x="${W - pR}" y="${H - 5}" text-anchor="end" font-size="11" fill="var(--cv-muted)">85 yrs</text>
     `;
   }
 
@@ -1241,17 +1413,17 @@ which slices are flat, linear, or curved.</p>
       const xs = Array.from({ length: 7 }, (_, i) => 36 + (i / 6) * 248);
       for (let i = 0; i < 6; i++) out += `<line x1="${xs[i]}" y1="48" x2="${xs[i + 1]}" y2="48" stroke="var(--cv-c1)" stroke-width="2.4"/>`;
       xs.forEach(x => out += `<circle cx="${x}" cy="48" r="5" fill="var(--cv-c1)" stroke="var(--cv-bg)" stroke-width="1.5"/>`);
-      out += `<text x="160" y="22" text-anchor="middle" font-size="12" fill="var(--cv-muted)">1D spline chain along Age (reused for every y)</text>`;
-      out += `<text x="160" y="84" text-anchor="middle" font-size="12" fill="var(--cv-c1)">Baseline Age (x0)</text>`;
-      story.innerHTML = "<strong>Case 1 — 1D Smooth (<code>y ~ trt + s(age)</code>):</strong> Age shifts the distribution nonlinearly, but Slice 1 (green) stays dead flat along SBP—strict PO for age.";
+      out += `<text x="160" y="22" text-anchor="middle" font-size="11" fill="var(--cv-muted)">1D curve along Age (shared across every BP)</text>`;
+      out += `<text x="160" y="84" text-anchor="middle" font-size="11" fill="var(--cv-c1)">Baseline Age</text>`;
+      story.innerHTML = "<strong>Case 1 — 1D Curve (<code>y ~ trt + s(age)</code>):</strong> Age shifts blood pressure nonlinearly, while Slice 1 (green) stays flat across BP (constant odds ratio for age).";
     } else if (model === "npo_lin") {
       tag.innerHTML = "1 penalty (&lambda;<sub>y</sub>)";
       const xs = Array.from({ length: 8 }, (_, i) => 34 + (i / 7) * 252);
       for (let i = 0; i < 7; i++) out += `<line x1="${xs[i]}" y1="48" x2="${xs[i + 1]}" y2="48" stroke="var(--cv-c2)" stroke-width="2.4"/>`;
       xs.forEach(x => out += `<circle cx="${x}" cy="48" r="5" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.5"/>`);
-      out += `<text x="160" y="22" text-anchor="middle" font-size="12" fill="var(--cv-muted)">1D spline chain along SBP (linear in Age)</text>`;
-      out += `<text x="160" y="84" text-anchor="middle" font-size="12" fill="var(--cv-c2)">Outcome SBP (y)</text>`;
-      story.innerHTML = "<strong>Case 2 — Linear Non-PO (<code>non_po = ~ age</code>):</strong> Slice 1 bends along SBP so variance changes with age, while Slice 2 (blue) stays ruler-straight in Age.";
+      out += `<text x="160" y="22" text-anchor="middle" font-size="11" fill="var(--cv-muted)">1D curve along BP (straight line in Age)</text>`;
+      out += `<text x="160" y="84" text-anchor="middle" font-size="11" fill="var(--cv-c2)">Outcome BP (y)</text>`;
+      story.innerHTML = "<strong>Case 2 — Linear Non-PO (<code>non_po = ~ age</code>):</strong> Slice 1 bends across BP so blood-pressure spread changes with age, while Slice 2 (blue) stays ruler-straight along Age.";
     } else {
       tag.innerHTML = "2 penalties (&lambda;<sub>y</sub>, &lambda;<sub>age</sub>)";
       const cols = 8, rows = 5, x0 = 56, x1 = 290, y0 = 14, y1 = 72;
@@ -1270,9 +1442,9 @@ which slices are flat, linear, or curved.</p>
           out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="var(--cv-warn)"/>`;
         }
       }
-      out += `<text x="173" y="92" text-anchor="middle" font-size="12" fill="var(--cv-c2)">Outcome y (springs &lambda;<sub>y</sub>)</text>`;
-      out += `<text x="26" y="48" text-anchor="middle" font-size="12" fill="var(--cv-c1)">Age</text>`;
-      story.innerHTML = "<strong>Case 3 — 2D Tensor Product (<code>non_po = ~ s(age)</code>):</strong> Both slices bend simultaneously! Overlapping anisotropic penalties (&lambda;<sub>y</sub>, &lambda;<sub>age</sub>) smooth the 2D rubber sheet cleanly via connected-block Laplace-REML.";
+      out += `<text x="173" y="92" text-anchor="middle" font-size="11" fill="var(--cv-c2)">Outcome BP y (springs &lambda;<sub>y</sub>)</text>`;
+      out += `<text x="26" y="48" text-anchor="middle" font-size="11" fill="var(--cv-c1)">Age</text>`;
+      story.innerHTML = "<strong>Case 3 — 2D Surface (<code>non_po = ~ s(age)</code>):</strong> Both slices bend simultaneously! Separate smoothness penalties (&lambda;<sub>y</sub>, &lambda;<sub>age</sub>) smooth the 2D sheet cleanly via connected-block Laplace-REML.";
     }
     svgNet.innerHTML = out;
   }
@@ -1298,10 +1470,64 @@ which slices are flat, linear, or curved.</p>
   });
   window.addEventListener("pointerup", () => { dragging = false; });
   window.addEventListener("resize", draw3D);
+  if (typeof MutationObserver !== "undefined") {
+    new MutationObserver(draw3D).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme", "class"] });
+  }
   updateAll();
 })();
-</script>
+</script><hr>
 </div>
+</div>
+<div class="section level2">
+<h2 id="quick-reference-unified-unconstrained-parameter-vector">5. Quick reference: unified unconstrained parameter vector<a class="anchor" aria-label="anchor" href="#quick-reference-unified-unconstrained-parameter-vector"></a>
+</h2>
+<p>Every <code>cppo</code> fit stores its entire parameter vector as one
+unconstrained vector
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>β</mi><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">p</mi></mrow></msub><mo>,</mo><mi>η</mi><mo>,</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo><mo>∈</mo><msup><mi>ℝ</mi><mi>P</mi></msup></mrow><annotation encoding="application/x-tex">\theta = (\beta_{\mathrm{lp}}, \eta, d) \in \mathbb{R}^P</annotation></semantics></math>
+(returned by <code>coef(fit)</code>):</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>Block</th>
+<th>Length</th>
+<th>Role</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>β</mi><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">p</mi></mrow></msub><annotation encoding="application/x-tex">\beta_{\mathrm{lp}}</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>P</mi><mrow><mi mathvariant="normal">l</mi><mi mathvariant="normal">p</mi></mrow></msub><annotation encoding="application/x-tex">P_{\mathrm{lp}}</annotation></semantics></math></td>
+<td>Intercept at <code>cutoff</code>, linear covariate slopes, 1D
+<code>s()</code> spline weights, and <code>(1 | site)</code> random
+intercepts</td>
+</tr>
+<tr class="even">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>J</mi><annotation encoding="application/x-tex">J</annotation></semantics></math></td>
+<td>Baseline monotone I-spline log-slopes
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mrow><mn>0</mn><mo>,</mo><mi>j</mi></mrow></msub><mo>=</mo><msup><mi>e</mi><msub><mi>η</mi><mi>j</mi></msub></msup><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">w_{0,j} = e^{\eta_j} &gt; 0</annotation></semantics></math>)</td>
+</tr>
+<tr class="odd">
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>K</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">o</mi></mrow></msub><mo>⋅</mo><mi>J</mi></mrow><annotation encoding="application/x-tex">K_{\mathrm{npo}} \cdot J</annotation></semantics></math></td>
+<td>Non-PO log-slope deviations
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>η</mi><mi>j</mi></msub><mo>+</mo><msub><mo>∑</mo><mi>k</mi></msub><msub><mi>Z</mi><mrow><mi>i</mi><mi>k</mi></mrow></msub><msub><mi>d</mi><mrow><mi>k</mi><mo>,</mo><mi>j</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">w_j(z) = \exp(\eta_j + \sum_k Z_{ik} d_{k,j}) &gt; 0</annotation></semantics></math>)</td>
+</tr>
+</tbody>
+</table>
+<p>Because every coordinate of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>θ</mi><annotation encoding="application/x-tex">\theta</annotation></semantics></math>
+is completely unconstrained while every cumulative linear predictor
+remains strictly increasing in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>,
+Newton–Raphson optimization, Laplace-REML differentiation,
+finite-difference Jacobians, and simulation-based confidence intervals
+(<code><a href="https://rdrr.io/pkg/marginaleffects/man/inferences.html" class="external-link">marginaleffects::inferences()</a></code>) operate over
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>ℝ</mi><mi>P</mi></msup><annotation encoding="application/x-tex">\mathbb{R}^P</annotation></semantics></math>
+without ever encountering intersecting linear predictors.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

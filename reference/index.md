@@ -1,25 +1,28 @@
 # Package index
 
-## Model Fitting
+## Fitting Models
 
-Fit continuous partial proportional odds models and control
-optimization.
+Fit continuous logistic-style responder models and optionally adjust
+numerical solver and penalty settings.
 
 - [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) : Fit
   a Continuous Partial Proportional Odds (CPPO) Model
 - [`cppo_control()`](https://scjohannes.github.io/cppo/reference/cppo_control.md)
   : Control parameters for cppo model fitting
 
-## Censoring
+## Censored & Binned Outcomes
 
-Construct censored continuous outcomes (exact, left, right, interval).
+Represent measurements below or above lab detection limits, or recorded
+only as ranges, without discarding or imputing data.
 
 - [`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md) :
   Construct a censored continuous outcome vector
 
-## Methods & Inference
+## Predictions, Uncertainty & Site Effects
 
-Predictions, covariance matrices, random effects, and S3 summaries.
+Compute responder probabilities, means, and medians; extract
+model-based, uncertainty-adjusted, or cluster-robust standard errors;
+and inspect estimated site-level random intercepts.
 
 - [`predict(`*`<cppo>`*`)`](https://scjohannes.github.io/cppo/reference/predict.cppo.md)
   : Predict from a fitted cppo model
@@ -30,9 +33,11 @@ Predictions, covariance matrices, random effects, and S3 summaries.
 - [`cppo_ranef()`](https://scjohannes.github.io/cppo/reference/cppo_ranef.md)
   : Extract Gaussian random-intercept estimates from a cppo fit
 
-## Intercurrent Events & Sensitivity
+## Dropouts, Adverse Events & Sensitivity Checks
 
-Composite responder estimators and TMLE sensitivity checks.
+Estimate composite responder rates when dropouts or side effects count
+as non-response, and run a doubly robust sensitivity check at your
+cutoff.
 
 - [`two_part_responder()`](https://scjohannes.github.io/cppo/reference/two_part_responder.md)
   : Two-Part Composite Responder Model for Intercurrent Events

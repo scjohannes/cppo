@@ -18,10 +18,11 @@
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/getting-started.html">Getting Started with cppo</a></li>
-    <li><a class="dropdown-item" href="../articles/model-parameterization.html">Model Parameterization, Penalties &amp; 2D Tensor Splines</a></li>
-    <li><a class="dropdown-item" href="../articles/window-censoring.html">Censoring &amp; Local Borrowing Windows</a></li>
-    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent Events, Augmented Binary &amp; TMLE</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/getting-started.html">1. Get Started: From Logistic Regression to cppo</a></li>
+    <li><a class="dropdown-item" href="../articles/window-censoring.html">2. Detection Limits &amp; Focusing Around Your Cutoff</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">3. Dropouts, Adverse Events &amp; Composite Responders</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/model-parameterization.html">4. Under the Hood: Math, Splines, Penalties &amp; 2D Smooths</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -37,19 +38,25 @@
     </div>
 
     <div class="section ">
-      <h3>Guides &amp; Interactive Visuals</h3>
-      <div class="section-desc"></div>
+      <h3>Applied Guides</h3>
+      <div class="section-desc"><p>Start here if you know logistic regression and want to analyze continuous or threshold-based outcomes right away. Each guide leads with plain-language intuition and practical R code, and puts the mathematical and technical details in a dedicated section at the end.</p></div>
 
-      <dl><dt><a href="getting-started.html">Get started with cppo</a></dt>
-        <dd>
-        </dd><dt><a href="model-parameterization.html">Model Parameterization, Penalties, and 2D Tensor Splines</a></dt>
-        <dd>
-        </dd><dt><a href="window-censoring.html">Censoring &amp; Local Borrowing Windows Around Clinical Cutoffs</a></dt>
-        <dd>
-        </dd><dt><a href="intercurrent-events.html">Handling Intercurrent Events (ICEs): Bias, Censoring, Two-Part Models, and TMLE</a></dt>
-        <dd>
+      <dl><dt><a href="getting-started.html">Get Started: From Logistic Regression to cppo</a></dt>
+        <dd><p>An applied introduction to cppo starting from standard logistic regression: fitting models, reading responder probabilities and risk differences, relaxing constant odds ratios, adding smooth curves, and handling multi-center sites.</p>
+        </dd><dt><a href="window-censoring.html">Detection Limits &amp; Focusing Around Your Cutoff</a></dt>
+        <dd><p>How to analyze measurements with lab detection limits or range-binned values, how local windows (window = c(L, U)) protect your responder estimate from extreme tails, and how much sample size continuous modeling saves over binary logistic regression.</p>
+        </dd><dt><a href="intercurrent-events.html">Dropouts, Adverse Events, and Composite Responders</a></dt>
+        <dd><p>How to estimate responder rates without bias when patients drop out, take rescue medication, or experience side effects that disqualify them as responders—using right-censoring, two-part models, and a TMLE sensitivity check.</p>
       </dd></dl></div>
-  </main></div>
+    <div class="section ">
+      <h3>Mathematical &amp; Technical Deep Dive</h3>
+      <div class="section-desc"><p>Open the hood on how cppo guarantees non-crossing probability curves, penalizes non-proportional odds deviations, chooses smoothness with Laplace-REML, and builds 2D smooth surfaces.</p></div>
+
+      <dl><dt><a href="model-parameterization.html">Under the Hood: Math, Splines, Penalties, and 2D Smooths</a></dt>
+        <dd><p>How cppo generalizes logistic regression without ever producing intersecting linear predictors or negative probabilities, why non-proportional odds penalties combine Ridge and Roughness springs, how Laplace-REML and Wood (2016) standard errors work, and how 2D smooth surfaces behave.</p>
+      </dd></dl></div>
+  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+    </nav></aside></div>
 
 
     <footer><div class="pkgdown-footer-left">

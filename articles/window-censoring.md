@@ -1,26 +1,49 @@
-# Censoring & Local Borrowing Windows Around Clinical Cutoffs
+# Detection Limits & Focusing Around Your Cutoff
 
-## Native Left-, Right-, and Interval-Censoring
+Two practical headaches come up constantly when analyzing continuous
+study measurements:
 
-Biomarkers in clinical trials routinely encounter assay detection limits
-(LLOQ / ULOQ), coarse visit or bin intervals, and clinical non-response
-censoring. Because
-[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) directly
-models the conditional CDF $`F(y \mid x, z)`$, every censoring type has
-an exact, closed-form log-likelihood contribution:
+1.  **Imperfect measurements (detection limits and ranges)**: A lab
+    assay only reports `"< 112"` or `"> 156"`, or a clinic records a
+    coarse range like `"130–135"`. Dropping those patients or plugging
+    in made-up numbers biases your results.
+2.  **Unusual extreme patients (“bad tails”)**: You care about a
+    responder cutoff like `y <= 130 mmHg`. Using the full continuous
+    outcome gives much sharper estimates than binary
+    `glm(y <= 130 ~ ...)` — *but* what if a small group of very severe
+    patients (`y > 150`) does not respond to treatment at all? Can you
+    borrow continuous information **near `130`** without letting extreme
+    values distort your cutoff estimate?
 
-| Observation Type | Notation | Exact Log-Likelihood $`\ell_i`$ |
+In `cppo`, both problems share the exact same clean solution: **exact
+censoring**. This guide shows how to use
+[`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md) and
+`window = c(L, U)` in practice, measures how much statistical precision
+you gain over binary logistic regression, and puts the exact likelihood
+and score math in the [Under the
+hood](#under-the-hood-exact-censoring-likelihood-and-patient-influence)
+section at the end.
+
+------------------------------------------------------------------------
+
+## Part 1: Lab detection limits and binned ranges (`cens_y()`)
+
+In a continuous study, each patient’s outcome can fall into one of four
+everyday cases:
+
+| What you know about patient $`i`$ | Everyday example | How to pass it to `cens_y(lo, hi)` |
 |----|----|----|
-| Exact | $`Y_i = a_i`$ | $`\log F(a_i) + \log\big(1 - F(a_i)\big) + \log h'(a_i)`$ |
-| Left-censored | $`Y_i \le b_i`$ | $`\log F(b_i)`$ |
-| Right-censored | $`Y_i \ge a_i`$ | $`\log\big(1 - F(a_i)\big)`$ |
-| Interval-censored | $`Y_i \in [a_i, b_i]`$ | $`\log\big(F(b_i) - F(a_i)\big)`$ |
+| Exact number | Measured SBP is `127.4` | `lo = 127.4, hi = 127.4` |
+| Below a lower limit (“left-censored”) | Assay reports `"<= 112"` | `lo = -Inf, hi = 112` |
+| Above an upper limit (“right-censored”) | Assay reports `">= 156"` | `lo = 156, hi = Inf` |
+| Known to lie in a range (“interval-censored”) | Recorded as `"130 to 135"` | `lo = 130, hi = 135` |
 
-You can supply censored responses natively using
-`cens_y(lower, upper)`—with `-Inf` for left-censored and `Inf` for
-right-censored—or directly via
-[`survival::Surv()`](https://rdrr.io/pkg/survival/man/Surv.html)
-(`"right"`, `"left"`, `"interval"`, `"interval2"`).
+Instead of discarding censored patients or inventing plug-in numbers
+(like `LLOQ / 2`), pass `cens_y(lo, hi)` straight into
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md). Because
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) models
+cumulative probabilities $`P(Y \le y)`$ directly, it uses the *exact*
+information available for each patient — no approximation needed.
 
 ``` r
 
@@ -34,7 +57,7 @@ dat <- data.frame(
 )
 y_true <- 134 - 5.5 * dat$trt + 5.0 * dat$x0 + rnorm(n, 0, 11)
 
-# Simulate mixed censoring: LLOQ at 112, ULOQ at 156, and 15% interval-binned readings
+# Simulate mixed censoring: lower limit 112, upper limit 156, and 15% binned in 5-mmHg ranges
 lo <- y_true
 hi <- y_true
 lo[y_true <= 112] <- -Inf; hi[y_true <= 112] <- 112
@@ -66,9 +89,14 @@ summary(fit_cens)
 #> Obs: 260 | Basis J: 8 | EDF: 11.0000 | LogLik: -864.3895 | Converged: TRUE
 ```
 
-Passing the exact same bounds through
-`survival::Surv(time, time2, type = "interval2")` produces the identical
-likelihood and parameter estimates:
+Already using
+[`survival::Surv()`](https://rdrr.io/pkg/survival/man/Surv.html) in your
+workflow?
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) accepts
+`Surv(..., type = "interval2")` (as well as `"right"`, `"left"`, and
+`"interval"`, plus
+[`rms::Ocens()`](https://rdrr.io/pkg/rms/man/Ocens.html)) directly and
+gives the exact same fit:
 
 ``` r
 
@@ -83,112 +111,124 @@ max(abs(coef(fit_cens) - coef(fit_surv)))
 
 ------------------------------------------------------------------------
 
-## Why Local Borrowing Windows (`window = c(L, U)`) Around a Clinical Cutoff?
+## Part 2: Shielding your cutoff from extreme tails (`window = c(L, U)`)
 
-Suppose the clinical trial’s primary estimand is the responder risk
-difference at `cutoff = 130`:
-``` math
-\mathrm{RD}(130) = \mathbb{E}_{X_0}\!\big[F(130 \mid \text{trt} = 1, X_0) - F(130 \mid \text{trt} = 0, X_0)\big].
-```
+Suppose your primary study endpoint is the responder difference at
+`cutoff = 130`: *“How many more patients achieve $`Y \le 130`$ on the
+drug compared to control?”*
 
-- **Dichotomizing at 130 (`glm`)** only uses whether $`Y_i \le 130`$
-  vs. $`Y_i > 130`$. A patient at $`129\text{ mmHg}`$ and a patient at
-  $`100\text{ mmHg}`$ carry identical information, discarding huge
-  statistical precision.
-- **Full-range continuous PO (`cppo`)** borrows strength across the
-  entire support of $`Y`$, which gives large efficiency gains when
-  proportional odds holds—but if treatment behaves strangely in the
-  extreme refractory tail (e.g. patients with $`Y > 155\text{ mmHg}`$
-  fail to respond), those extreme tail observations can pull the
-  treatment log-odds estimate at $`c = 130`$!
-- **Local tail-censoring window (`window = c(120, 140)`)** borrows
-  continuous ordering information **strictly inside** $`[120, 140]`$
-  while clamping every observation below $`120`$ to left-censored
-  $`(-\infty, 120]`$ and every observation above $`140`$ to
-  right-censored $`[140, +\infty)`$. Spline boundary knots are placed at
-  $`L = 120`$ and $`U = 140`$.
+Think about the three ways you could analyze this:
 
-------------------------------------------------------------------------
+1.  **Binary logistic regression (`glm(y <= 130 ~ ...)`)**: Only checks
+    whether each patient is below or above `130`. Extreme outliers at
+    `190 mmHg` cannot distort the answer, **but** you throw away all
+    continuous detail near `130` and get much wider confidence
+    intervals.
+2.  **Full-range continuous
+    [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)**:
+    Uses every patient’s exact value across the whole range. This gives
+    large precision gains when the treatment effect is fairly consistent
+    across blood pressures — **but** if you fit a strict
+    constant-odds-ratio model (`non_po = NULL`) and severe patients
+    above `150` fail to respond, those extreme values can pull your
+    treatment estimate at `130` off target.
+3.  **Local borrowing window (`window = c(120, 140)`)**: The best of
+    both worlds!
+    [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) uses
+    exact continuous measurements **only inside `[120, 140]`**, and
+    automatically censors every patient below `120` as `"<= 120"` and
+    every patient above `140` as `">= 140"`.
 
-## Visual Intuition 1: The Single-Patient Score Vote ($`1 - 2F(Y)`$ vs. Frozen $`-F(U)`$)
+Because the model never looks at exact values above `140` or below
+`120`, a weird pattern or outlier cluster in the extreme tails
+**mathematically cannot contaminate** your treatment estimate at
+`cutoff = 130`.
 
-Under a logistic cumulative link, the score contribution (the “vote”
-pulling the treatment log-odds $`\beta`$ up or down) of an exact
-observation at $`Y_i`$ is:
-``` math
-\frac{\partial \ell_i^{\text{exact}}}{\partial \beta} = \underbrace{+\big(1 - F(Y_i)\big)}_{\text{right mass pull}} + \underbrace{\big(-F(Y_i)\big)}_{\text{left mass pull}} = 1 - 2 F(Y_i).
-```
+### Interactive view: watching a local window block tail contamination
 
-When `window = c(120, 140)` right-censors any patient with $`Y_i > 140`$
-at $`U = 140`$, only the right-tail probability $`1 - F(140)`$ enters
-the likelihood, so their score vote freezes at **$`-F(140)`$**—whether
-their SBP is $`141\text{ mmHg}`$ or $`195\text{ mmHg}`$!
+Suppose the drug genuinely improves responder odds at `130 mmHg`,
+**except** severe patients above `145 mmHg` do not respond. Slide **“How
+badly severe patients fail to respond”** and toggle between **Full
+Range** and **Local Window `[120, 140]`** to see what happens to your
+estimate right at `130`.
 
-Drag the patient’s SBP $`Y_i`$ below and switch between **Exact Y** and
-**Censored Window `[120, 140]`** to watch the score vote freeze outside
-the window.
+Interactive Robustness · Full Range vs. Local Window
 
-Interactive Likelihood Score · Single-Patient Influence
+A local window around 130 blocks strange tail behavior from pulling your
+cutoff estimate
 
-How tail-censoring freezes extreme-tail influence on β
+The dashed line is the true treatment log-odds ratio at each blood
+pressure; the solid line is what a strict proportional-odds model
+estimates. Watch the dot at **130 mmHg** as the severe tail gets worse.
 
-An exact observation votes `1 − 2F(Y`_(`i`)`)`, approaching −1 in the
-extreme upper tail. Under `window = c(120, 140)`, any patient past 140
-is right-censored at 140 with frozen vote `−F(140)`.
+Full Range (all exact values)
 
-Observed **Y_(i)**: 154 mmHg
+Local Window \[120, 140\]
 
-Exact Y (full range)
+Severe-tail drop-off: 0.95
 
-Censored \[120, 140\]
+![](data:image/svg+xml;base64,PHN2ZyBpZD0idnctc3ZnIiB2aWV3Ym94PSIwIDAgNjQwIDI0MiIgY2xhc3M9ImNwcG8tc3ZnIj48L3N2Zz4=)
 
-![](data:image/svg+xml;base64,PHN2ZyBpZD0idnYtc3ZnIiB2aWV3Ym94PSIwIDAgNjQwIDIzNiIgY2xhc3M9ImNwcG8tc3ZnIj48L3N2Zz4=)
+### Built-in safety guards when using `window = c(L, U)`
 
-------------------------------------------------------------------------
+Because a windowed model intentionally does not inspect exact values
+outside `[120, 140]`,
+[`predict()`](https://rdrr.io/r/stats/predict.html) protects you from
+accidentally extrapolating outside the window:
 
-## Visual Intuition 2: Tail-Censoring Immunity vs. Full-Range Borrowing
-
-What happens when a severe non-PO kink, outlier cluster, or
-floor/ceiling effect appears outside `[120, 140]`? Increase the **Tail
-Kink Severity** slider below and toggle between **Full Range** and
-**Window `[120, 140]`** to see how tail censoring isolates the responder
-log-OR at `c = 130` from tail contamination.
-
-Interactive Robustness · Full Range vs. Window Tail-Censoring
-
-Tail kinks outside `[120, 140]` cannot leak across the censoring
-boundary
-
-Full Range (window = NULL)
-
-Tail-Censored \[120, 140\]
-
-Tail kink severity: 0.95
-
-![](data:image/svg+xml;base64,PHN2ZyBpZD0idnctc3ZnIiB2aWV3Ym94PSIwIDAgNjQwIDI0MCIgY2xhc3M9ImNwcG8tc3ZnIj48L3N2Zz4=)
-
-------------------------------------------------------------------------
-
-## Quantifying Variance Reduction & Effective Sample Size (ESS) Gains
-
-How much statistical efficiency does continuous borrowing actually buy
-over a dichotomized binary logistic regression (`glm`)—and how does
-`window = c(120, 140)` behave when a severe tail kink violates
-proportional odds above $`145\text{ mmHg}`$?
-
-Let’s run a fast Monte Carlo benchmark comparing four estimators of the
-marginal responder Risk Difference $`\mathrm{RD}(130)`$ across two
-clinical scenarios:
-
-1.  **Scenario A — Strict Proportional Odds**: true logistic shift
-    across all SBP values.
-2.  **Scenario B — Refractory Tail Kink**: identical PO treatment
-    benefit for $`Y \le 145`$, but a refractory tail reversal among
-    patients with $`Y > 145`$.
+- Asking for responder probabilities **inside** `[120, 140]` (like
+  `125`, `130`, or `135`) works cleanly.
+- Asking for a cutoff **outside** `[120, 140]` (like `160`) warns and
+  returns `NA`.
+- Asking for the overall mean (`type = "mean"`) stops with a clear error
+  because extreme tail values were deliberately censored.
 
 ``` r
 
-# Helper: g-computation marginal responder RD at cutoff = 130 and treatment-effect SE
+fit_win_demo <- cppo(y_cens ~ trt + x0, data = dat, cutoff = 130, window = c(120, 140))
+
+# Valid predictions inside [120, 140]:
+head(predict(fit_win_demo, type = "cdf", cutoff = c(125, 130, 135)), 3)
+#>          y=125     y=130     y=135
+#> [1,] 0.3299518 0.5350672 0.7368656
+#> [2,] 0.1839918 0.3451040 0.5618346
+#> [3,] 0.4631057 0.6684220 0.8306580
+
+# Overall mean is unidentified under windowing, so predict() errors clearly:
+tryCatch(
+  predict(fit_win_demo, type = "mean"),
+  error = function(e) message("Caught expected error: ", conditionMessage(e))
+)
+#> Caught expected error: `predict(..., type = 'mean')` is not identified under `window = c(L, U)` because tails outside `[L, U]` are censored.
+```
+
+------------------------------------------------------------------------
+
+## Part 3: How much sample size does `cppo` save over binary `glm()`?
+
+A natural applied question is: **how much sharper are `cppo`’s estimates
+in practice?**
+
+A handy way to measure efficiency is the **Effective Sample Size (ESS)
+multiplier** relative to binary logistic regression (`glm`): an ESS of
+`1.5` means `cppo` gives you the same precision you would need **50%
+more patients** to get from binary
+[`glm()`](https://rdrr.io/r/stats/glm.html).
+
+Let’s run a quick simulation comparing four methods for estimating the
+responder Risk Difference at `cutoff = 130` under two clinical
+scenarios:
+
+1.  **Scenario A (Consistent treatment effect)**: The drug shifts blood
+    pressure uniformly across the entire scale (strict proportional odds
+    holds).
+2.  **Scenario B (Refractory severe tail)**: Identical treatment benefit
+    for patients with `y <= 142`, but severe patients above `142 mmHg`
+    fail to respond.
+
+``` r
+
+# Helper: overall responder Risk Difference at cutoff = 130 and treatment SE
 est_rd_se <- function(fit, dat, is_glm = FALSE) {
   d1 <- dat; d1$trt <- 1
   d0 <- dat; d0$trt <- 0
@@ -206,16 +246,14 @@ est_rd_se <- function(fit, dat, is_glm = FALSE) {
 
 run_scenario <- function(scenario = c("po", "tail_kink"), B = 36L, n = 250L) {
   scenario <- match.arg(scenario)
-  # Ground-truth RD from large sample (same DGP)
   set.seed(999)
   N_big <- 80000L
   x_big <- rnorm(N_big)
   gen_y <- function(trt, x0) {
-    # Logistic errors => exact PO in Scenario A (responder rate ~25% control vs ~41% trt)
     e <- rlogis(length(trt), location = 0, scale = 6.5)
     y <- 138 - 5.2 * trt + 4.5 * x0 + e
     if (scenario == "tail_kink") {
-      # Refractory upper tail in treatment arm above 142 mmHg (outside window [120, 140])
+      # Refractory upper tail in treatment arm above 142 mmHg (outside [120, 140])
       hi <- (trt == 1) & (y > 142)
       y[hi] <- 142 + 2.4 * (y[hi] - 142) + 12
     }
@@ -264,8 +302,8 @@ run_scenario <- function(scenario = c("po", "tail_kink"), B = 36L, n = 250L) {
   )
 }
 
-cat("Scenario A: Proportional Odds\n")
-#> Scenario A: Proportional Odds
+cat("Scenario A: Consistent treatment effect (Proportional Odds)\n")
+#> Scenario A: Consistent treatment effect (Proportional Odds)
 run_scenario("po")
 #>                Estimator    Bias Emp_SD   RMSE Emp_ESS Info_ESS
 #> 1             Binary GLM -0.0066 0.0447 0.0446    1.00     1.00
@@ -273,9 +311,9 @@ run_scenario("po")
 #> 3           CPPO Full PO -0.0025 0.0402 0.0397    1.26     1.67
 #> 4 CPPO Full Non-PO (SAP) -0.0069 0.0395 0.0395    1.27     1.32
 
-cat("\nScenario B: Refractory Tail Kink (Y > 142)\n")
+cat("\nScenario B: Refractory severe tail (Y > 142)\n")
 #> 
-#> Scenario B: Refractory Tail Kink (Y > 142)
+#> Scenario B: Refractory severe tail (Y > 142)
 run_scenario("tail_kink")
 #>                Estimator    Bias Emp_SD   RMSE Emp_ESS Info_ESS
 #> 1             Binary GLM -0.0066 0.0447 0.0446    1.00     1.00
@@ -284,53 +322,101 @@ run_scenario("tail_kink")
 #> 4 CPPO Full Non-PO (SAP)  0.0042 0.0414 0.0411    1.18     1.34
 ```
 
-Notice the key clinical takeaway:
+**Practical rule of thumb:**
 
-- **Under Proportional Odds (Scenario A)**, continuous borrowing reduces
-  variance substantially—`cppo(..., window = c(120, 140))` and
-  full-range
-  [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)
-  achieve roughly **1.3x–1.7x Effective Sample Size (ESS)** (both
-  empirically via MSE ratio `Emp_ESS` and asymptotically via
-  Fisher-information ratio `Info_ESS`) compared to dichotomizing at
-  `130` with [`glm()`](https://rdrr.io/r/stats/glm.html).
-- **Under a Refractory Tail Kink (Scenario B)**, full-range strict PO
-  suffers severe bias (`-0.059`, collapsing `Emp_ESS` to `0.38`),
-  whereas **windowed `cppo(..., window = c(120, 140))`** is **100%
-  immune** to the upper-tail kink (producing bit-for-bit identical
-  estimates to Scenario A!) and **penalized non-PO
-  `cppo(..., non_po = ~ trt)`** also eliminates the bias while retaining
-  a strong ESS gain over binary
+- When the treatment effect is consistent across the outcome (Scenario
+  A), [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)
+  achieves roughly **1.3x–1.7x Effective Sample Size** compared to
+  binary [`glm()`](https://rdrr.io/r/stats/glm.html) (using either
+  `window = c(120, 140)` or the full range).
+- When severe tail patients behave differently (Scenario B), full-range
+  strict PO gets pulled off target, whereas **windowed
+  `cppo(..., window = c(120, 140))`** is **100% immune** to the severe
+  tail (producing identical estimates to Scenario A!) and **flexible
+  non-PO `cppo(..., non_po = ~ trt)`** also removes the bias while
+  keeping a strong precision advantage over binary
   [`glm()`](https://rdrr.io/r/stats/glm.html).
+- You can even combine both (`non_po = ~ trt` + `window = c(120, 140)`)
+  when you want protection both outside and inside the window.
 
-### Identified vs. Unidentified Predictions Under `window = c(L, U)`
+------------------------------------------------------------------------
 
-Because observations outside `[L, U]` are tail-censored,
-[`predict.cppo()`](https://scjohannes.github.io/cppo/reference/predict.cppo.md)
-enforces strict identifiability guards:
+## Under the hood: exact censoring likelihood and patient influence
 
-- `predict(fit_win, type = "cdf", cutoff = 130)` (inside `[L, U]`) works
-  seamlessly.
-- `predict(fit_win, type = "cdf", cutoff = 160)` (outside `[L, U]`)
-  warns and returns `NA`.
-- `predict(fit_win, type = "mean")` throws an informative error because
-  the tail expectation is unidentified.
+Everything above is all you need to apply
+[`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md) and
+`window = c(L, U)`. This section explains the exact probability math
+behind censoring and why a local window freezes an extreme patient’s
+influence.
 
-``` r
+### Exact censoring log-likelihood (and how it generalizes binary `glm()`)
 
-fit_win_demo <- cppo(y_cens ~ trt + x0, data = dat, cutoff = 130, window = c(120, 140))
+In binary logistic regression at a single cutoff $`c`$, a patient with
+$`Y_i \le c`$ contributes $`\log F(c)`$ to the log-likelihood, and a
+patient with $`Y_i > c`$ contributes $`\log(1 - F(c))`$. Notice that
+binary logistic regression is literally a dataset where **every**
+observation is either left-censored at $`c`$ or right-censored at $`c`$!
 
-# Identified inside [120, 140]:
-head(predict(fit_win_demo, type = "cdf", cutoff = c(125, 130, 135)), 3)
-#>          y=125     y=130     y=135
-#> [1,] 0.3299518 0.5350672 0.7368656
-#> [2,] 0.1839918 0.3451040 0.5618346
-#> [3,] 0.4631057 0.6684220 0.8306580
+Because [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)
+models the full conditional CDF
+$`F(y \mid x, z) = \operatorname{expit}(h(y \mid x, z))`$ with positive
+derivative $`h'(y \mid x, z) = \partial h / \partial y > 0`$, all four
+observation types have an exact closed-form log-likelihood contribution:
 
-# Unidentified mean throws a clear error:
-tryCatch(
-  predict(fit_win_demo, type = "mean"),
-  error = function(e) message("Caught expected error: ", conditionMessage(e))
-)
-#> Caught expected error: `predict(..., type = 'mean')` is not identified under `window = c(L, U)` because tails outside `[L, U]` are censored.
-```
+| Observation Type | Meaning | Exact Log-Likelihood $`\ell_i`$ |
+|----|----|----|
+| Exact | $`Y_i = a_i`$ | $`\log F(a_i) + \log\big(1 - F(a_i)\big) + \log h'(a_i)`$ |
+| Left-censored | $`Y_i \le b_i`$ | $`\log F(b_i)`$ |
+| Right-censored | $`Y_i \ge a_i`$ | $`\log\big(1 - F(a_i)\big)`$ |
+| Interval-censored | $`Y_i \in [a_i, b_i]`$ | $`\log\big(F(b_i) - F(a_i)\big)`$ |
+
+*(Notice the exact-observation density
+$`f(a_i) = \frac{d}{dy} F(a_i) = F(a_i)(1 - F(a_i))\, h'(a_i)`$, whose
+logarithm gives the first row directly.)*
+
+When `window = c(L, U)` is supplied,
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) places
+the spline boundary knots at $`L`$ and $`U`$, replaces any exact
+observation $`Y_i < L`$ with left-censored $`(-\infty, L]`$, and
+replaces any $`Y_i > U`$ with right-censored $`[U, +\infty)`$.
+
+### Why extreme outliers lose their leverage outside `[L, U]`
+
+Under the logistic cumulative link, the derivative of patient $`i`$’s
+log-likelihood with respect to the treatment log-odds $`\beta`$ — their
+“score vote” pulling $`\hat{\beta}`$ up or down — is:
+
+- For an **exact** observation at $`Y_i`$:
+  ``` math
+  \frac{\partial \ell_i^{\text{exact}}}{\partial \beta} = \underbrace{+\big(1 - F(Y_i)\big)}_{\text{right-tail pull}} + \underbrace{\big(-F(Y_i)\big)}_{\text{left-tail pull}} = 1 - 2 F(Y_i).
+  ```
+- For a **right-censored** observation at $`U`$ (any $`Y_i > U`$ under
+  `window = c(L, U)`):
+  ``` math
+  \frac{\partial \ell_i^{\text{right}}}{\partial \beta} = -F(U).
+  ```
+- For a **left-censored** observation at $`L`$ (any $`Y_i < L`$):
+  ``` math
+  \frac{\partial \ell_i^{\text{left}}}{\partial \beta} = +(1 - F(L)).
+  ```
+
+Slide a single patient’s blood pressure $`Y_i`$ below and toggle between
+**Full continuous model** and **Window `[120, 140]`** to watch their
+pull on $`\hat{\beta}`$ freeze the instant they cross `140` or `120`.
+
+Interactive Score Math · Single-Patient Pull on β
+
+How much pull does a single extreme patient have on the treatment
+estimate?
+
+An exact patient pulls β by `1 − 2F(Y`_(`i`)`)`, approaching −1 in the
+extreme upper tail. Under `window = c(120, 140)`, any patient above 140
+is right-censored at 140, freezing their pull at `−F(140)`.
+
+Move one patient's BP **Y_(i)**: 154 mmHg
+
+Full continuous model
+
+Window \[120, 140\]
+
+![](data:image/svg+xml;base64,PHN2ZyBpZD0idnYtc3ZnIiB2aWV3Ym94PSIwIDAgNjQwIDIzNiIgY2xhc3M9ImNwcG8tc3ZnIj48L3N2Zz4=)
