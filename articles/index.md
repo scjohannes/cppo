@@ -1,47 +1,81 @@
 # Articles
 
-### Applied Guides
+### Guides
 
-Start here if you know logistic regression and want to analyze
-continuous or threshold-based outcomes right away. Each guide leads with
-plain-language intuition and practical R code, and puts the mathematical
-and technical details in a dedicated section at the end.
+For anyone who can fit a logistic regression in R. Read the first one,
+then pick what matches your study.
 
-- [Get Started: From Logistic Regression to
-  cppo](https://scjohannes.github.io/cppo/articles/getting-started.md):
+- [Get started with
+  cppo](https://scjohannes.github.io/cppo/articles/cppo.md):
 
-  An applied introduction to cppo starting from standard logistic
-  regression: fitting models, reading responder probabilities and risk
-  differences, relaxing constant odds ratios, adding smooth curves, and
-  handling multi-center sites.
+  A complete responder analysis, from logistic regression to a result
+  you can report. Start here.
 
-- [Detection Limits & Focusing Around Your
-  Cutoff](https://scjohannes.github.io/cppo/articles/window-censoring.md):
+- [When the effect differs across
+  cutoffs](https://scjohannes.github.io/cppo/articles/varying-odds-ratios.md):
 
-  How to analyze measurements with lab detection limits or range-binned
-  values, how local windows (window = c(L, U)) protect your responder
-  estimate from extreme tails, and how much sample size continuous
-  modeling saves over binary logistic regression.
+  Spot a treatment effect that changes along the outcome, and fit a
+  model that allows for it.
 
-- [Dropouts, Adverse Events, and Composite
-  Responders](https://scjohannes.github.io/cppo/articles/intercurrent-events.md):
+- [Detection limits, ranges and
+  rounding](https://scjohannes.github.io/cppo/articles/detection-limits.md):
 
-  How to estimate responder rates without bias when patients drop out,
-  take rescue medication, or experience side effects that disqualify
-  them as responders—using right-censoring, two-part models, and a TMLE
-  sensitivity check.
+  Use results such as “\<5”, “\>300” or “between 10 and 20” without
+  making up numbers.
 
-### Mathematical & Technical Deep Dive
+- [Composite
+  endpoints](https://scjohannes.github.io/cppo/articles/composite-endpoints.md):
 
-Open the hood on how cppo guarantees non-crossing probability curves,
-penalizes non-proportional odds deviations, chooses smoothness with
-Laplace-REML, and builds 2D smooth surfaces.
+  Success means reaching the target without rescue medication, dropout
+  or a side effect. Combine two simple models to estimate it.
 
-- [Under the Hood: Math, Splines, Penalties, and 2D
-  Smooths](https://scjohannes.github.io/cppo/articles/model-parameterization.md):
+- [Covariates and study
+  sites](https://scjohannes.github.io/cppo/articles/covariates-and-sites.md):
 
-  How cppo generalizes logistic regression without ever producing
-  intersecting linear predictors or negative probabilities, why
-  non-proportional odds penalties combine Ridge and Roughness springs,
-  how Laplace-REML and Wood (2016) standard errors work, and how 2D
-  smooth surfaces behave.
+  Adjust for baseline, allow curved effects, look at subgroups, and
+  account for patients who share a hospital.
+
+- [Planning and
+  reporting](https://scjohannes.github.io/cppo/articles/planning-and-reporting.md):
+
+  Sample size, text for protocols and papers, answers to reviewers, and
+  what to do when something looks wrong.
+
+### For statisticians
+
+What is estimated, what is assumed, how much there is to gain, and when
+the method fails.
+
+- [cppo for
+  statisticians](https://scjohannes.github.io/cppo/articles/statistical-overview.md):
+
+  The model, the estimand, where the efficiency comes from, what can go
+  wrong, and how cppo relates to methods you already know.
+
+- [How much does cppo gain, and when does it
+  fail?](https://scjohannes.github.io/cppo/articles/simulation-study.md):
+
+  A simulation study with a known truth: precision, bias, coverage and
+  false positive rates of cppo and logistic regression.
+
+### Technical documentation
+
+Formulas and algorithms, for checking or extending the method.
+
+- [Model and
+  likelihood](https://scjohannes.github.io/cppo/articles/model-and-likelihood.md):
+
+  The model equation, the monotone spline, the likelihood for exact and
+  censored outcomes, and how predictions are computed.
+
+- [Penalties and
+  inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md):
+
+  How departures from proportional odds are penalized, how the amount of
+  smoothing is estimated, and what each covariance matrix means.
+
+- [Composite endpoints:
+  theory](https://scjohannes.github.io/cppo/articles/composite-theory.md):
+
+  The two factorizations behind two_part_responder(), their assumptions,
+  and the targeted check in tmle_responder().

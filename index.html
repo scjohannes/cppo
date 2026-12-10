@@ -4,15 +4,15 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>cppo — Continuous Partial Proportional Odds Models • cppo</title>
+<title>cppo: responder analyses that use the measured outcome • cppo</title>
 <script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="cppo — Continuous Partial Proportional Odds Models">
-<meta name="description" content="Generalize logistic regression to continuous outcomes: sharper responder probabilities and treatment comparisons at any cutoff without assuming normality, plus detection-limit censoring, local windows, smooth terms, random intercepts, and intercurrent-event models. Note: vibe-coded (AI-assisted) package.
+<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="cppo: responder analyses that use the measured outcome">
+<meta name="description" content="Estimate how many patients reach a target without turning the measurement into yes or no. An R package for continuous outcomes, with support for detection limits, composite endpoints and multicenter studies.
 ">
-<meta property="og:description" content="Generalize logistic regression to continuous outcomes: sharper responder probabilities and treatment comparisons at any cutoff without assuming normality, plus detection-limit censoring, local windows, smooth terms, random intercepts, and intercurrent-event models. Note: vibe-coded (AI-assisted) package.
+<meta property="og:description" content="Estimate how many patients reach a target without turning the measurement into yes or no. An R package for continuous outcomes, with support for detection limits, composite endpoints and multicenter studies.
 ">
 </head>
 <body>
@@ -32,22 +32,40 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="articles/cppo.html">Get started</a></li>
 <li class="nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="articles/getting-started.html">1. Get Started: From Logistic Regression to cppo</a></li>
-    <li><a class="dropdown-item" href="articles/window-censoring.html">2. Detection Limits &amp; Focusing Around Your Cutoff</a></li>
-    <li><a class="dropdown-item" href="articles/intercurrent-events.html">3. Dropouts, Adverse Events &amp; Composite Responders</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="articles/model-parameterization.html">4. Under the Hood: Math, Splines, Penalties &amp; 2D Smooths</a></li>
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-guides" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Guides</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-guides">
+<li><a class="dropdown-item" href="articles/varying-odds-ratios.html">When the effect differs across cutoffs</a></li>
+    <li><a class="dropdown-item" href="articles/detection-limits.html">Detection limits, ranges and rounding</a></li>
+    <li><a class="dropdown-item" href="articles/composite-endpoints.html">Composite endpoints</a></li>
+    <li><a class="dropdown-item" href="articles/covariates-and-sites.html">Covariates and study sites</a></li>
+    <li><a class="dropdown-item" href="articles/planning-and-reporting.html">Planning and reporting</a></li>
   </ul>
 </li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians">
+<li><a class="dropdown-item" href="articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="articles/simulation-study.html">Simulation study</a></li>
+  </ul>
+</li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-technical" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Technical</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-technical">
+<li><a class="dropdown-item" href="articles/model-and-likelihood.html">Model and likelihood</a></li>
+    <li><a class="dropdown-item" href="articles/penalties-and-inference.html">Penalties and inference</a></li>
+    <li><a class="dropdown-item" href="articles/composite-theory.html">Composite endpoints: theory</a></li>
+  </ul>
+</li>
+<li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul>
 <ul class="navbar-nav">
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/scjohannes/cppo/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -58,122 +76,119 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="cppo">cppo<a class="anchor" aria-label="anchor" href="#cppo"></a>
 </h1></div>
-<blockquote>
-<p><strong>Important Notice — Vibe-Coded Software</strong></p>
-<p>This R package was developed through AI-assisted (“vibe-coded”) engineering. While it includes an independent plain-R mathematical oracle, extensive numerical parity tests, invariant matrices, and CRAN-style checks, <strong>you should independently review, audit, and validate all code and statistical outputs before relying on <code>cppo</code> in regulated clinical submissions or high-stakes analyses.</strong></p>
-</blockquote>
+<p><strong>Estimate how many patients reach a target, using what you measured instead of a yes or no.</strong></p>
+<p>Many studies measure a number and report a percentage: the share of patients with an HbA1c of 7.0% or lower, a blood pressure below 130, a pain score under 4. The usual analysis turns each measurement into yes or no and fits a logistic regression. That treats a patient who just missed the target like one who was nowhere near it.</p>
+<div class="float">
+<img src="reference/figures/README-measured.png" alt="Top: the HbA1c of 500 patients by treatment arm. Bottom: the same patients reduced to responder or non-responder."><div class="figcaption">Top: the HbA1c of 500 patients by treatment arm. Bottom: the same patients reduced to responder or non-responder.</div>
+</div>
+<p><code>cppo</code> answers the same question from the measurements themselves, which usually gives a more precise result. There is no need to assume a normal distribution or to transform skewed outcomes.</p>
 <div class="section level2">
-<h2 id="why-cppo">Why <code>cppo</code>?<a class="anchor" aria-label="anchor" href="#why-cppo"></a>
+<h2 id="example">Example<a class="anchor" aria-label="anchor" href="#example"></a>
 </h2>
-<p>In applied research and clinical trials, we often measure a <strong>continuous outcome</strong> (like systolic blood pressure, a lab biomarker, or a pain score), but report a <strong>responder analysis</strong> at a meaningful threshold — for example, <em>“what percentage of patients achieved systolic blood pressure <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≤</mo><mn>130</mn><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> mmHg</mtext></mrow></mrow><annotation encoding="application/x-tex">\le 130\text{ mmHg}</annotation></semantics></math>?”</em></p>
-<p>The standard approach is to turn the continuous measurement into a <code>0/1</code> indicator (<code>y &lt;= 130</code>) and fit a <strong>logistic regression</strong>:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mspace width="0.167em"></mspace><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mn>130</mn><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo>+</mo><msub><mi>β</mi><mn>1</mn></msub><mspace width="0.167em"></mspace><mtext mathvariant="normal">trt</mtext><mo>+</mo><msub><mi>β</mi><mn>2</mn></msub><mspace width="0.167em"></mspace><msub><mi>x</mi><mn>0</mn></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">\operatorname{logit}\, P(Y \le 130 \mid x) = \alpha + \beta_1\,\text{trt} + \beta_2\,x_0.</annotation></semantics></math></p>
-<p>That works, but dichotomizing throws away how far above or below 130 each patient actually is: a patient at <code>129 mmHg</code> and a patient at <code>95 mmHg</code> look identical to <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>. Throwing away that ordering information produces wider confidence intervals and lower statistical power.</p>
-<p><strong><code>cppo</code> generalizes logistic regression so it runs at every possible cutoff <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math> at the same time:</strong></p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mspace width="0.167em"></mspace><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msub><mi>β</mi><mn>1</mn></msub><mspace width="0.167em"></mspace><mtext mathvariant="normal">trt</mtext><mo>+</mo><msub><mi>β</mi><mn>2</mn></msub><mspace width="0.167em"></mspace><msub><mi>x</mi><mn>0</mn></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">\operatorname{logit}\, P(Y \le y \mid x) = \alpha(y) + \beta_1\,\text{trt} + \beta_2\,x_0.</annotation></semantics></math></p>
-<p>Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math> is a smooth, strictly increasing curve across cutoffs <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math> (so probabilities always increase smoothly from 0 to 1 and never cross backward). From a single <code><a href="reference/cppo.html">cppo()</a></code> fit, you get:</p>
-<ul>
-<li>
-<strong>Sharper responder estimates at your cutoff</strong> (<code>cutoff = 130</code>) — often with <strong>30%–70% more effective sample size</strong> than binary logistic regression, without assuming the data follow a bell curve (Normal distribution).</li>
-<li>
-<strong>Direct responder comparisons</strong> — risk differences (RD), risk ratios (RR), and odds ratios (OR) with confidence intervals via <code>marginaleffects</code>.</li>
-<li>
-<strong>Flexible odds ratios when needed</strong> — if a treatment’s odds ratio is <em>not</em> constant across cutoffs (for example, it also narrows the spread of outcomes or works differently in severe cases), adding <code>non_po = ~ trt</code> lets the odds ratio vary smoothly across <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math> while guarding against overfitting.</li>
-<li>
-<strong>Full-distribution summaries</strong> — conditional means, medians, quantiles, and responder probabilities at any other cutoff, all from the same model.</li>
-</ul>
+<p>If you can fit a logistic regression in R, you can use <code>cppo</code>. The package includes a simulated trial with 500 patients. How many more reach the target on the drug?</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/scjohannes/cppo" class="external-link">cppo</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://marginaleffects.com/" class="external-link">marginaleffects</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Usual: yes/no outcome</span></span>
+<span><span class="va">fit_glm</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">hba1c</span> <span class="op">&lt;=</span> <span class="fl">7</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, family <span class="op">=</span> <span class="va">binomial</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_glm</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># cppo: measured outcome, with the target as cutoff</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span>, cutoff <span class="op">=</span> <span class="fl">7</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<thead><tr>
+<th></th>
+<th>More patients at target on the drug</th>
+<th>95% CI</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Logistic regression</td>
+<td>12.2 percentage points</td>
+<td>4.5 to 20.0</td>
+</tr>
+<tr>
+<td><code>cppo</code></td>
+<td>14.0 percentage points</td>
+<td>8.1 to 19.9</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The extra precision is not free.</strong> It comes from assuming that the drug has the same odds ratio at every cutoff (<em>proportional odds</em>). If that is wrong, the estimate can be biased. The documentation shows how to check the assumption and how to relax it.</p>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Install from GitHub</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"scjohannes/cppo"</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="quick-start-from-glm-to-cppo">Quick Start: From <code>glm()</code> to <code>cppo()</code>
-<a class="anchor" aria-label="anchor" href="#quick-start-from-glm-to-cppo"></a>
-</h2>
-<p>If you know how to fit a logistic regression in R, you already know most of the <code><a href="reference/cppo.html">cppo()</a></code> syntax:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/scjohannes/cppo" class="external-link">cppo</a></span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
-<span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">300</span></span>
-<span><span class="va">df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>  trt  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
-<span>  x0   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>,</span>
-<span>  site <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"S"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">10</span><span class="op">)</span>, <span class="va">n</span>, replace <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">df</span><span class="op">$</span><span class="va">y</span>    <span class="op">&lt;-</span> <span class="fl">132</span> <span class="op">-</span> <span class="fl">4</span> <span class="op">*</span> <span class="va">df</span><span class="op">$</span><span class="va">trt</span> <span class="op">+</span> <span class="fl">5</span> <span class="op">*</span> <span class="va">df</span><span class="op">$</span><span class="va">x0</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, sd <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span>
-<span><span class="va">df</span><span class="op">$</span><span class="va">resp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">df</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;=</span> <span class="fl">130</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Familiar binary logistic regression (only uses whether y &lt;= 130)</span></span>
-<span><span class="va">fit_glm</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">resp</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>, data <span class="op">=</span> <span class="va">df</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># 1. Continuous proportional odds model using all continuous values of y</span></span>
-<span><span class="va">fit_po</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>, data <span class="op">=</span> <span class="va">df</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># 2. Allow the treatment odds ratio to vary across y (partial proportional odds)</span></span>
-<span><span class="va">fit_npo</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>, non_po <span class="op">=</span> <span class="op">~</span> <span class="va">trt</span>, data <span class="op">=</span> <span class="va">df</span>, cutoff <span class="op">=</span> <span class="fl">130</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># 3. Borrow continuous information only inside a local window around 130</span></span>
-<span><span class="co">#    (protects the cutoff from extreme outliers or strange tails)</span></span>
-<span><span class="va">fit_win</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/cppo.html">cppo</a></span><span class="op">(</span></span>
-<span>  <span class="va">y</span> <span class="op">~</span> <span class="va">trt</span> <span class="op">+</span> <span class="va">x0</span>,</span>
-<span>  non_po <span class="op">=</span> <span class="op">~</span> <span class="va">trt</span>,</span>
-<span>  data <span class="op">=</span> <span class="va">df</span>,</span>
-<span>  cutoff <span class="op">=</span> <span class="fl">130</span>,</span>
-<span>  window <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">120</span>, <span class="fl">140</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># 4. Population-level responder Risk Difference at y &lt;= 130</span></span>
-<span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"marginaleffects"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu">marginaleffects</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_npo</span>, variables <span class="op">=</span> <span class="st">"trt"</span><span class="op">)</span></span>
-<span><span class="op">}</span></span></code></pre></div>
-<blockquote>
-<p><strong>Sign convention matches logistic regression on <code>y &lt;= cutoff</code>:</strong> a positive coefficient means <strong>higher odds of achieving <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>≤</mo><mi>y</mi></mrow><annotation encoding="application/x-tex">Y \le y</annotation></semantics></math></strong> (for example, lower blood pressure and a higher responder rate).</p>
-</blockquote>
+<code class="sourceCode R"><span><span class="co"># install.packages("remotes")</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"scjohannes/cppo"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"marginaleffects"</span>, <span class="st">"ggplot2"</span><span class="op">)</span><span class="op">)</span> <span class="co"># used in the guides</span></span></code></pre></div>
+<p>The package contains C++ code. On Windows you need <a href="https://cran.r-project.org/bin/windows/Rtools/" class="external-link">Rtools</a>, and on macOS the Xcode command line tools.</p>
 </div>
 <div class="section level2">
-<h2 id="what-cppo-can-do">What <code>cppo</code> Can Do<a class="anchor" aria-label="anchor" href="#what-cppo-can-do"></a>
+<h2 id="what-it-handles">What it handles<a class="anchor" aria-label="anchor" href="#what-it-handles"></a>
 </h2>
-<ul>
-<li>
-<strong>Constant or varying odds ratios</strong>: Start with a constant odds ratio across all cutoffs (<code>non_po = NULL</code>, strict proportional odds), or let selected variables vary smoothly across <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math> (<code>non_po = ~ trt</code>). Smoothness is chosen automatically by Laplace-REML with uncertainty-adjusted standard errors, or fixed in advance for pre-specified clinical trial plans (<code>non_po_sp = 2.0</code>).</li>
-<li>
-<strong>Protect your cutoff from extreme tails</strong>: <code>window = c(L, U)</code> uses exact values inside <code>[L, U]</code> and treats measurements outside the window simply as <code>&lt;= L</code> or <code>&gt;= U</code>, shielding your cutoff estimate from extreme tail behavior.</li>
-<li>
-<strong>Detection limits and binned measurements</strong>: Natively handles exact, below-limit (left-censored), above-limit (right-censored), and range (interval-censored) outcomes via <code><a href="reference/cens_y.html">cens_y()</a></code>, <code><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">survival::Surv()</a></code>, or <code><a href="https://rdrr.io/pkg/rms/man/Ocens.html" class="external-link">rms::Ocens()</a></code>.</li>
-<li>
-<strong>Curved covariate effects</strong>: Add nonlinear covariate curves with <code>s(age, k = 6)</code> in the main formula — or inside <code>non_po</code> for a smooth 2D surface across both covariate and outcome — without masking <code><a href="https://rdrr.io/pkg/mgcv/man/s.html" class="external-link">mgcv::s()</a></code>.</li>
-<li>
-<strong>Multi-center and clustered studies</strong>: Account for study sites or repeated measurements using cluster-robust standard errors (<code>vcov(fit, cluster = ~ site)</code>) or Gaussian random intercepts (<code>y ~ trt + x0 + (1 | site)</code>).</li>
-<li>
-<strong>Dropouts and disqualifying side effects</strong>: Combine a continuous <code>cppo</code> model with a dropout or adverse-event model via <code><a href="reference/two_part_responder.html">two_part_responder()</a></code>, and double-check bias at your cutoff with <code><a href="reference/tmle_responder.html">tmle_responder()</a></code>.</li>
-<li>
-<strong>Native <code>marginaleffects</code> and <code>insight</code> support</strong>: Compute marginal responder rates, risk differences, risk ratios, and odds ratios with <code>avg_predictions()</code> and <code>avg_comparisons()</code>.</li>
-</ul>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr>
+<th>Your situation</th>
+<th>In <code>cppo</code>
+</th>
+<th>Guide</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>A target on a continuous outcome</td>
+<td><code>cppo(y ~ arm + baseline, cutoff = 7)</code></td>
+<td><a href="https://scjohannes.github.io/cppo/articles/cppo.html">Get started</a></td>
+</tr>
+<tr>
+<td>The effect may differ between mild and severe cases</td>
+<td><code>non_po = ~arm</code></td>
+<td><a href="https://scjohannes.github.io/cppo/articles/varying-odds-ratios.html">When the effect differs across cutoffs</a></td>
+</tr>
+<tr>
+<td>Results such as “&lt;5” or “10 to 20”</td>
+<td><code>cens_y(lower, upper) ~ ...</code></td>
+<td><a href="https://scjohannes.github.io/cppo/articles/detection-limits.html">Detection limits, ranges and rounding</a></td>
+</tr>
+<tr>
+<td>Rescue medication, dropout or side effects count as failure</td>
+<td><code><a href="reference/two_part_responder.html">two_part_responder()</a></code></td>
+<td><a href="https://scjohannes.github.io/cppo/articles/composite-endpoints.html">Composite endpoints</a></td>
+</tr>
+<tr>
+<td>Several hospitals, curved covariate effects, subgroups</td>
+<td>Random intercepts, <code>s(age)</code>
+</td>
+<td><a href="https://scjohannes.github.io/cppo/articles/covariates-and-sites.html">Covariates and study sites</a></td>
+</tr>
+<tr>
+<td>Writing the protocol or the paper</td>
+<td></td>
+<td><a href="https://scjohannes.github.io/cppo/articles/planning-and-reporting.html">Planning and reporting</a></td>
+</tr>
+</tbody>
+</table>
+<p><strong>For statisticians:</strong> <a href="https://scjohannes.github.io/cppo/articles/statistical-overview.html">cppo for statisticians</a> covers the estimand, efficiency, assumptions and related methods. A <a href="https://scjohannes.github.io/cppo/articles/simulation-study.html">simulation study</a> shows how much there is to gain and when the method fails.</p>
+<p><strong>Technical documentation:</strong> <a href="https://scjohannes.github.io/cppo/articles/model-and-likelihood.html">model and likelihood</a>, <a href="https://scjohannes.github.io/cppo/articles/penalties-and-inference.html">penalties and inference</a>, <a href="https://scjohannes.github.io/cppo/articles/composite-theory.html">composite endpoints: theory</a>.</p>
 </div>
 <div class="section level2">
-<h2 id="learning-path-articles">Learning Path (Articles)<a class="anchor" aria-label="anchor" href="#learning-path-articles"></a>
+<h2 id="status">Status<a class="anchor" aria-label="anchor" href="#status"></a>
 </h2>
-<p>The guides start from plain logistic regression and gradually introduce more advanced topics and mathematical details:</p>
-<ol style="list-style-type: decimal">
-<li>
-<strong>Get Started: From Logistic Regression to <code>cppo</code></strong> (<code><a href="articles/getting-started.html">vignette("getting-started")</a></code>) — Start here. Walks through a complete applied analysis from <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> to <code><a href="reference/cppo.html">cppo()</a></code>, responder comparisons, flexible odds ratios, smooth curves, and multi-center sites.</li>
-<li>
-<strong>Detection Limits &amp; Focusing Around Your Cutoff</strong> (<code><a href="articles/window-censoring.html">vignette("window-censoring")</a></code>) — How to handle censored/binned lab values, protect your cutoff with <code>window = c(L, U)</code>, and quantify precision gains over binary <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>.</li>
-<li>
-<strong>Dropouts, Adverse Events, and Composite Responders</strong> (<code><a href="articles/intercurrent-events.html">vignette("intercurrent-events")</a></code>) — How to avoid bias when dropouts or side effects count as non-response, using right-censoring, <code><a href="reference/two_part_responder.html">two_part_responder()</a></code>, and <code><a href="reference/tmle_responder.html">tmle_responder()</a></code>.</li>
-<li>
-<strong>Under the Hood: Math, Splines, Penalties, and 2D Smooths</strong> (<code><a href="articles/model-parameterization.html">vignette("model-parameterization")</a></code>) — The full mathematical formulation with interactive visuals covering monotone I-splines, Ridge + Roughness penalties, Laplace-REML, Wood (2016) standard errors, and 2D tensor smooths.</li>
-</ol>
+<p><code>cppo</code> is new and was vibe-coded, that is, written with extensive help from AI. Its numerical core is tested against a separate implementation in plain R and against <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>. Review and validate it yourself before you use it where mistakes are costly, above all in regulatory submissions.</p>
+<p>Please report problems at <a href="https://github.com/scjohannes/cppo/issues" class="external-link uri">https://github.com/scjohannes/cppo/issues</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="license">License<a class="anchor" aria-label="anchor" href="#license"></a>
 </h2>
-<p>MIT License (see <code>LICENSE</code>).</p>
+<p>MIT</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">
@@ -218,7 +233,7 @@
 </div>
 
 <div class="pkgdown-footer-right">
-  <p><strong>Vibe-coded (AI-assisted) software:</strong> independently review and validate before use in regulated clinical submissions.</p>
+  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
 </div>
 
     </footer>

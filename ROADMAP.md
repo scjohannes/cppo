@@ -1,11 +1,7 @@
-# cppo Roadmap (v2 and Beyond)
+# Roadmap
 
-Items deferred from v1 to v2 are tracked here alongside their design
-motivation and statistical caveats.
-
-*(Note: 2D tensor-product non-PO smooths `non_po = ~ s(x0, k = 6)` with
-anisotropic Kronecker penalties and connected-block Laplace-REML
-determinant were promoted into v1; see `ARCHITECTURE.md`.)*
+Ideas for later versions, with the reasons they are not in the current
+one. Known gaps in the existing code are listed in `ARCHITECTURE.md`.
 
 ------------------------------------------------------------------------
 
@@ -16,10 +12,10 @@ determinant were promoted into v1; see `ARCHITECTURE.md`.)*
 In v1, specifying `window = c(L, U)` applies exact likelihood
 tail-censoring: observations with $`Y_i < L`$ become left-censored at
 $`L`$, and observations with $`Y_i > U`$ become right-censored at $`U`$.
-This completely isolates inference inside $`[L, U]`$ from distributional
-misspecification or extreme non-proportionality in the tails, at the
-cost of making full-support quantities (`predict(..., type = "mean")`)
-unidentified.
+This removes the influence of exact values in the tails on inference
+inside $`[L, U]`$ (the number of patients in each tail still matters),
+at the cost of making full-support quantities
+(`predict(..., type = "mean")`) unidentified.
 
 A future `window_method = "decouple"` option could retain the exact
 likelihood on the full support while decoupling the non-PO spline basis

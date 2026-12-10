@@ -1,45 +1,39 @@
 # Package index
 
-## Fitting Models
-
-Fit continuous logistic-style responder models and optionally adjust
-numerical solver and penalty settings.
+## Fit a model
 
 - [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) : Fit
-  a Continuous Partial Proportional Odds (CPPO) Model
-- [`cppo_control()`](https://scjohannes.github.io/cppo/reference/cppo_control.md)
-  : Control parameters for cppo model fitting
-
-## Censored & Binned Outcomes
-
-Represent measurements below or above lab detection limits, or recorded
-only as ranges, without discarding or imputing data.
-
+  a continuous proportional odds model
 - [`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md) :
-  Construct a censored continuous outcome vector
+  Describe outcomes with detection limits or ranges
 
-## Predictions, Uncertainty & Site Effects
+## Use a model
 
-Compute responder probabilities, means, and medians; extract
-model-based, uncertainty-adjusted, or cluster-robust standard errors;
-and inspect estimated site-level random intercepts.
+For risk differences and other comparisons, use avg_comparisons() from
+the marginaleffects package.
 
 - [`predict(`*`<cppo>`*`)`](https://scjohannes.github.io/cppo/reference/predict.cppo.md)
-  : Predict from a fitted cppo model
-- [`vcov(`*`<cppo>`*`)`](https://scjohannes.github.io/cppo/reference/vcov.cppo.md)
-  : Extract variance-covariance matrix from a cppo fit
+  : Predictions from a cppo model
 - [`coef(`*`<cppo>`*`)`](https://scjohannes.github.io/cppo/reference/coef.cppo.md)
-  : Extract model coefficients from a cppo fit
+  : Coefficients of a cppo model
+- [`vcov(`*`<cppo>`*`)`](https://scjohannes.github.io/cppo/reference/vcov.cppo.md)
+  : Covariance matrix of a cppo model
 - [`cppo_ranef()`](https://scjohannes.github.io/cppo/reference/cppo_ranef.md)
-  : Extract Gaussian random-intercept estimates from a cppo fit
+  : Estimated group effects
 
-## Dropouts, Adverse Events & Sensitivity Checks
-
-Estimate composite responder rates when dropouts or side effects count
-as non-response, and run a doubly robust sensitivity check at your
-cutoff.
+## Composite endpoints and checks
 
 - [`two_part_responder()`](https://scjohannes.github.io/cppo/reference/two_part_responder.md)
-  : Two-Part Composite Responder Model for Intercurrent Events
+  : Response rates for composite endpoints
 - [`tmle_responder()`](https://scjohannes.github.io/cppo/reference/tmle_responder.md)
-  : One-Step TMLE Sensitivity Check for Responder Risk Difference
+  : Check a risk difference against the observed responders
+
+## Example data
+
+- [`diabetes_trial`](https://scjohannes.github.io/cppo/reference/diabetes_trial.md)
+  : A simulated diabetes trial
+
+## Advanced settings
+
+- [`cppo_control()`](https://scjohannes.github.io/cppo/reference/cppo_control.md)
+  : Numerical settings for cppo()

@@ -2,11 +2,18 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
-  getting-started: getting-started.html
-  intercurrent-events: intercurrent-events.html
-  model-parameterization: model-parameterization.html
-  window-censoring: window-censoring.html
-last_built: 2026-12-10T10:42Z
+  composite-endpoints: composite-endpoints.html
+  composite-theory: composite-theory.html
+  covariates-and-sites: covariates-and-sites.html
+  cppo: cppo.html
+  detection-limits: detection-limits.html
+  model-and-likelihood: model-and-likelihood.html
+  penalties-and-inference: penalties-and-inference.html
+  planning-and-reporting: planning-and-reporting.html
+  simulation-study: simulation-study.html
+  statistical-overview: statistical-overview.html
+  varying-odds-ratios: varying-odds-ratios.html
+last_built: 2026-12-10T13:15Z
 urls:
   reference: https://scjohannes.github.io/cppo/reference
   article: https://scjohannes.github.io/cppo/articles

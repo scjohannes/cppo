@@ -1,12 +1,13 @@
-# Two-Part Composite Responder Model for Intercurrent Events
+# Response rates for composite endpoints
 
-Combines a fitted intercurrent-event (ICE) probability model `ice_fit`
-with a continuous outcome
-[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) fit
-`cont_fit` to estimate the composite responder probability \\P(Y \le c
-\land D = 0 \mid R, X_0)\\, where \\D = 1\\ indicates an intercurrent
-event (treatment failure / non-responder) and \\D = 0\\ indicates
-ICE-free status.
+Use this when success means reaching the cutoff *without* some event,
+such as rescue medication, dropout or a side effect. The function
+combines a model for the event with a
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) model
+for the outcome. The result works with
+[`marginaleffects::avg_predictions()`](https://rdrr.io/pkg/marginaleffects/man/predictions.html)
+and
+[`avg_comparisons()`](https://rdrr.io/pkg/marginaleffects/man/comparisons.html).
 
 ## Usage
 
@@ -25,56 +26,121 @@ two_part_responder(
 
 - ice_fit:
 
-  A fitted binary model for the intercurrent event indicator \\P(D = 1
-  \mid \dots)\\ (e.g., `glm(D ~ trt + x0, family = binomial)`),
-  supporting [`coef()`](https://rdrr.io/r/stats/coef.html),
-  [`vcov()`](https://rdrr.io/r/stats/vcov.html), and
-  `predict(..., type = "response")`.
+  A binary regression for the event in all patients, with the event
+  coded as 1. Usually `glm(event ~ arm + baseline, family = binomial)`.
+  (ICE stands for *intercurrent event*.)
 
 - cont_fit:
 
-  A fitted `"cppo"` object for the continuous outcome \\Y\\.
+  A [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)
+  model for the outcome.
 
 - cutoff:
 
-  Numeric scalar responder threshold. Defaults to `cont_fit$cutoff`.
+  Success requires an outcome at or below this value. By default, the
+  cutoff of `cont_fit`.
 
 - type:
 
-  Factorization type: `"ltfu"` (default) or `"dependent_ae"`.
+  How to combine the models, see above. Always set it explicitly: the
+  function cannot tell whether the models were fitted to the right
+  patients, and a mismatch gives a wrong result without a warning.
 
 - y_var:
 
-  Character name of the continuous outcome variable appearing in
-  `ice_fit` when `type = "dependent_ae"`. If `NULL`, inferred from
-  `cont_fit`'s response when unambiguous.
+  For `type = "dependent_ae"`, the name of the outcome variable in
+  `ice_fit`. Found automatically if `ice_fit` and `cont_fit` use the
+  same name.
 
 - n_quad:
 
-  Positive integer number of Gauss-Legendre quadrature points for
-  `type = "dependent_ae"`. Defaults to `24L`.
+  For `type = "dependent_ae"`, the number of points for numerical
+  integration.
 
 ## Value
 
-An S3 object of class `"two_part_responder"`.
+An object of class `two_part_responder`, with methods for
+[`predict()`](https://rdrr.io/r/stats/predict.html),
+[`coef()`](https://rdrr.io/r/stats/coef.html),
+[`vcov()`](https://rdrr.io/r/stats/vcov.html) and
+[`summary()`](https://rdrr.io/r/base/summary.html).
 
 ## Details
 
-Two factorization strategies are supported:
+There are two ways to combine the models:
 
-- `"ltfu"` (loss-to-follow-up / baseline-covariate factorization):
-  \$\$P(Y \le c \land D = 0 \mid R, X_0) = P(D = 0 \mid R, X_0)\\ F_Y(c
-  \mid D = 0, R, X_0),\$\$ where `ice_fit` models \\P(D = 1 \mid R,
-  X_0)\\ on all subjects and `cont_fit` models \\Y \mid D = 0, R, X_0\\.
+- `type = "ltfu"`: for events after which the outcome is missing or no
+  longer relevant, such as rescue medication or dropout. Fit `cont_fit`
+  to the patients **without** the event.
 
-- `"dependent_ae"` (outcome-dependent adverse-event / rescue
-  factorization): \$\$P(Y \le c \land D = 0 \mid R, X_0) =
-  \int\_{-\infty}^{c} P(D = 0 \mid Y = y, R, X_0)\\ dF_Y(y \mid R,
-  X_0),\$\$ evaluated via `n_quad`-point Gauss-Legendre quadrature over
-  `[L_knot, c]` plus exact boundary mass at `L_knot`.
+- `type = "dependent_ae"`: for events that are related to the outcome
+  itself, such as hypoglycemia when blood sugar gets too low. The
+  outcome must be known for everyone. Fit `cont_fit` to **all** patients
+  and include the outcome as a predictor in `ice_fit`.
 
-The returned `"two_part_responder"` object implements the full S3
-contract (`coef`, `vcov`, `predict`, `model.frame`, `terms`, `formula`,
-`nobs`, `print`, `summary`) plus `insight` and `marginaleffects` delayed
-S3 methods, so `marginaleffects::avg_comparisons(tp, variables = "trt")`
-works directly with joint block-diagonal uncertainty propagation.
+With event \\D\\ and outcome \\Y\\, the success probability is computed
+as \$\$P(D = 0 \mid x)\\ P(Y \le c \mid D = 0, x)\$\$ for `"ltfu"` and
+as \$\$\int\_{-\infty}^c P(D = 0 \mid Y = y, x)\\ dF(y \mid x)\$\$ for
+`"dependent_ae"`.
+
+If success means being *above* a cutoff, reverse the sign of the outcome
+in both models and use the negative cutoff.
+
+## Limitations
+
+- Clustered standard errors are not available. `vcov = ~site` in
+  [`avg_comparisons()`](https://rdrr.io/pkg/marginaleffects/man/comparisons.html)
+  is ignored without a warning.
+
+- Avoid `type = "dependent_ae"` with a `cont_fit` that uses a `window`.
+
+## See also
+
+[`vignette("composite-endpoints")`](https://scjohannes.github.io/cppo/articles/composite-endpoints.md)
+for a worked example,
+[`vignette("composite-theory")`](https://scjohannes.github.io/cppo/articles/composite-theory.md)
+for derivations,
+[`tmle_responder()`](https://scjohannes.github.io/cppo/reference/tmle_responder.md)
+for a check.
+
+## Examples
+
+``` r
+# Success: HbA1c of 7.0 or lower without rescue medication
+event <- glm(rescue ~ arm + baseline, family = binomial, data = diabetes_trial)
+outcome <- cppo(
+  hba1c ~ arm + baseline,
+  data = subset(diabetes_trial, rescue == 0),
+  cutoff = 7
+)
+success <- two_part_responder(event, outcome, type = "ltfu")
+
+if (requireNamespace("marginaleffects", quietly = TRUE)) {
+  marginaleffects::avg_comparisons(success, variables = "arm")
+}
+#> 
+#>  Estimate Std. Error    z Pr(>|z|)    S  2.5 % 97.5 %
+#>     0.124     0.0291 4.25   <0.001 15.5 0.0666  0.181
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+#> 
+
+# Success: HbA1c of 7.0 or lower without hypoglycemia
+event <- glm(hypo ~ arm + baseline + hba1c, family = binomial, data = diabetes_trial)
+outcome <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
+success <- two_part_responder(event, outcome, type = "dependent_ae")
+
+if (requireNamespace("marginaleffects", quietly = TRUE)) {
+  marginaleffects::avg_comparisons(success, variables = "arm")
+}
+#> 
+#>  Estimate Std. Error    z Pr(>|z|)   S  2.5 % 97.5 %
+#>    0.0736     0.0281 2.62  0.00874 6.8 0.0186  0.129
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+#> 
+```

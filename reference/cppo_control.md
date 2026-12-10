@@ -1,9 +1,8 @@
-# Control parameters for cppo model fitting
+# Numerical settings for cppo()
 
-Creates a control list governing the non-proportional-odds penalty
-shape, Newton-Raphson optimization, Laplace-REML smoothing parameter
-estimation, and threading for
-[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md).
+You should rarely need these. If a model does not converge, a smaller
+`df` in [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)
+is a better first step than changing the settings here.
 
 ## Usage
 
@@ -23,40 +22,63 @@ cppo_control(
 
 - penalty_ratio:
 
-  Non-negative numeric scalar controlling the weight of the
-  first-difference smoothness penalty relative to the ridge shrinkage
-  penalty in non-proportional-odds terms
-  (`S = I + penalty_ratio * D1^T D1`). Defaults to `1.0`.
+  How strongly the penalty on `non_po` terms discourages jagged changes
+  across cutoffs, relative to how strongly it pulls toward proportional
+  odds. 0 turns the smoothness part off.
 
 - max_iter:
 
-  Positive integer maximum number of inner Newton-Raphson iterations per
-  REML evaluation. Defaults to `200L`.
+  Maximum number of Newton iterations for each set of smoothing
+  parameters.
 
 - tol:
 
-  Positive numeric convergence tolerance for inner Newton-Raphson
-  (maximum absolute gradient / step criterion). Defaults to `1e-8`.
+  Convergence tolerance for the Newton iterations.
 
 - max_reml_iter:
 
-  Positive integer maximum number of outer Laplace-REML iterations.
-  Defaults to `60L`.
+  Maximum number of iterations when estimating smoothing parameters.
 
 - reml_tol:
 
-  Positive numeric convergence tolerance for outer Laplace-REML
-  optimization. Defaults to `1e-6`.
+  Convergence tolerance when estimating smoothing parameters.
 
 - sp_min:
 
-  Positive numeric lower bound on smoothing parameters. Defaults to
-  `1e-4`.
+  Lower limit for estimated smoothing parameters.
 
 - n_threads:
 
-  Positive integer number of OpenMP threads. Defaults to `1L`.
+  Number of threads. Only useful for very large data.
 
 ## Value
 
-An object of class `"cppo_control"` (a named list).
+A list of class `cppo_control`, to be passed to the `control` argument
+of [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md).
+
+## See also
+
+[`vignette("penalties-and-inference")`](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md)
+
+## Examples
+
+``` r
+cppo(
+  glucose ~ arm + baseline,
+  non_po = ~ arm,
+  data = diabetes_trial,
+  cutoff = 7,
+  control = cppo_control(penalty_ratio = 5)
+)
+#> Continuous Partial Proportional Odds (cppo) Model
+#> Formula: glucose ~ arm + baseline
+#> Non-PO:  ~arm
+#> Obs: 500 | Basis J: 8 | EDF: 13.1792 | LogLik: -848.2264
+#> Cutoff:  7
+#> Smoothing parameters (REML):
+#> npo:arm 
+#> 33.4288 
+#> Linear predictor coefficients:
+#> (Intercept)     armdrug    baseline 
+#>      4.6349      0.7292     -0.7530 
+```
