@@ -31,6 +31,15 @@ out.
 
 ## The estimand
 
+**First ask whether you need a cutoff at all.** A contrast on the
+original scale, such as a difference in means, is often preferable. It
+does not depend on a threshold, and thresholds are often poorly
+justified. `cppo` does not make a weak threshold any better. It is for
+cases in which a risk difference at $`c`$ is wanted or required, because
+the responder endpoint is established or because clinicians find it
+easier to use. The aim is then to estimate it without paying the full
+price of dichotomization.
+
 The target is the same as that of the dichotomized analysis:
 
 ``` math

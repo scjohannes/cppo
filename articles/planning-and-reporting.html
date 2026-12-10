@@ -100,6 +100,10 @@ started with cppo</a>.</p>
 <p>Write these down in the protocol or analysis plan:</p>
 <ol style="list-style-type: decimal">
 <li>
+<strong>Why a target, and why this one.</strong> If nothing speaks
+for a yes/no endpoint, compare means instead. If something does, say
+what it is and where the cutoff comes from.</li>
+<li>
 <strong>The outcome and the target</strong>, for example HbA1c at 24
 weeks, 7.0% or lower. If values are reported to one decimal, the cutoff
 for the model is 7.05 (<a href="detection-limits.html#rounded-values">why</a>).</li>
@@ -336,6 +340,12 @@ at all others. The code is short:</p>
 <div class="section level2">
 <h2 id="questions-from-reviewers">Questions from reviewers<a class="anchor" aria-label="anchor" href="#questions-from-reviewers"></a>
 </h2>
+<p><strong>“Why a cutoff at all?”</strong> A fair question. Give your
+reason, for example that the endpoint is established in the field and
+lets readers compare trials. Then report the difference in means as
+well. The same model provides it, with
+<code>avg_comparisons(fit, variables = "arm", type = "mean")</code>,
+unless you used a <code>window</code>.</p>
 <p><strong>“The endpoint is binary. Why is the analysis not?”</strong>
 The endpoint is a statement about a measured quantity. Both analyses
 estimate the same difference in proportions. The model uses the measured

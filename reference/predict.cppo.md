@@ -80,7 +80,8 @@ The model knows nothing about the outcome outside the range it was
 observed in.
 
 - Probabilities stay constant beyond the smallest and largest observed
-  value or detection limit. Outside a `window` they are `NA`.
+  value or detection limit, and there is a warning. Outside a `window`
+  they are `NA`.
 
 - Quantiles that fall outside the range are `NA`.
 

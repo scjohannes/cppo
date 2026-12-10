@@ -1,7 +1,8 @@
 # cppo: responder analyses that use the measured outcome
 
-Estimate how many patients reach a target, such as an HbA1c of 7.0 or
-lower, without throwing away the measured values.
+For studies that need to report how many patients reach a target, such
+as an HbA1c of 7.0 or lower: estimate it without throwing away the
+measured values.
 
 ## Details
 
@@ -16,9 +17,8 @@ checks a model against the observed responders. All examples use
 [diabetes_trial](https://scjohannes.github.io/cppo/reference/diabetes_trial.md).
 
 Start with
-[`vignette("cppo")`](https://scjohannes.github.io/cppo/articles/cppo.md),
-also at <https://scjohannes.github.io/cppo/>. `browseVignettes("cppo")`
-lists the other articles, which are also at
+[`vignette("cppo")`](https://scjohannes.github.io/cppo/articles/cppo.md).
+`browseVignettes("cppo")` lists the other articles, which are also at
 <https://scjohannes.github.io/cppo/>.
 
 ## See also

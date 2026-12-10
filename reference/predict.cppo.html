@@ -131,7 +131,7 @@ per cutoff or probability if several were requested.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The model knows nothing about the outcome outside the range it was observed in.</p><ul><li><p>Probabilities stay constant beyond the smallest and largest observed value or
-detection limit. Outside a <code>window</code> they are <code>NA</code>.</p></li>
+detection limit, and there is a warning. Outside a <code>window</code> they are <code>NA</code>.</p></li>
 <li><p>Quantiles that fall outside the range are <code>NA</code>.</p></li>
 <li><p>Means count outcomes beyond a detection limit as being at the limit. They are
 not available for models with a <code>window</code>.</p></li>

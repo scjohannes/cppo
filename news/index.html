@@ -57,6 +57,15 @@
 <p>First version.</p>
 <ul><li>Rewritten documentation, organized by reader: guides for applied researchers, an overview and a simulation study for statisticians, and separate technical articles.</li>
 <li>New example data, <code>diabetes_trial</code>, used throughout.</li>
+</ul><p>Fixes for results that were wrong without a warning:</p>
+<ul><li>
+<code>avg_comparisons(..., vcov = ~site)</code> and <code>vcov(..., cluster = ~site)</code> now give clustered standard errors for models from <code><a href="../reference/two_part_responder.html">two_part_responder()</a></code>. Before, the clustering was ignored or applied to only one of the two models.</li>
+<li>
+<code><a href="../reference/two_part_responder.html">two_part_responder()</a></code> stops if <code>type = "ltfu"</code> is used with an event model that contains the outcome, and warns if the outcome model was fitted to the wrong patients.</li>
+<li>
+<code><a href="../reference/cppo.html">cppo()</a></code> and <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> warn if a cutoff lies outside the observed range of the outcome.</li>
+<li>
+<code>summary(fit, cluster = ~site)</code> names the standard errors it shows.</li>
 </ul></div>
   </main></div>
 

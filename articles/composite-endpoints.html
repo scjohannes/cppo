@@ -145,8 +145,8 @@ blood</td>
 adverse event”. Do not read too much into the names. The question above
 is what counts.</p>
 <p><strong>Always write out <code>type</code>, and check which patients
-went into each model.</strong> The function cannot tell whether they
-match your event. A mismatch gives a wrong result without a warning.</p>
+went into each model.</strong> The function stops or warns if the models
+clearly do not fit the type, but it cannot catch every mistake.</p>
 </div>
 <div class="section level2">
 <h2 id="rescue-medication">Rescue medication<a class="anchor" aria-label="anchor" href="#rescue-medication"></a>
@@ -400,10 +400,10 @@ low values.</li>
 <strong>If success means being <em>above</em> a cutoff</strong>,
 reverse the sign first. Create <code>neg_y &lt;- -y</code>, use it in
 both models, and set <code>cutoff = -c</code>.</li>
-<li>Standard errors that allow for patients being clustered within
-hospitals are not available for combined models. Asking
-<code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code> for <code>vcov = ~site</code> currently
-returns the ordinary standard errors <em>without a warning</em>.</li>
+<li>To allow for patients being clustered within hospitals, use
+<code>avg_comparisons(success, variables = "arm", vcov = ~site)</code>,
+as for a single model. The event model has to be a <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>,
+and the hospital has to be a column in the data of both models.</li>
 <li>Derivations are in <a href="composite-theory.html">Composite
 endpoints: theory</a>.</li>
 </ul>

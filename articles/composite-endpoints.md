@@ -31,8 +31,8 @@ adverse event”. Do not read too much into the names. The question above
 is what counts.
 
 **Always write out `type`, and check which patients went into each
-model.** The function cannot tell whether they match your event. A
-mismatch gives a wrong result without a warning.
+model.** The function stops or warns if the models clearly do not fit
+the type, but it cannot catch every mistake.
 
 ## Rescue medication
 
@@ -317,10 +317,10 @@ clinically.
   to know the actual low values.
 - **If success means being *above* a cutoff**, reverse the sign first.
   Create `neg_y <- -y`, use it in both models, and set `cutoff = -c`.
-- Standard errors that allow for patients being clustered within
-  hospitals are not available for combined models. Asking
-  [`avg_comparisons()`](https://rdrr.io/pkg/marginaleffects/man/comparisons.html)
-  for `vcov = ~site` currently returns the ordinary standard errors
-  *without a warning*.
+- To allow for patients being clustered within hospitals, use
+  `avg_comparisons(success, variables = "arm", vcov = ~site)`, as for a
+  single model. The event model has to be a
+  [`glm()`](https://rdrr.io/r/stats/glm.html), and the hospital has to
+  be a column in the data of both models.
 - Derivations are in [Composite endpoints:
   theory](https://scjohannes.github.io/cppo/articles/composite-theory.md).

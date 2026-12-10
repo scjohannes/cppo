@@ -92,10 +92,20 @@
 measured in decimals, and the paper says how many patients reached the
 target. Pain is scored from 0 to 100, and the paper says how many
 improved “enough”.</p>
-<p>The usual analysis turns the number into yes or no and fits a
-logistic regression. That answers the right question but wastes data.
-<code>cppo</code> answers the same question using the number itself,
-which usually gives a more precise estimate.</p>
+<p><strong>If you can, analyze the number itself</strong>, for example
+by comparing means. That is often the better choice. It uses all of the
+information, and it does not depend on a cutoff. Many cutoffs are not
+well justified: little separates a patient just below the line from one
+just above it.</p>
+<p>But sometimes you need the percentage, or really want it. The yes/no
+endpoint may be firmly established in your field. Or clinicians may ask
+how many more patients reach the target, because that is how they think
+about a treatment. The usual analysis then turns the number into yes or
+no and fits a logistic regression, which throws away much of what was
+measured.</p>
+<p><code>cppo</code> is for this situation. It estimates the same
+percentages from the number itself, which usually gives a more precise
+result.</p>
 <p>This page walks through one complete analysis. If you can fit a
 logistic regression in R, you can follow it.</p>
 <div class="section level2">
@@ -404,6 +414,9 @@ template text for protocols and methods sections.</p>
 <h2 id="when-not-to-use-cppo">When not to use cppo<a class="anchor" aria-label="anchor" href="#when-not-to-use-cppo"></a>
 </h2>
 <ul>
+<li>
+<strong>You do not need a cutoff.</strong> Compare means instead,
+for example with a linear regression adjusted for baseline.</li>
 <li>
 <strong>The outcome is not continuous</strong>, or takes only a
 handful of values, such as a 0–4 symptom scale. Use an ordinal model

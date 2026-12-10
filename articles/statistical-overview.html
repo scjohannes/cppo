@@ -121,6 +121,15 @@ model is not allowed to find out.</p>
 <div class="section level2">
 <h2 id="the-estimand">The estimand<a class="anchor" aria-label="anchor" href="#the-estimand"></a>
 </h2>
+<p><strong>First ask whether you need a cutoff at all.</strong> A
+contrast on the original scale, such as a difference in means, is often
+preferable. It does not depend on a threshold, and thresholds are often
+poorly justified. <code>cppo</code> does not make a weak threshold any
+better. It is for cases in which a risk difference at
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>
+is wanted or required, because the responder endpoint is established or
+because clinicians find it easier to use. The aim is then to estimate it
+without paying the full price of dichotomization.</p>
 <p>The target is the same as that of the dichotomized analysis:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>E</mi><mi>X</mi></msub><mo stretchy="false" form="prefix">{</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo>∣</mo><mi>A</mi><mo>=</mo><mn>1</mn><mo>,</mo><mi>X</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo>∣</mo><mi>A</mi><mo>=</mo><mn>0</mn><mo>,</mo><mi>X</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
 \Delta(c) = E_X\{P(Y \le c \mid A = 1, X) - P(Y \le c \mid A = 0, X)\}.

@@ -1,13 +1,19 @@
 # cppo
 
-**Estimate how many patients reach a target, using what you measured
-instead of a yes or no.**
+**When you need to report how many patients reach a target: estimate it
+from what you measured instead of a yes or no.**
 
 Many studies measure a number and report a percentage: the share of
 patients with an HbA1c of 7.0% or lower, a blood pressure below 130, a
-pain score under 4. The usual analysis turns each measurement into yes
-or no and fits a logistic regression. That treats a patient who just
-missed the target like one who was nowhere near it.
+pain score under 4.
+
+If you can, analyze the measurement itself, for example by comparing
+means. That is often the better choice, and many cutoffs are not well
+justified. But sometimes a yes/no endpoint is firmly established, or
+clinicians want to know how many more patients reach the target. The
+usual analysis then turns each measurement into yes or no and fits a
+logistic regression. That treats a patient who just missed the target
+like one who was nowhere near it.
 
 ![Top: the HbA1c of 500 patients by treatment arm. Bottom: the same
 patients reduced to responder or
@@ -16,9 +22,10 @@ non-responder.](reference/figures/README-measured.png)
 Top: the HbA1c of 500 patients by treatment arm. Bottom: the same
 patients reduced to responder or non-responder.
 
-`cppo` answers the same question from the measurements themselves, which
-usually gives a more precise result. There is no need to assume a normal
-distribution or to transform skewed outcomes.
+`cppo` is for this situation. It estimates the same percentages from the
+measurements themselves, which usually gives a more precise result.
+There is no need to assume a normal distribution or to transform skewed
+outcomes.
 
 ## Example
 

@@ -98,9 +98,9 @@ cutoff of <code>cont_fit</code>.</p></dd>
 
 
 <dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>
-<dd><p>How to combine the models, see above. Always set it explicitly: the
-function cannot tell whether the models were fitted to the right patients, and a
-mismatch gives a wrong result without a warning.</p></dd>
+<dd><p>How to combine the models, see above. Always set it explicitly. The
+function stops or warns if the models clearly do not fit the type, but it cannot
+catch every mistake.</p></dd>
 
 
 <dt id="arg-y-var">y_var<a class="anchor" aria-label="anchor" href="#arg-y-var"></a></dt>
@@ -139,8 +139,8 @@ models and use the negative cutoff.</p>
     <h2 id="limitations">Limitations<a class="anchor" aria-label="anchor" href="#limitations"></a></h2>
 
 
-<ul><li><p>Clustered standard errors are not available. <code>vcov = ~site</code> in
-<code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code> is ignored without a warning.</p></li>
+<ul><li><p>Clustered standard errors, with <code>vcov = ~site</code> in <code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code>, need an
+<code>ice_fit</code> from <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> and the cluster variable in the data of both models.</p></li>
 <li><p>Avoid <code>type = "dependent_ae"</code> with a <code>cont_fit</code> that uses a <code>window</code>.</p></li>
 </ul></div>
     <div class="section level2">

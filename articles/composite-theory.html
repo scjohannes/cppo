@@ -256,10 +256,31 @@ by the delta method.</p>
 replaced by its sandwich version and the blocks between the models are
 left at zero. That is justified if the models are correct. If they are
 not, which is the usual reason for a sandwich, these matrices are only
-partly robust. Clustered versions would need those blocks, since
-outcomes and events in the same cluster are correlated. They are not
-implemented: <code>vcov(fit, cluster = )</code> on a combined model
-adjusts the outcome block only and should not be used.</p>
+partly robust.</p>
+<p>With <code>cluster = ~site</code>, the blocks between the models are
+included, since events and outcomes in the same cluster are correlated.
+Let
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ψ</mi><mi>g</mi></msub><annotation encoding="application/x-tex">\psi_{g}</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ϕ</mi><mi>g</mi></msub><annotation encoding="application/x-tex">\phi_{g}</annotation></semantics></math>
+be the sums of the scores of the event model and the outcome model over
+cluster
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>,
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ϕ</mi><mi>g</mi></msub><annotation encoding="application/x-tex">\phi_g</annotation></semantics></math>
+adjusted for the penalty, and zero for a cluster without patients in
+that model. With
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>A</mi><mi>α</mi></msub><annotation encoding="application/x-tex">A_\alpha</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>A</mi><mi>θ</mi></msub><annotation encoding="application/x-tex">A_\theta</annotation></semantics></math>
+the model-based covariance matrices, the estimate is</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mi>G</mi><mrow><mi>G</mi><mo>−</mo><mn>1</mn></mrow></mfrac><munderover><mo>∑</mo><mrow><mi>g</mi><mo>=</mo><mn>1</mn></mrow><mi>G</mi></munderover><msub><mi>u</mi><mi>g</mi></msub><msubsup><mi>u</mi><mi>g</mi><mi>⊤</mi></msubsup><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>u</mi><mi>g</mi></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>A</mi><mi>α</mi></msub><msub><mi>ψ</mi><mi>g</mi></msub></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>A</mi><mi>θ</mi></msub><msub><mi>ϕ</mi><mi>g</mi></msub></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo></mrow><annotation encoding="application/x-tex">
+\frac{G}{G-1} \sum_{g=1}^G u_g u_g^\top,
+\qquad
+u_g = \begin{pmatrix} A_\alpha \psi_g \\ A_\theta \phi_g \end{pmatrix},
+</annotation></semantics></math></p>
+<p>the sandwich for the two sets of estimating equations taken together.
+It needs a <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> as event model.</p>
 </div>
 <div class="section level2">
 <h2 id="an-alternative-censoring-at-the-cutoff">An alternative: censoring at the cutoff<a class="anchor" aria-label="anchor" href="#an-alternative-censoring-at-the-cutoff"></a>

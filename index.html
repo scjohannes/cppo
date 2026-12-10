@@ -10,9 +10,9 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="cppo: responder analyses that use the measured outcome">
-<meta name="description" content="Estimate how many patients reach a target without turning the measurement into yes or no. An R package for continuous outcomes, with support for detection limits, composite endpoints and multicenter studies.
+<meta name="description" content="For studies that need to report how many patients reach a target: estimate it without turning the measurement into yes or no. An R package for continuous outcomes, with support for detection limits, composite endpoints and multicenter studies.
 ">
-<meta property="og:description" content="Estimate how many patients reach a target without turning the measurement into yes or no. An R package for continuous outcomes, with support for detection limits, composite endpoints and multicenter studies.
+<meta property="og:description" content="For studies that need to report how many patients reach a target: estimate it without turning the measurement into yes or no. An R package for continuous outcomes, with support for detection limits, composite endpoints and multicenter studies.
 ">
 </head>
 <body>
@@ -76,12 +76,13 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="cppo">cppo<a class="anchor" aria-label="anchor" href="#cppo"></a>
 </h1></div>
-<p><strong>Estimate how many patients reach a target, using what you measured instead of a yes or no.</strong></p>
-<p>Many studies measure a number and report a percentage: the share of patients with an HbA1c of 7.0% or lower, a blood pressure below 130, a pain score under 4. The usual analysis turns each measurement into yes or no and fits a logistic regression. That treats a patient who just missed the target like one who was nowhere near it.</p>
+<p><strong>When you need to report how many patients reach a target: estimate it from what you measured instead of a yes or no.</strong></p>
+<p>Many studies measure a number and report a percentage: the share of patients with an HbA1c of 7.0% or lower, a blood pressure below 130, a pain score under 4.</p>
+<p>If you can, analyze the measurement itself, for example by comparing means. That is often the better choice, and many cutoffs are not well justified. But sometimes a yes/no endpoint is firmly established, or clinicians want to know how many more patients reach the target. The usual analysis then turns each measurement into yes or no and fits a logistic regression. That treats a patient who just missed the target like one who was nowhere near it.</p>
 <div class="float">
 <img src="reference/figures/README-measured.png" alt="Top: the HbA1c of 500 patients by treatment arm. Bottom: the same patients reduced to responder or non-responder."><div class="figcaption">Top: the HbA1c of 500 patients by treatment arm. Bottom: the same patients reduced to responder or non-responder.</div>
 </div>
-<p><code>cppo</code> answers the same question from the measurements themselves, which usually gives a more precise result. There is no need to assume a normal distribution or to transform skewed outcomes.</p>
+<p><code>cppo</code> is for this situation. It estimates the same percentages from the measurements themselves, which usually gives a more precise result. There is no need to assume a normal distribution or to transform skewed outcomes.</p>
 <div class="section level2">
 <h2 id="example">Example<a class="anchor" aria-label="anchor" href="#example"></a>
 </h2>

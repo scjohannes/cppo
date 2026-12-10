@@ -42,9 +42,9 @@ two_part_responder(
 
 - type:
 
-  How to combine the models, see above. Always set it explicitly: the
-  function cannot tell whether the models were fitted to the right
-  patients, and a mismatch gives a wrong result without a warning.
+  How to combine the models, see above. Always set it explicitly. The
+  function stops or warns if the models clearly do not fit the type, but
+  it cannot catch every mistake.
 
 - y_var:
 
@@ -88,9 +88,10 @@ in both models and use the negative cutoff.
 
 ## Limitations
 
-- Clustered standard errors are not available. `vcov = ~site` in
-  [`avg_comparisons()`](https://rdrr.io/pkg/marginaleffects/man/comparisons.html)
-  is ignored without a warning.
+- Clustered standard errors, with `vcov = ~site` in
+  [`avg_comparisons()`](https://rdrr.io/pkg/marginaleffects/man/comparisons.html),
+  need an `ice_fit` from [`glm()`](https://rdrr.io/r/stats/glm.html) and
+  the cluster variable in the data of both models.
 
 - Avoid `type = "dependent_ae"` with a `cont_fit` that uses a `window`.
 
