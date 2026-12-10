@@ -159,8 +159,7 @@ on $`(L_{\text{knot}}, U_{\text{knot}})`$.
 
 Bare `s(var, k = ..., sp = NULL)` calls are parsed directly from formula
 ASTs **without exporting `s()`**, avoiding masking
-[`mgcv::s()`](https://rdrr.io/pkg/mgcv/man/s.html) or
-[`brms::s()`](https://paulbuerkner.com/brms/reference/s.html). Raw
+[`mgcv::s()`](https://rdrr.io/pkg/mgcv/man/s.html) or `brms::s()`. Raw
 covariate columns are preserved in
 [`model.frame()`](https://rdrr.io/r/stats/model.frame.html) for
 [`insight::get_data()`](https://easystats.github.io/insight/reference/get_data.html)

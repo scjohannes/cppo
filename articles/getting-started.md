@@ -315,7 +315,7 @@ summary(fit_re)
 #> 
 #> Linear predictor coefficients (vcov = 'unconditional'):
 #>             Estimate Std. Error z value Pr(>|z|)    
-#> (Intercept)  -0.9873     0.1799  -5.489 4.05e-08 ***
+#> (Intercept)  -0.9873     0.1799  -5.489 4.04e-08 ***
 #> trt           1.0882     0.1934   5.627 1.84e-08 ***
 #> x0           -0.7408     0.0998  -7.423 1.15e-13 ***
 #> ---
@@ -323,18 +323,18 @@ summary(fit_re)
 #> 
 #> Random effects (Gaussian intercepts):
 #>  Group Levels     SD   EDF
-#>   site     12 0.2852 4.851
+#>   site     12 0.2851 4.851
 #> 
 #> Smoothing parameters:
 #>         lambda fixed   edf
 #> re:site   12.3 FALSE 4.851
 #> 
-#> Obs: 360 | Basis J: 8 | EDF: 15.8514 | LogLik: -1412.1400 | Converged: TRUE
+#> Obs: 360 | Basis J: 8 | EDF: 15.8513 | LogLik: -1412.1401 | Converged: TRUE
 
 # Estimated site-level random intercepts (first 6 sites)
 head(round(cppo_ranef(fit_re)$site, 3))
 #>    S01    S02    S03    S04    S05    S06 
-#> -0.150  0.008 -0.119 -0.321  0.055  0.434
+#> -0.150  0.008 -0.119 -0.321  0.055  0.433
 
 # Population-level prediction (re_form = NA sets site random effects to 0)
 nd_pop <- data.frame(trt = c(0, 1), x0 = c(0, 0), site = factor("S01", levels = levels(trial$site)))

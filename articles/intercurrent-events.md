@@ -159,7 +159,7 @@ tmle_ltfu
 #>  TMLE (fluctuated)     0.4614     0.3522 0.1092 0.03717 0.03637  0.1821
 #>     Plug-in g-comp     0.4688     0.3402 0.1286      NA      NA      NA
 #> 
-#> Difference (TMLE - plug-in): -0.0194 | EIF score residual: 5.87e-17
+#> Difference (TMLE - plug-in): -0.0194 | EIF score residual: 4.01e-17
 #> Note: TMLE targeting verifies zero bias strictly at cutoff = 130 by trading away the continuous-Y borrowing variance gain of CPPO.
 ```
 
@@ -316,7 +316,7 @@ tmle_ae
 #>  TMLE (fluctuated)     0.3790     0.3390 0.04004 0.03786 -0.03416  0.1142
 #>     Plug-in g-comp     0.3944     0.3443 0.05006      NA       NA      NA
 #> 
-#> Difference (TMLE - plug-in): -0.0100 | EIF score residual: -4.12e-17
+#> Difference (TMLE - plug-in): -0.0100 | EIF score residual: -6.25e-17
 #> Note: TMLE targeting verifies zero bias strictly at cutoff = 130 by trading away the continuous-Y borrowing variance gain of CPPO.
 ```
 

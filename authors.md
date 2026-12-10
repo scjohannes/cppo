@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/scjohannes/cppo/blob/HEAD/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/scjohannes/cppo/blob/main/DESCRIPTION)
 
 Schwenke J (2026). *cppo: Continuous Partial Proportional Odds Models*.
 R package version 0.1.0, <https://github.com/scjohannes/cppo>.

@@ -241,7 +241,7 @@ fit_2d  <- cppo(
 # Estimated anisotropic smoothing parameters (main smooth + non-PO y & x penalties)
 round(fit_2d$lambdas, 3)
 #>       s(age)      npo:trt npo:s(age):y npo:s(age):x 
-#> 1.000000e+08 1.298300e+01 5.813000e+00 6.878053e+07
+#> 1.000000e+08 1.298300e+01 5.813000e+00 6.827156e+07
 
 data.frame(
   Model  = c("1D s(age)", "Linear non_po = ~ age", "2D non_po = ~ trt + s(age)"),

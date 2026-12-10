@@ -1,6 +1,9 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://scjohannes.github.io/cppo/404.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/ARCHITECTURE.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/LICENSE-text.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/LICENSE.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/ROADMAP.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/articles/getting-started.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/articles/index.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/articles/intercurrent-events.html</loc></url>
@@ -8,8 +11,6 @@
 <url><loc>https://scjohannes.github.io/cppo/articles/window-censoring.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/authors.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/index.html</loc></url>
-<url><loc>https://scjohannes.github.io/cppo/LICENSE-text.html</loc></url>
-<url><loc>https://scjohannes.github.io/cppo/LICENSE.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/cens_y.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/coef.cppo.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/cppo-package.html</loc></url>
@@ -21,6 +22,5 @@
 <url><loc>https://scjohannes.github.io/cppo/reference/tmle_responder.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/two_part_responder.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/vcov.cppo.html</loc></url>
-<url><loc>https://scjohannes.github.io/cppo/ROADMAP.html</loc></url>
 </urlset>
 
