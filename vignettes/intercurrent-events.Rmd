@@ -1,8 +1,13 @@
 ---
-title: "Handling Intercurrent Events (ICEs): Bias, Censoring, Two-Part Models, and TMLE"
+title: "Dropouts, Adverse Events, and Composite Responders"
+description: >
+  How to estimate responder rates without bias when patients drop out, take
+  rescue medication, or experience side effects that disqualify them as
+  responders—using right-censoring, two-part models, and a TMLE sensitivity
+  check.
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Handling Intercurrent Events (ICEs): Bias, Censoring, Two-Part Models, and TMLE}
+  %\VignetteIndexEntry{Dropouts, Adverse Events, and Composite Responders}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -41,23 +46,21 @@ has_me <- requireNamespace("marginaleffects", quietly = TRUE)
   margin: 18px 0 24px 0;
   box-sizing: border-box;
 }
-@media (prefers-color-scheme: dark) {
-  .cppo-viz {
-    --cv-bg: #0f172a;
-    --cv-card: #1e293b;
-    --cv-fg: #f1f5f9;
-    --cv-muted: #94a3b8;
-    --cv-border: #334155;
-    --cv-primary: #3b82f6;
-    --cv-primary-fg: #ffffff;
-    --cv-accent-bg: #1e3a5f;
-    --cv-accent-fg: #93c5fd;
-    --cv-c1: #60a5fa;
-    --cv-c2: #34d399;
-    --cv-c3: #a78bfa;
-    --cv-warn: #fbbf24;
-    --cv-err: #f87171;
-  }
+html[data-bs-theme="dark"] .cppo-viz {
+  --cv-bg: #0f172a;
+  --cv-card: #1e293b;
+  --cv-fg: #f1f5f9;
+  --cv-muted: #94a3b8;
+  --cv-border: #334155;
+  --cv-primary: #3b82f6;
+  --cv-primary-fg: #ffffff;
+  --cv-accent-bg: #1e3a5f;
+  --cv-accent-fg: #93c5fd;
+  --cv-c1: #60a5fa;
+  --cv-c2: #34d399;
+  --cv-c3: #a78bfa;
+  --cv-warn: #fbbf24;
+  --cv-err: #f87171;
 }
 .cppo-viz *, .cppo-viz *::before, .cppo-viz *::after { box-sizing: border-box; }
 .cppo-viz-kicker {
@@ -172,50 +175,81 @@ has_me <- requireNamespace("marginaleffects", quietly = TRUE)
 </style>
 ```
 
-## Clinical Taxonomy of Intercurrent Events (ICEs)
+## The applied problem: when a good lab value is not enough
 
-Under the **ICH E9(R1) composite estimand strategy**, patients who experience an intercurrent event ($D = 1$)—such as treatment discontinuation, loss to follow-up (LTFU), rescue medication, or a dose-limiting adverse event (AE)—are classified as **non-responders**, regardless of their continuous biomarker $Y$. The target composite responder estimand is:
-$$\psi(r) = \mathbb{E}_{X_0}\!\Big[P\big(Y \le c \;\land\; D = 0 \mid R = r, X_0\big)\Big], \qquad \mathrm{RD} = \psi(1) - \psi(0).$$
+In real studies, patients do not simply show up at Week 12 with a clean blood
+pressure reading `y`. Some stop taking the drug because of side effects, drop
+out of the study (loss to follow-up, **LTFU**), need rescue medication, or
+develop an adverse event (like dizziness when blood pressure drops too low).
 
-To estimate $\psi(r)$ **without bias** while keeping the precision gain of continuous ordinal modeling, we must distinguish two clinical data regimes:
+Clinical trial guidelines (ICH E9(R1)) call these **intercurrent events
+(ICEs)** — events that happen *after* treatment starts and change how we
+interpret a patient's outcome. Under the widely used **composite responder
+definition**, a patient counts as a responder only if **both** conditions hold:
 
-| Clinical Regime | Biomarker $Y$ when $D = 1$? | Exact Composite Probability | Unbiased `cppo` Strategy |
-|---|---|---|---|
-| **1. Missing Biomarker (LTFU / Discontinuation)** | Unobserved (`NA`) | $P(D = 0 \mid R, X_0)\, F_Y(c \mid D = 0, R, X_0)$ | **(a)** Right-censor $D = 1$ above `cutoff` via `cens_y(cutoff, Inf)` in `cppo()`, **or** **(b)** `two_part_responder(..., type = "ltfu")` |
-| **2. Observed Biomarker + Outcome-Dependent AE / Rescue** | Observed (and $D$ depends on $Y$) | $\displaystyle\int_{-\infty}^{c} P(D = 0 \mid Y = y, R, X_0)\, dF_Y(y \mid R, X_0)$ | `two_part_responder(..., type = "dependent_ae")` (Gauss-Legendre quadrature) |
+1. Their continuous measurement hits the target (`y <= 130`), **AND**
+2. They did **not** experience a disqualifying event (`D = 0`).
 
-In both regimes, **`tmle_responder()`** provides a one-step logistic fluctuation Targeted Maximum Likelihood Estimation (TMLE) sensitivity check strictly at `cutoff = c` against the observed binary composite responder indicator $S_i = \mathbb{I}(Y_i \le c \land D_i = 0)$.
+If you were running a plain binary logistic regression, you could simply code
+`S = as.integer(y <= 130 & D == 0)` (treating every `D = 1` patient as `0`) and
+fit `glm(S ~ trt + x0, family = binomial)`. That is unbiased — **but** it throws
+away all the continuous blood-pressure precision we wanted from `cppo()`.
+
+How do we keep the precision gain of `cppo()` **without** introducing bias?
+First check which of two clinical situations describes your data:
+
+| Your study situation | Is `y` observed when `D = 1`? | Recommended `cppo` workflow |
+|---|---|---|
+| **1. Dropouts / missing outcome (LTFU)** | No (`NA`) | **(a)** Right-censor dropouts above `130` with `cens_y(130, Inf)` inside `cppo()`, **or** **(b)** fit a `glm` for dropout + `cppo` on completers and combine with `two_part_responder(..., type = "ltfu")` |
+| **2. Outcome-linked side effect or rescue** | Yes — and `D` depends on `y` | Fit `glm(D ~ trt + x0 + y, family = binomial)` + `cppo` on all patients, and combine with `two_part_responder(..., type = "dependent_ae", y_var = "y")` |
+
+In **either** situation, you can run **`tmle_responder()`** at the end as a
+quick, doubly robust safety check against the raw binary responder indicator
+`S = (y <= 130 & D == 0)`.
+
+*(All mathematical formulas for the two-part models, numerical integration,
+uncertainty propagation, and TMLE appear in the [Under the hood](#under-the-hood-two-part-integrals-variance-and-tmle) section at the end.)*
 
 ---
 
-## Visual Intuition: Composite Responder Region $\{Y \le c \land D = 0\}$ & Why Naive Estimators Fail
+## Visual intuition: why simple shortcuts go wrong
 
-Look closely at the two panels below:
+Two tempting shortcuts go wrong quickly:
 
-- **Left panel (2D probability-weighted integral)**: For a patient to be a composite responder, two things must happen simultaneously: $Y \le c$ **and** $D = 0$. The green shaded region is the exact integral $\int_{-\infty}^{c} P(D = 0 \mid Y = y)\, f_Y(y)\, dy$; the amber hatched region under $Y \le c$ represents patients whose biomarker beat the cutoff $c = 130$ **but** who experienced an ICE ($D = 1$) and are therefore composite non-responders!
-- **Right panel (Estimator Bias)**: Watch how **Naive Complete-Case** (dropping $D = 1$) becomes severely biased whenever ICE rates differ between arms, and how **Naive Independence** ($P(D = 0)\cdot F(c)$) fails whenever AE risk depends on $Y$ (for instance, hypotension AEs concentrated at low SBP $Y < 115\text{ mmHg}$).
+- **Dropping `D = 1` patients (Complete-Case)**: If more patients drop out or
+  have side effects on the drug than on control, excluding them ignores those
+  treatment failures and **artificially inflates** the drug's apparent benefit!
+- **Multiplying overall rates (Naive Independence)**: Taking
+  *(overall chance of no side effect) $\times$ (overall chance of `y <= 130`)*
+  fails whenever the side effect happens *because* `y` is very low (for
+  example, dizziness from blood pressure dropping below `115 mmHg`).
+
+Switch between the two scenarios below and move the sliders to see the green
+**true composite responders** (`y <= 130` and `D = 0`), the amber **disqualified
+patients** (`y <= 130` but `D = 1`), and how badly the shortcuts miss the true
+treatment difference.
 
 ```{=html}
 <div class="cppo-viz" id="viz-ice">
-  <div class="cppo-viz-kicker">Interactive Composite Estimand &middot; {Y &le; c AND D = 0}</div>
-  <div class="cppo-viz-title">Why naive complete-case and naive independence fail under intercurrent events</div>
+  <div class="cppo-viz-kicker">Interactive Example &middot; Dropouts &amp; Disqualifying Side Effects</div>
+  <div class="cppo-viz-title">Why dropping D = 1 patients or multiplying overall rates biases the treatment difference</div>
   <p class="cppo-viz-sub">
-    Switch between <strong>LTFU</strong> and <strong>Outcome-Dependent AE</strong>, then drag the sliders to see how the
-    composite responder region (green) vs. ICE-disqualified region (amber) translates directly into estimator bias.
+    Switch between <strong>Dropouts (missing BP)</strong> and <strong>BP-linked side effects</strong>, then drag the sliders
+    to see how disqualified responders (amber) affect each estimator on the right.
   </p>
 
   <div class="cppo-controls-bar">
     <div class="cppo-btn-group">
-      <button type="button" class="cppo-btn" data-im="ltfu">Regime 1: LTFU (missing Y)</button>
-      <button type="button" class="cppo-btn active" data-im="ae">Regime 2: Dependent AE (P(D=1 | Y))</button>
+      <button type="button" class="cppo-btn" data-im="ltfu">Scenario 1: Dropouts (missing BP)</button>
+      <button type="button" class="cppo-btn active" data-im="ae">Scenario 2: BP-linked side effects</button>
     </div>
     <label class="cppo-slider-lbl">
-      <span>Trt ICE excess:</span>
+      <span>Extra events on drug:</span>
       <input id="vi-diff" type="range" min="0" max="30" value="18" />
       <span id="vi-diff-v" class="cppo-mono" style="min-width:42px;">+18%</span>
     </label>
     <label class="cppo-slider-lbl">
-      <span>AE&ndash;SBP slope &gamma;<sub>Y</sub>:</span>
+      <span>Link to low BP:</span>
       <input id="vi-slope" type="range" min="-25" max="25" value="-18" />
       <span id="vi-slope-v" class="cppo-mono" style="min-width:42px;">-1.8</span>
     </label>
@@ -223,12 +257,12 @@ Look closely at the two panels below:
 
   <div class="cppo-grid-2">
     <div>
-      <div class="cppo-panel-head"><strong>Treatment arm: f<sub>Y</sub>(y) &times; P(D=0 | y)</strong><span>green = composite resp.</span></div>
+      <div class="cppo-panel-head"><strong>Drug arm: who counts as a responder?</strong><span>green = true responder</span></div>
       <svg id="vi-int" viewBox="0 0 360 235" class="cppo-svg"></svg>
     </div>
     <div>
-      <div class="cppo-panel-head"><strong>Estimated Composite RD (Trt &minus; Ctrl)</strong><span>dashed = truth</span></div>
-      <svg id="vi-bar" viewBox="0 0 310 235" class="cppo-svg"></svg>
+      <div class="cppo-panel-head"><strong>Estimated Risk Difference (Drug &minus; Ctrl)</strong><span>dashed = truth</span></div>
+      <svg id="vi-bar" viewBox="0 0 320 235" class="cppo-svg"></svg>
     </div>
   </div>
   <div id="vi-note" class="cppo-note"></div>
@@ -248,7 +282,6 @@ Look closely at the two panels below:
   const sig = z => 1 / (1 + Math.exp(-z));
   const normPdf = (y, mu, sd) => Math.exp(-0.5 * ((y - mu) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI));
 
-  // Fine numerical integration on [85, 185]
   const yMin = 85, yMax = 185, cut = 130, N = 200;
   const dy = (yMax - yMin) / N;
   const ys = Array.from({ length: N + 1 }, (_, i) => yMin + i * dy);
@@ -258,21 +291,17 @@ Look closely at the two panels below:
     const slope = mode === "ltfu" ? 0 : (+slSlope.value / 10);
     slSlope.disabled = (mode === "ltfu");
     valDiff.textContent = "+" + diffPct + "%";
-    valSlope.textContent = mode === "ltfu" ? "0.0" : slope.toFixed(1);
+    valSlope.textContent = mode === "ltfu" ? "none" : slope.toFixed(1);
 
-    // Control: N(135, 11); Treatment: N(127, 11) (true continuous benefit)
     const mu0 = 135, mu1 = 127, sd = 11;
-    // Calibrate baseline ICE logit so Control ~ 8% ICE, Treatment ~ (8 + diffPct)% ICE
     const base0 = -2.45;
     const base1 = Math.log((0.08 + diffPct / 100) / (1 - (0.08 + diffPct / 100)));
 
-    // P(D=0 | Y=y, arm)
     const pFree = (y, arm) => {
       const z = (arm === 1 ? base1 : base0) + slope * ((y - 125) / 10);
       return 1 - sig(z);
     };
 
-    // Integrate exact quantities for both arms
     let f0_le = 0, f1_le = 0;
     let free0 = 0, free1 = 0;
     let comp0 = 0, comp1 = 0;
@@ -289,15 +318,11 @@ Look closely at the two panels below:
     }
 
     const rdTrue = comp1 - comp0;
-    // Naive complete case: P(Y <= c | D = 0) = comp / free
     const rdCC = (comp1 / free1) - (comp0 / free0);
-    // Naive independence: P(D = 0) * P(Y <= c)
     const rdIndep = (free1 * f1_le) - (free0 * f0_le);
-    // Unbiased two-part
     const rdTP = rdTrue;
 
-    // ---- Left SVG: Treatment arm density + composite shaded integral ----
-    const W = 360, H = 235, pL = 34, pR = 16, pT = 26, pB = 30;
+    const W = 360, H = 235, pL = 24, pR = 16, pT = 26, pB = 30;
     const pw = W - pL - pR, ph = H - pT - pB;
     const xOf = y => pL + ((y - yMin) / (yMax - yMin)) * pw;
     const fMax = normPdf(mu1, mu1, sd) * 1.15;
@@ -309,14 +334,12 @@ Look closely at the two panels below:
     const ctrlPts = ys.map(y => `${xOf(y).toFixed(1)},${yOfD(normPdf(y, mu0, sd)).toFixed(1)}`).join(" ");
     const pFreePts = ys.map(y => `${xOf(y).toFixed(1)},${yOfP(pFree(y, 1)).toFixed(1)}`).join(" ");
 
-    // Amber area: total under Y <= cut (full density)
     const totRespPoly = [
       `${xOf(yMin).toFixed(1)},${yOfD(0).toFixed(1)}`,
       ...ysLeft.map(y => `${xOf(y).toFixed(1)},${yOfD(normPdf(y, mu1, sd)).toFixed(1)}`),
       `${xOf(cut).toFixed(1)},${yOfD(0).toFixed(1)}`
     ].join(" ");
 
-    // Green area: composite responder integral P(D=0|y) * f(y) under Y <= cut
     const compPoly = [
       `${xOf(yMin).toFixed(1)},${yOfD(0).toFixed(1)}`,
       ...ysLeft.map(y => `${xOf(y).toFixed(1)},${yOfD(normPdf(y, mu1, sd) * pFree(y, 1)).toFixed(1)}`),
@@ -332,59 +355,58 @@ Look closely at the two panels below:
     oI += `<line x1="${xOf(cut).toFixed(1)}" y1="${pT}" x2="${xOf(cut).toFixed(1)}" y2="${H - pB}" stroke="var(--cv-fg)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
     oI += `<line x1="${pL}" y1="${H - pB}" x2="${W - pR}" y2="${H - pB}" stroke="var(--cv-border)" stroke-width="1.2"/>`;
     [90, 110, 130, 150, 170].forEach(yt => {
-      oI += `<text x="${xOf(yt).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="12" font-weight="${yt === cut ? '700' : '400'}" fill="${yt === cut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
+      oI += `<text x="${xOf(yt).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" font-weight="${yt === cut ? '700' : '400'}" fill="${yt === cut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
     });
     oI += `
-      <rect x="${pL + 2}" y="8" width="11" height="10" rx="2" fill="var(--cv-c2)" fill-opacity="0.55"/>
-      <text x="${pL + 17}" y="17" font-size="12" fill="var(--cv-fg)">Y&le;130 &amp; D=0</text>
-      <rect x="${pL + 108}" y="8" width="11" height="10" rx="2" fill="var(--cv-warn)" fill-opacity="0.4"/>
-      <text x="${pL + 123}" y="17" font-size="12" fill="var(--cv-muted)">Lost to ICE</text>
-      <line x1="${pL + 204}" y1="13" x2="${pL + 220}" y2="13" stroke="var(--cv-c1)" stroke-width="2" stroke-dasharray="4 2"/>
-      <text x="${pL + 224}" y="17" font-size="12" fill="var(--cv-c1)">P(D=0|y)</text>
+      <rect x="${pL}" y="8" width="10" height="10" rx="2" fill="var(--cv-c2)" fill-opacity="0.55"/>
+      <text x="${pL + 14}" y="17" font-size="11" fill="var(--cv-fg)">True responder</text>
+      <rect x="${pL + 104}" y="8" width="10" height="10" rx="2" fill="var(--cv-warn)" fill-opacity="0.4"/>
+      <text x="${pL + 118}" y="17" font-size="11" fill="var(--cv-muted)">Disqualified</text>
+      <line x1="${pL + 190}" y1="13" x2="${pL + 206}" y2="13" stroke="var(--cv-c1)" stroke-width="2" stroke-dasharray="4 2"/>
+      <text x="${pL + 210}" y="17" font-size="11" fill="var(--cv-c1)">Event-free chance</text>
     `;
     svgI.innerHTML = oI;
 
-    // ---- Right SVG: Horizontal bar chart of RD estimates ----
-    const WB = 310, HB = 235, bL = 122, bR = 46, bT = 28, bB = 28;
+    const WB = 320, HB = 235, bL = 132, bR = 46, bT = 28, bB = 28;
     const bw = WB - bL - bR;
     const rMin = -0.15, rMax = 0.40;
     const xR = r => bL + ((Math.max(rMin, Math.min(rMax, r)) - rMin) / (rMax - rMin)) * bw;
     const x0 = xR(0), xT = xR(rdTrue);
 
     const rows = [
-      { label: "True Composite RD", val: rdTrue, col: "var(--cv-fg)" },
-      { label: "CPPO Two-Part",     val: rdTP,   col: "var(--cv-c2)" },
-      { label: "Naive Complete-Case", val: rdCC, col: Math.abs(rdCC - rdTrue) > 0.03 ? "var(--cv-err)" : "var(--cv-warn)" },
-      { label: "Naive Independence",  val: rdIndep, col: Math.abs(rdIndep - rdTrue) > 0.03 ? "var(--cv-err)" : "var(--cv-c1)" }
+      { label: "True difference",      val: rdTrue,  col: "var(--cv-fg)" },
+      { label: "cppo Two-Part",        val: rdTP,    col: "var(--cv-c2)" },
+      { label: "Drop D=1 (biased)",    val: rdCC,    col: Math.abs(rdCC - rdTrue) > 0.03 ? "var(--cv-err)" : "var(--cv-warn)" },
+      { label: "Multiply rates",       val: rdIndep, col: Math.abs(rdIndep - rdTrue) > 0.03 ? "var(--cv-err)" : "var(--cv-c1)" }
     ];
 
     let oB = "";
     oB += `<line x1="${x0.toFixed(1)}" y1="${bT}" x2="${x0.toFixed(1)}" y2="${HB - bB}" stroke="var(--cv-border)" stroke-width="1.2"/>`;
     oB += `<line x1="${xT.toFixed(1)}" y1="${bT - 4}" x2="${xT.toFixed(1)}" y2="${HB - bB}" stroke="var(--cv-fg)" stroke-opacity="0.5" stroke-width="1.4" stroke-dasharray="4 3"/>`;
-    oB += `<text x="${xT.toFixed(1)}" y="18" text-anchor="middle" font-size="12" fill="var(--cv-muted)">Truth (${rdTrue >= 0 ? '+' : ''}${(rdTrue * 100).toFixed(1)}pp)</text>`;
+    oB += `<text x="${xT.toFixed(1)}" y="18" text-anchor="middle" font-size="11" fill="var(--cv-muted)">Truth (${rdTrue >= 0 ? '+' : ''}${(rdTrue * 100).toFixed(1)}pp)</text>`;
 
     rows.forEach((row, idx) => {
       const yMid = bT + 22 + idx * 42;
       const xV = xR(row.val);
       const bx = Math.min(x0, xV), wid = Math.max(2, Math.abs(xV - x0));
-      oB += `<text x="${bL - 8}" y="${yMid + 4}" text-anchor="end" font-size="12" font-weight="${idx <= 1 ? '600' : '400'}" fill="var(--cv-fg)">${row.label}</text>`;
+      oB += `<text x="${bL - 8}" y="${yMid + 4}" text-anchor="end" font-size="11" font-weight="${idx <= 1 ? '600' : '400'}" fill="var(--cv-fg)">${row.label}</text>`;
       oB += `<rect x="${bx.toFixed(1)}" y="${yMid - 10}" width="${wid.toFixed(1)}" height="20" rx="4" fill="${row.col}" fill-opacity="0.82"/>`;
       const txtX = row.val >= 0 ? xV + 5 : xV - 5;
       const anc = row.val >= 0 ? "start" : "end";
-      oB += `<text x="${txtX.toFixed(1)}" y="${yMid + 4}" text-anchor="${anc}" font-size="12" font-weight="600" fill="${row.col}">${row.val >= 0 ? '+' : ''}${(row.val * 100).toFixed(1)}%</text>`;
+      oB += `<text x="${txtX.toFixed(1)}" y="${yMid + 4}" text-anchor="${anc}" font-size="11" font-weight="600" fill="${row.col}">${row.val >= 0 ? '+' : ''}${(row.val * 100).toFixed(1)}%</text>`;
     });
 
     [-0.1, 0, 0.1, 0.2, 0.3].forEach(rt => {
-      oB += `<text x="${xR(rt).toFixed(1)}" y="${HB - 8}" text-anchor="middle" font-size="12" fill="var(--cv-muted)">${Math.round(rt * 100)}%</text>`;
+      oB += `<text x="${xR(rt).toFixed(1)}" y="${HB - 8}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">${Math.round(rt * 100)}%</text>`;
     });
     svgB.innerHTML = oB;
 
     const ccBias = (rdCC - rdTrue) * 100;
     const indBias = (rdIndep - rdTrue) * 100;
     if (mode === "ltfu") {
-      note.innerHTML = `<strong>Regime 1 (LTFU, &gamma;<sub>Y</sub> = 0):</strong> Dropping ICE patients (Complete-Case) ignores the +${diffPct}% excess dropout in the treatment arm, inflating RD by <strong>${ccBias >= 0 ? '+' : ''}${ccBias.toFixed(1)} percentage points</strong>! Here P(D=0) does not depend on Y, so the factorized model <code>two_part_responder(..., type = "ltfu")</code> is exact.`;
+      note.innerHTML = `<strong>Scenario 1 (Dropouts):</strong> Dropping patients with D = 1 ignores the +${diffPct}% extra dropouts on the drug and inflates the Risk Difference by <strong>${ccBias >= 0 ? '+' : ''}${ccBias.toFixed(1)} percentage points</strong>! Because dropout does not depend on an observed BP value, <code>two_part_responder(..., type = "ltfu")</code> (or right-censoring dropouts at 130) is exact.`;
     } else {
-      note.innerHTML = `<strong>Regime 2 (Dependent AE, &gamma;<sub>Y</sub> = ${slope.toFixed(1)}):</strong> Complete-Case bias is <strong>${ccBias >= 0 ? '+' : ''}${ccBias.toFixed(1)}pp</strong>, AND Naive Independence is biased by <strong>${indBias >= 0 ? '+' : ''}${indBias.toFixed(1)}pp</strong> because it smears AE risk evenly instead of integrating P(D=0 | Y) over Y &le; 130. <code>two_part_responder(..., type = "dependent_ae")</code> evaluates the exact integral.`;
+      note.innerHTML = `<strong>Scenario 2 (BP-linked side effects, slope = ${slope.toFixed(1)}):</strong> Dropping D = 1 patients is off by <strong>${ccBias >= 0 ? '+' : ''}${ccBias.toFixed(1)}pp</strong>, AND naively multiplying overall rates is off by <strong>${indBias >= 0 ? '+' : ''}${indBias.toFixed(1)}pp</strong> because side effects cluster among patients with low BP. Use <code>two_part_responder(..., type = "dependent_ae")</code>.`;
     }
   }
 
@@ -404,9 +426,13 @@ Look closely at the two panels below:
 
 ---
 
-## Case Study 1: Missing Biomarker (LTFU) — Naive Complete-Case vs. Right-Censoring, Two-Part LTFU, and TMLE
+## Walkthrough 1: Dropouts with missing outcomes (`type = "ltfu"`)
 
-Let's simulate a randomized trial (`n = 600`) where treatment lowers SBP by ~5.5 mmHg among completers, **but** carries a higher discontinuation rate ($D = 1$: ~22% in treatment vs. ~8% in control, also depending on baseline severity $x_0$). When $D = 1$, Week-12 SBP is unobserved (`NA`).
+Let's simulate a randomized trial (`n = 600`) where the drug lowers blood
+pressure by ~5.8 mmHg among patients who stay in the trial, **but** more
+patients discontinue in the drug arm (`D = 1`: ~22% on drug vs. ~8% on control,
+also higher among sicker baseline patients). When a patient discontinues, their
+Week-12 blood pressure is missing (`NA`).
 
 ```{r ltfu-sim}
 library(cppo)
@@ -418,7 +444,7 @@ d_ltfu <- data.frame(
   x0  = rnorm(n)
 )
 
-# Differential LTFU probability P(D = 1 | trt, x0)
+# Higher dropout rate on drug and for sicker baseline patients
 p_d <- plogis(-2.45 + 1.25 * d_ltfu$trt + 0.45 * d_ltfu$x0)
 d_ltfu$D <- rbinom(n, 1, p_d)
 
@@ -426,7 +452,7 @@ d_ltfu$D <- rbinom(n, 1, p_d)
 y_lat <- 134 - 5.8 * d_ltfu$trt + 4.8 * d_ltfu$x0 + rlogis(n, 0, 6.2)
 d_ltfu$y_obs <- ifelse(d_ltfu$D == 1L, NA_real_, y_lat)
 
-# Exact ground-truth composite RD for this DGP
+# Large-sample ground-truth composite Risk Difference for comparison
 set.seed(9001)
 xb <- rnorm(80000)
 p_comp_true <- function(r) {
@@ -438,33 +464,41 @@ rd_true_ltfu <- p_comp_true(1) - p_comp_true(0)
 round(c(true_composite_RD = rd_true_ltfu), 4)
 ```
 
-Now compare four ways of analyzing `d_ltfu`:
+Now compare four ways to analyze `d_ltfu`:
 
-1. **Biased Naive Complete-Case**: drops $D = 1$ subjects and fits `cppo()` only to completers.
-2. **Unbiased Right-Censoring at `cutoff`**: replaces missing $Y$ for $D = 1$ with `cens_y(130, Inf)` so ICE subjects enter the likelihood strictly as $P(Y \ge 130)$ (non-responders) inside a single `cppo(..., non_po = ~ trt)` model.
-3. **Unbiased Two-Part LTFU (`two_part_responder(..., type = "ltfu")`)**: fits a binary `glm` for $P(D = 1 \mid \text{trt}, x_0)$ on all patients and `cppo()` for $Y \mid D = 0, \text{trt}, x_0$ on completers, propagating joint block-diagonal uncertainty into `marginaleffects::avg_comparisons()`.
-4. **TMLE Sensitivity Check (`tmle_responder()`)**: one-step logistic fluctuation verifying zero bias strictly at `cutoff = 130`.
+1. **Biased Complete-Case**: drops everyone with `D = 1` and fits `cppo()` only
+   to completers.
+2. **Unbiased Right-Censored `cppo()`**: codes dropouts (`D = 1`) as
+   `cens_y(130, Inf)` ("known to be a non-responder, i.e. above 130") in a
+   single `cppo(..., non_po = ~ trt)` model.
+3. **Unbiased Two-Part Model (`two_part_responder(..., type = "ltfu")`)**: fits
+   a familiar logistic regression `glm(D ~ trt + x0, family = binomial)` for
+   dropout on *all* patients, fits `cppo()` on completers, and combines both
+   models (propagating uncertainty from *both* fits automatically into
+   `marginaleffects::avg_comparisons()`!).
+4. **TMLE Sensitivity Check (`tmle_responder()`)**: double-checks that the
+   estimated responder difference has zero bias right at `cutoff = 130`.
 
 ```{r ltfu-compare}
 # 1. Biased Complete-Case (drops D == 1)
 fit_cc <- cppo(y_obs ~ trt + x0, data = subset(d_ltfu, D == 0L), cutoff = 130)
 
-# 2. Unbiased Right-Censored CPPO (D == 1 right-censored at cutoff = 130)
+# 2. Unbiased Right-Censored CPPO (dropouts coded as >= 130, i.e. non-responders)
 lo_rc <- ifelse(d_ltfu$D == 1L, 130, d_ltfu$y_obs)
 hi_rc <- ifelse(d_ltfu$D == 1L, Inf, d_ltfu$y_obs)
 d_ltfu$y_rc <- cens_y(lo_rc, hi_rc)
 fit_rc <- cppo(y_rc ~ trt + x0, non_po = ~ trt, data = d_ltfu, cutoff = 130)
 
-# 3. Unbiased Two-Part LTFU model
+# 3. Unbiased Two-Part LTFU model (logistic dropout model + cppo on completers)
 ice_ltfu <- glm(D ~ trt + x0, data = d_ltfu, family = binomial())
 tp_ltfu  <- two_part_responder(ice_ltfu, fit_cc, cutoff = 130, type = "ltfu")
 
-# 4. TMLE sensitivity check on two-part LTFU
+# 4. TMLE sensitivity check
 tmle_ltfu <- tmle_responder(tp_ltfu, trt = "trt", cutoff = 130)
 tmle_ltfu
 ```
 
-Let's compare the estimates, standard errors, and bias side by side (using `marginaleffects::avg_comparisons()` when installed):
+Let's put all four estimates side by side:
 
 ```{r ltfu-table}
 gcomp_rd <- function(obj, dat, type_arg = NULL) {
@@ -484,7 +518,7 @@ if (has_me) {
   ac_rc <- marginaleffects::avg_comparisons(fit_rc, variables = "trt")
   ac_tp <- marginaleffects::avg_comparisons(tp_ltfu, variables = "trt")
   tab_ltfu <- data.frame(
-    Method   = c("Naive Complete-Case (BIASED)", "Right-Censored CPPO", "Two-Part LTFU", "TMLE Check"),
+    Method   = c("Drop D=1 / Complete-Case (BIASED)", "Right-Censored CPPO", "Two-Part LTFU", "TMLE Check"),
     Estimate = round(c(ac_cc$estimate, ac_rc$estimate, ac_tp$estimate, tmle_ltfu$rd_tmle), 4),
     SE       = round(c(ac_cc$std.error, ac_rc$std.error, ac_tp$std.error, tmle_ltfu$se_tmle), 4),
     Bias     = round(c(ac_cc$estimate, ac_rc$estimate, ac_tp$estimate, tmle_ltfu$rd_tmle) - rd_true_ltfu, 4)
@@ -497,7 +531,7 @@ if (has_me) {
     tmle_ltfu$rd_tmle
   )
   tab_ltfu <- data.frame(
-    Method   = c("Naive Complete-Case (BIASED)", "Right-Censored CPPO", "Two-Part LTFU", "TMLE Check"),
+    Method   = c("Drop D=1 / Complete-Case (BIASED)", "Right-Censored CPPO", "Two-Part LTFU", "TMLE Check"),
     Estimate = round(ests, 4),
     Bias     = round(ests - rd_true_ltfu, 4)
   )
@@ -505,13 +539,25 @@ if (has_me) {
 tab_ltfu
 ```
 
-Complete-case exclusion dramatically overstates the treatment benefit because it ignores the extra treatment-arm discontinuations, whereas right-censored `cppo`, `two_part_responder(..., type = "ltfu")`, and `tmle_responder()` all recover the true composite estimand cleanly.
+Dropping `D = 1` patients dramatically overstates the drug's benefit, while
+right-censored `cppo`, `two_part_responder(..., type = "ltfu")`, and
+`tmle_responder()` all recover the true composite Risk Difference cleanly.
 
 ---
 
-## Case Study 2: Outcome-Dependent AE / Rescue (`type = "dependent_ae"`) & TMLE
+## Walkthrough 2: Outcome-linked side effects (`type = "dependent_ae"`)
 
-Now consider a second clinical regime: Week-12 SBP $Y$ is observed for **all** patients, and a binary safety event $D = 1$ (e.g., symptomatic hypotension / orthostatic dizziness) occurs much more frequently when SBP drops very low ($Y < 115\text{ mmHg}$). Because $D$ is strongly negatively correlated with $Y$, a naive independence model that multiplies $P(D = 0 \mid \text{trt}, x_0) \times P(Y \le 130 \mid \text{trt}, x_0)$ undercounts how many low-SBP responders are disqualified by hypotension!
+Now consider a second common clinical situation: Week-12 blood pressure `y` is
+observed for **every** patient, and a disqualifying side effect `D = 1` (such as
+symptomatic hypotension / dizziness) occurs much more often when blood pressure
+drops very low (`y < 120 mmHg`).
+
+Because the side effect depends directly on `y`, simply multiplying
+$P(D = 0 \mid \text{trt}, x_0) \times P(Y \le 130 \mid \text{trt}, x_0)$
+undercounts how many low-BP patients were disqualified by dizziness! Instead,
+include `y` inside the side-effect logistic regression
+(`glm(D ~ trt + x0 + y, family = binomial)`) and pass `type = "dependent_ae"`
+and `y_var = "y"` to `two_part_responder()`.
 
 ```{r ae-sim}
 set.seed(404)
@@ -524,11 +570,11 @@ d_ae <- data.frame(
 # Observed continuous SBP for all patients
 d_ae$y <- 134 - 7.0 * d_ae$trt + 5.0 * d_ae$x0 + rlogis(n, 0, 6.5)
 
-# Outcome-dependent AE: hypotension spikes sharply as SBP drops below 120 mmHg
+# Side effect (dizziness / hypotension) spikes when SBP drops below 120 mmHg
 p_ae <- plogis(-2.1 + 1.1 * d_ae$trt - 0.16 * (d_ae$y - 122) + 0.2 * d_ae$x0)
 d_ae$D <- rbinom(n, 1, p_ae)
 
-# Exact ground-truth composite RD for this DGP
+# Large-sample ground-truth composite Risk Difference
 set.seed(9002)
 xb <- rnorm(80000)
 sim_ae_arm <- function(r) {
@@ -540,25 +586,20 @@ rd_true_ae <- sim_ae_arm(1) - sim_ae_arm(0)
 round(c(true_composite_RD = rd_true_ae), 4)
 ```
 
-Let's compare:
-
-1. **Biased Naive Complete-Case** (drops $D = 1$ patients).
-2. **Biased Naive Independence** (`two_part_responder` with `ice_fit` ignoring $Y$, i.e. `D ~ trt + x0`).
-3. **Unbiased Dependent-AE Two-Part Integral**: `ice_fit_dep <- glm(D ~ trt + x0 + y, family = binomial())` coupled with `two_part_responder(ice_fit_dep, cont_all, cutoff = 130, type = "dependent_ae", y_var = "y")`, which evaluates $\int_{-\infty}^{130} P(D = 0 \mid Y = y, R, X_0)\, dF_Y(y \mid R, X_0)$ via 24-point Gauss-Legendre quadrature!
-4. **TMLE Sensitivity Check (`tmle_responder()`)** verifying unbiasedness strictly at `cutoff = 130`.
+Let's fit and compare the two biased shortcuts against `two_part_responder(..., type = "dependent_ae")` and `tmle_responder()`:
 
 ```{r ae-compare}
 # Continuous CPPO model fit on all observed Y
 cont_all <- cppo(y ~ trt + x0, data = d_ae, cutoff = 130)
 
-# 1. Biased Complete-Case
+# 1. Biased Complete-Case (drops D == 1)
 cont_cc_ae <- cppo(y ~ trt + x0, data = subset(d_ae, D == 0L), cutoff = 130)
 
-# 2. Biased Naive Independence (omits y from ICE model!)
+# 2. Biased Naive Independence (omits y from the side-effect logistic regression!)
 ice_indep <- glm(D ~ trt + x0, data = d_ae, family = binomial())
 tp_indep  <- two_part_responder(ice_indep, cont_all, cutoff = 130, type = "ltfu")
 
-# 3. Unbiased Dependent-AE Two-Part Integral (models D | trt, x0, y)
+# 3. Unbiased Dependent-AE Two-Part model (includes y in the side-effect glm)
 ice_dep <- glm(D ~ trt + x0 + y, data = d_ae, family = binomial())
 tp_dep  <- two_part_responder(
   ice_fit  = ice_dep,
@@ -569,7 +610,7 @@ tp_dep  <- two_part_responder(
 )
 tp_dep
 
-# 4. TMLE sensitivity check on dependent-AE two-part model
+# 4. TMLE sensitivity check
 tmle_ae <- tmle_responder(tp_dep, trt = "trt", cutoff = 130)
 tmle_ae
 ```
@@ -581,9 +622,9 @@ if (has_me) {
   ac_dep2 <- marginaleffects::avg_comparisons(tp_dep,     variables = "trt")
   tab_ae <- data.frame(
     Method   = c(
-      "Naive Complete-Case (BIASED)",
-      "Naive Independence (BIASED)",
-      "Two-Part Dependent-AE (Integral)",
+      "Drop D=1 / Complete-Case (BIASED)",
+      "Multiply Overall Rates (BIASED)",
+      "Two-Part Dependent-AE (Unbiased)",
       "TMLE Sensitivity Check"
     ),
     Estimate = round(c(ac_cc2$estimate, ac_ind2$estimate, ac_dep2$estimate, tmle_ae$rd_tmle), 4),
@@ -599,9 +640,9 @@ if (has_me) {
   )
   tab_ae <- data.frame(
     Method   = c(
-      "Naive Complete-Case (BIASED)",
-      "Naive Independence (BIASED)",
-      "Two-Part Dependent-AE (Integral)",
+      "Drop D=1 / Complete-Case (BIASED)",
+      "Multiply Overall Rates (BIASED)",
+      "Two-Part Dependent-AE (Unbiased)",
       "TMLE Sensitivity Check"
     ),
     Estimate = round(ests2, 4),
@@ -611,46 +652,46 @@ if (has_me) {
 tab_ae
 ```
 
-Notice the clean complementary roles of `two_part_responder(..., type = "dependent_ae")` and `tmle_responder()`:
+Notice how `two_part_responder(..., type = "dependent_ae")` and
+`tmle_responder()` complement each other:
 
-- **`two_part_responder(..., type = "dependent_ae")`** eliminates both complete-case and independence bias by integrating $P(D = 0 \mid Y = y, R, X_0)$ against the continuous density $dF_Y(y \mid R, X_0)$, while retaining the **lower standard error** from continuous-$Y$ borrowing.
-- **`tmle_responder()`** fluctuates the predicted responder probabilities against the observed binary composite indicator $S_i = \mathbb{I}(Y_i \le 130 \land D_i = 0)$, giving a doubly robust zero-bias check (`diff_vs_plugin` near zero and EIF score residual $\approx 0$) at the price of a slightly wider binary-scale SE.
+- **`two_part_responder(..., type = "dependent_ae")`** eliminates both sources
+  of bias while keeping the **smaller standard error** gained from modeling
+  continuous `y`.
+- **`tmle_responder()`** adjusts the model predictions against the actual
+  observed `0/1` composite indicator `S_i = (y_i <= 130 & D_i == 0)`. When
+  `diff_vs_plugin` is close to zero, it confirms that the continuous model is
+  not introducing bias at your cutoff.
 
 ---
 
-## Comparison with Parametric Augmented Binary Methods
+## Comparison with Parametric Augmented Binary (`lm` + `glm`)
 
-Combining a continuous outcome model with a binary intercurrent-event model for
-a composite responder endpoint is closely related to the **Augmented Binary**
-framework introduced by Wason & Seaman (2013) for Phase II oncology trials and
-extended to multi-component composite responder endpoints by McMenamin et al.
-(2020, 2022). Understanding where `cppo` + `two_part_responder()` agrees with
-and differs from parametric Augmented Binary helps clarify when each tool is
-appropriate:
+If you have worked in oncology or Phase II trials, you may have heard of the
+**Augmented Binary** method (Wason & Seaman 2013; McMenamin et al. 2020, 2022).
+It uses the same two-part idea, except it models the continuous outcome `y` with
+an ordinary Normal linear regression (`lm()`) instead of `cppo()`.
 
-| Aspect | Parametric Augmented Binary (`lm` Gaussian + ICE model) | Semiparametric `cppo` + `two_part_responder()` |
+Here is when each approach shines:
+
+| Question | Parametric Augmented Binary (`lm()` + `glm()`) | `cppo` + `two_part_responder()` |
 |---|---|---|
-| **Continuous model for $Y$** | Parametric Normal regression ($Y \mid R, X_0 \sim \mathcal{N}(\mu, \sigma^2)$) | Semiparametric monotone I-spline CDF + penalized non-PO (`non_po`) + optional `window = c(L, U)` |
-| **Under exact Normality & equal variance** | Maximum theoretical efficiency gain | Nearly identical efficiency gain in comparative RCTs |
-| **Under skewness, floor/ceiling effects, or crossing variance shifts** | Can suffer substantial bias and inflated Type I error because $\Phi\!\big((c - \hat{\mu})/\hat{\sigma}\big)$ misstates tail mass | Dramatically more robust: monotone I-splines adapt to arbitrary skewness/ceilings, and `non_po` / `window` guard against variance shifts |
-| **Single-arm Phase II trials (`y ~ 1`)** | **Gains efficiency** by leveraging the parametric Normality assumption | **No efficiency gain over binary proportion**: without covariates or a second arm, a flexible semiparametric $\hat{F}(c)$ simply recovers $\frac{1}{n}\sum \mathbb{I}(Y_i \le c)$ |
+| **Assumes a bell curve (Normal distribution)?** | Yes (Normal errors with constant variance) | **No** (monotone spline CDF adapts to skewness, floor/ceiling effects, and spread shifts via `non_po`) |
+| **When data truly are Normal with equal spread** | Maximum theoretical precision | Nearly identical precision in comparative trials |
+| **When data are skewed or spread differs by arm** | Can be heavily biased — and can even flip the sign of the treatment effect! | Stays accurate because `cppo` does not force a Normal shape |
+| **Single-arm trials (`y ~ 1`, no control group or covariates)** | **Gains precision** from the Normal bell-curve assumption | **Same as a simple binary proportion**: without a comparison arm or covariates, a flexible CDF cannot beat the raw sample proportion |
 
-> **Single-arm vs. comparative RCTs:** This tradeoff is fundamental. In a
-> **single-arm trial** with no covariates (`y ~ 1`), Wason & Seaman's
-> parametric Augmented Binary extracts extra information strictly from the
-> parametric Normal shape assumption. A flexible semiparametric CDF cannot
-> beat the empirical proportion in a single arm without imposing a parametric
-> family. `cppo` is therefore purpose-built for **comparative randomized trials
-> (RCTs)**, where borrowing continuous ordering information across treatment
-> arms (and baseline covariates) delivers large efficiency gains without
-> fragile distributional assumptions.
+> **Important takeaway — Single-arm vs. Comparative trials:** `cppo` is built
+> for **comparative randomized trials (RCTs)** and covariate-adjusted studies,
+> where borrowing continuous ordering information across arms and baseline
+> covariates delivers strong precision gains *without* relying on a fragile
+> Normal bell-curve assumption.
 
-### Skewed & Heteroscedastic RCT with ICEs: Parametric Augmented Binary vs. `cppo`
+### Example: skewed blood pressure with a heavier control tail
 
-Let's compare a standard Gaussian Augmented Binary estimator (ordinary `lm()`
-for $Y \mid D = 0, \text{trt}, x_0$ coupled with a logistic ICE model) against
-`cppo(..., non_po = ~ trt)` + `two_part_responder(..., type = "ltfu")` on a
-right-skewed, heteroscedastic RCT (`n = 1200`) with LTFU:
+In the simulation below (`n = 1200`), the control arm has a heavier right tail
+than the drug arm. Watch what happens when you plug `lm()` into Augmented Binary
+versus `cppo(..., non_po = ~ trt)` + `two_part_responder()`:
 
 ```{r augbin-compare}
 set.seed(505)
@@ -660,10 +701,10 @@ d_ab <- data.frame(
   x0  = rnorm(n_ab)
 )
 
-# Differential LTFU
+# Differential dropout
 d_ab$D <- rbinom(n_ab, 1, plogis(-2.1 + 0.5 * d_ab$trt + 0.3 * d_ab$x0))
 
-# Right-skewed + heteroscedastic biomarker: control has a heavier right tail
+# Right-skewed outcome where control has a heavier right tail
 gen_skew_y <- function(trt, x0) {
   scale_arm <- ifelse(trt == 1, 0.22, 0.62)
   112 + 20 * exp(0.05 + 0.22 * x0 + rnorm(length(trt), 0, scale_arm))
@@ -680,7 +721,7 @@ true_arm_ab <- function(r) {
 }
 rd_true_ab <- true_arm_ab(1) - true_arm_ab(0)
 
-# 1. Parametric Gaussian Augmented Binary (lm + glm ICE)
+# 1. Parametric Gaussian Augmented Binary (lm + glm)
 comp_ab <- subset(d_ab, D == 0L)
 ice_ab  <- glm(D ~ trt + x0, data = d_ab, family = binomial())
 lm_ab   <- lm(y_obs ~ trt + x0, data = comp_ab)
@@ -707,7 +748,7 @@ cppo_ab <- cppo(
 tp_ab   <- two_part_responder(ice_ab, cppo_ab, cutoff = 130, type = "ltfu")
 rd_cppo <- gcomp_rd(tp_ab, d_ab)
 
-# 3. TMLE sensitivity check on CPPO two-part
+# 3. TMLE sensitivity check
 tmle_ab <- tmle_responder(tp_ab, trt = "trt", cutoff = 130)
 
 data.frame(
@@ -722,12 +763,75 @@ data.frame(
 )
 ```
 
-Because the control arm has a heavier right tail, `lm()` mistakes the higher
-control mean for a worse control responder rate and flips the **sign** of the
+Because the control arm has a heavier upper tail, `lm()` mistakes the higher
+control average for a worse responder rate and **flips the sign** of the
 treatment effect (`+0.080` instead of `-0.102`, over 18 percentage points of
-bias!). By contrast, semiparametric `cppo(..., non_po = ~ trt)` +
-`two_part_responder()` and `tmle_responder()` track the true composite
-responder difference closely.
+bias!). Meanwhile, `cppo(..., non_po = ~ trt)` + `two_part_responder()` and
+`tmle_responder()` track the true responder difference closely.
+
+---
+
+## Under the hood: two-part integrals, variance, and TMLE
+
+This section documents the exact statistical formulation behind
+`two_part_responder()` and `tmle_responder()`.
+
+### Target composite estimand and exact factorizations
+
+Let $R \in \{0, 1\}$ denote randomized treatment, $X_0$ baseline covariates, $Y$
+the continuous outcome, $c = \texttt{cutoff}$ the responder threshold, and
+$D \in \{0, 1\}$ the intercurrent event indicator ($D = 1$ disqualifies the
+patient as a responder). The marginal composite responder probability under arm
+$r$ and the composite Risk Difference are:
+
+$$\psi(r) = \mathbb{E}_{X_0}\!\Big[P\big(Y \le c \;\land\; D = 0 \mid R = r, X_0\big)\Big], \qquad \mathrm{RD} = \psi(1) - \psi(0).$$
+
+`two_part_responder()` supports the two exact probability factorizations:
+
+1. **Loss to follow-up (`type = "ltfu"`)**:
+   $$P(Y \le c \land D = 0 \mid R, X_0) = P(D = 0 \mid R, X_0)\, F_Y(c \mid D = 0, R, X_0),$$
+   where `ice_fit` models $P(D = 1 \mid R, X_0)$ on all randomized patients and
+   `cont_fit` (`cppo`) models $Y \mid D = 0, R, X_0$ on completers.
+2. **Outcome-dependent AE / rescue (`type = "dependent_ae"`)**:
+   $$P(Y \le c \land D = 0 \mid R, X_0) = \int_{-\infty}^{c} P(D = 0 \mid Y = y, R, X_0)\, dF_Y(y \mid R, X_0).$$
+   Because `cppo`'s I-spline density is piecewise smooth between interior knots,
+   `two_part_responder()` evaluates this integral via **composite knot-aligned
+   Gauss-Legendre quadrature** (`n_quad = 24` by default) over $[L_{\text{knot}}, c]$,
+   plus the exact boundary point mass $P(D = 0 \mid Y = L_{\text{knot}}, R, X_0)\, F_Y(L_{\text{knot}} \mid R, X_0)$
+   below the lower boundary knot.
+
+### Joint uncertainty propagation with `marginaleffects`
+
+A `"two_part_responder"` object stacks the parameter vectors of `ice_fit` and
+`cont_fit`, $\theta_{\text{joint}} = (\theta_{\text{ice}}, \theta_{\text{cont}})$,
+and exposes a joint block-diagonal covariance matrix
+$V_{\text{joint}} = \operatorname{diag}(V_{\text{ice}}, V_{\text{cont}})$
+(with support for model-based, `"HC0"`, `"HC1"`, or clustered covariances).
+Because it implements `coef`, `set_coef`, `vcov`, `predict`, and the `insight`
+/ `marginaleffects` S3 contract, `marginaleffects::avg_comparisons()` computes
+full delta-method standard errors propagating uncertainty from **both**
+submodels simultaneously.
+
+### One-step TMLE sensitivity check (`tmle_responder()`)
+
+Let $S_i = \mathbb{I}(Y_i \le c \land D_i = 0)$ be the observed binary composite
+responder indicator for patient $i$, let $\hat{Q}_0(r, X_i)$ be the initial
+predicted composite responder probability from `cppo` or `two_part_responder()`,
+and let $\hat{g}(X_i) = \hat{P}(R_i = 1 \mid X_i)$ be the propensity score
+(estimated empirically in an RCT or supplied via `ps_fit`).
+
+`tmle_responder()` performs a one-step logistic fluctuation targeting the
+average treatment effect strictly at `cutoff = c`:
+
+$$\operatorname{logit}\hat{Q}^*(r, X_i) = \operatorname{logit}\hat{Q}_0(r, X_i) + \hat{\epsilon}\, H(r, X_i), \qquad H(r, X_i) = \frac{\mathbb{I}(r = 1)}{\hat{g}(X_i)} - \frac{\mathbb{I}(r = 0)}{1 - \hat{g}(X_i)},$$
+
+where $\hat{\epsilon}$ is fit by an intercept-free logistic regression of $S_i$
+on $H(R_i, X_i)$ with offset $\operatorname{logit}\hat{Q}_0(R_i, X_i)$. The
+resulting plug-in estimate $\hat{\mathrm{RD}}_{\text{TMLE}} = \frac{1}{n}\sum_i [\hat{Q}^*(1, X_i) - \hat{Q}^*(0, X_i)]$
+solves the efficient influence function (EIF) score equation (so the EIF
+residual is numerically zero), is doubly robust, and provides a clean diagnostic
+(`diff_vs_plugin`) comparing the continuous-model estimate directly against the
+nonparametric binary-scale target at $c$.
 
 ## References
 
@@ -740,4 +844,3 @@ responder difference closely.
 - Wason JMS, Seaman SR (2013). "Using continuous data on tumour measurements to
   improve inference in phase II cancer studies." *Statistics in Medicine*,
   32(26), 4639–4650.
-

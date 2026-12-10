@@ -5,9 +5,11 @@ template:
 home:
   title: cppo — Continuous Partial Proportional Odds Models
   description: >
-    Monotone cubic I-spline continuous partial proportional odds models with
-    Laplace-REML smoothing, censoring windows, random intercepts, and native
-    marginaleffects integration. Note: vibe-coded (AI-assisted) package.
+    Generalize logistic regression to continuous outcomes: sharper responder
+    probabilities and treatment comparisons at any cutoff without assuming
+    normality, plus detection-limit censoring, local windows, smooth terms,
+    random intercepts, and intercurrent-event models. Note: vibe-coded
+    (AI-assisted) package.
 
 footer:
   structure:
@@ -26,46 +28,69 @@ navbar:
     articles:
       text: Articles
       menu:
-        - text: Getting Started with cppo
+        - text: "1. Get Started: From Logistic Regression to cppo"
           href: articles/getting-started.html
-        - text: Model Parameterization, Penalties & 2D Tensor Splines
-          href: articles/model-parameterization.html
-        - text: Censoring & Local Borrowing Windows
+        - text: "2. Detection Limits & Focusing Around Your Cutoff"
           href: articles/window-censoring.html
-        - text: Intercurrent Events, Augmented Binary & TMLE
+        - text: "3. Dropouts, Adverse Events & Composite Responders"
           href: articles/intercurrent-events.html
+        - text: "-------"
+        - text: "4. Under the Hood: Math, Splines, Penalties & 2D Smooths"
+          href: articles/model-parameterization.html
 
 articles:
-  - title: Guides & Interactive Visuals
+  - title: Applied Guides
+    desc: >
+      Start here if you know logistic regression and want to analyze continuous
+      or threshold-based outcomes right away. Each guide leads with plain-language
+      intuition and practical R code, and puts the mathematical and technical
+      details in a dedicated section at the end.
     navbar: ~
     contents:
       - getting-started
-      - model-parameterization
       - window-censoring
       - intercurrent-events
 
+  - title: Mathematical & Technical Deep Dive
+    desc: >
+      Open the hood on how cppo guarantees non-crossing probability curves,
+      penalizes non-proportional odds deviations, chooses smoothness with
+      Laplace-REML, and builds 2D smooth surfaces.
+    navbar: ~
+    contents:
+      - model-parameterization
+
 reference:
-  - title: Model Fitting
-    desc: Fit continuous partial proportional odds models and control optimization.
+  - title: Fitting Models
+    desc: >
+      Fit continuous logistic-style responder models and optionally adjust
+      numerical solver and penalty settings.
     contents:
       - cppo
       - cppo_control
 
-  - title: Censoring
-    desc: Construct censored continuous outcomes (exact, left, right, interval).
+  - title: Censored & Binned Outcomes
+    desc: >
+      Represent measurements below or above lab detection limits, or recorded
+      only as ranges, without discarding or imputing data.
     contents:
       - cens_y
 
-  - title: Methods & Inference
-    desc: Predictions, covariance matrices, random effects, and S3 summaries.
+  - title: Predictions, Uncertainty & Site Effects
+    desc: >
+      Compute responder probabilities, means, and medians; extract model-based,
+      uncertainty-adjusted, or cluster-robust standard errors; and inspect
+      estimated site-level random intercepts.
     contents:
       - predict.cppo
       - vcov.cppo
       - coef.cppo
       - cppo_ranef
 
-  - title: Intercurrent Events & Sensitivity
-    desc: Composite responder estimators and TMLE sensitivity checks.
+  - title: Dropouts, Adverse Events & Sensitivity Checks
+    desc: >
+      Estimate composite responder rates when dropouts or side effects count as
+      non-response, and run a doubly robust sensitivity check at your cutoff.
     contents:
       - two_part_responder
       - tmle_responder

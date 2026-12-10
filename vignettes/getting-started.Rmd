@@ -1,8 +1,13 @@
 ---
-title: "Get started with cppo"
+title: "Get Started: From Logistic Regression to cppo"
+description: >
+  An applied introduction to cppo starting from standard logistic regression:
+  fitting models, reading responder probabilities and risk differences,
+  relaxing constant odds ratios, adding smooth curves, and handling
+  multi-center sites.
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Get started with cppo}
+  %\VignetteIndexEntry{Get Started: From Logistic Regression to cppo}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -15,36 +20,423 @@ knitr::opts_chunk$set(
 has_me <- requireNamespace("marginaleffects", quietly = TRUE)
 ```
 
-`cppo` fits continuous partial proportional odds models for continuous or
-censored clinical outcomes. Instead of dichotomizing a biomarker at a threshold
-before fitting a model, you fit one cumulative-link model directly to the
-continuous outcome and then read off the summaries that clinicians and
-regulators care about:
+```{=html}
+<style>
+.cppo-viz {
+  --cv-bg: #ffffff;
+  --cv-card: #f8fafc;
+  --cv-fg: #0f172a;
+  --cv-muted: #475569;
+  --cv-border: #cbd5e1;
+  --cv-primary: #2563eb;
+  --cv-primary-fg: #ffffff;
+  --cv-accent-bg: #eff6ff;
+  --cv-accent-fg: #1d4ed8;
+  --cv-c1: #2563eb;
+  --cv-c2: #059669;
+  --cv-c3: #7c3aed;
+  --cv-warn: #d97706;
+  --cv-err: #dc2626;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--cv-fg);
+  background: var(--cv-card);
+  border: 1px solid var(--cv-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin: 18px 0 24px 0;
+  box-sizing: border-box;
+}
+html[data-bs-theme="dark"] .cppo-viz {
+  --cv-bg: #0f172a;
+  --cv-card: #1e293b;
+  --cv-fg: #f1f5f9;
+  --cv-muted: #94a3b8;
+  --cv-border: #334155;
+  --cv-primary: #3b82f6;
+  --cv-primary-fg: #ffffff;
+  --cv-accent-bg: #1e3a5f;
+  --cv-accent-fg: #93c5fd;
+  --cv-c1: #60a5fa;
+  --cv-c2: #34d399;
+  --cv-c3: #a78bfa;
+  --cv-warn: #fbbf24;
+  --cv-err: #f87171;
+}
+.cppo-viz *, .cppo-viz *::before, .cppo-viz *::after { box-sizing: border-box; }
+.cppo-viz-kicker {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cv-primary);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.cppo-viz-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 6px 0;
+  color: var(--cv-fg);
+}
+.cppo-viz-sub {
+  font-size: 13px;
+  color: var(--cv-muted);
+  margin: 0 0 12px 0;
+  line-height: 1.45;
+}
+.cppo-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.cppo-btn-group {
+  display: inline-flex;
+  border-radius: 6px;
+  border: 1px solid var(--cv-border);
+  overflow: hidden;
+}
+.cppo-btn {
+  font-size: 12px;
+  line-height: 1.25;
+  padding: 6px 11px;
+  border: none;
+  border-right: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  color: var(--cv-muted);
+  cursor: pointer;
+  font-family: inherit;
+}
+.cppo-btn:last-child { border-right: none; }
+.cppo-btn:hover { color: var(--cv-fg); }
+.cppo-btn.active {
+  background: var(--cv-primary);
+  color: var(--cv-primary-fg);
+  font-weight: 600;
+}
+.cppo-slider-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cv-muted);
+}
+.cppo-slider-lbl input[type="range"] {
+  width: 130px;
+  accent-color: var(--cv-primary);
+}
+.cppo-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--cv-fg);
+}
+.cppo-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 780px) {
+  .cppo-grid-2 { grid-template-columns: 1fr; }
+}
+.cppo-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.cppo-panel-head strong { color: var(--cv-fg); }
+.cppo-panel-head span { color: var(--cv-muted); }
+.cppo-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  user-select: none;
+}
+.cppo-note {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cv-muted);
+}
+.cppo-note strong { color: var(--cv-fg); }
+</style>
+```
 
-- **responder probabilities** at any threshold, such as $P(Y \le 130)$;
-- **treatment comparisons** (risk differences, risk ratios, odds ratios) with
-  confidence intervals via `marginaleffects`;
-- **continuous summaries** such as conditional means and quantiles; and
-- **flexible extensions** including penalized non-proportional odds, smooth
-  covariate effects, multi-way clustered standard errors, and Gaussian random
-  intercepts.
+If you have ever run a logistic regression in R (`glm(..., family = binomial)`),
+you already know everything you need to start using `cppo`.
 
-This article walks through a realistic multi-center clinical trial analysis
-from start to finish. At the end, a short list of questions points to the
-articles that cover the mathematical details, censoring windows, and
-intercurrent events.
+This guide walks through a complete applied clinical trial analysis from start
+to finish in plain language. You can run every step right away without diving
+into spline algebra; technical notes are gathered in a dedicated section at the
+end, and the full mathematics lives in [Under the Hood: Math, Splines,
+Penalties, and 2D Smooths](model-parameterization.html).
 
-## The data
+## The idea: from one logistic regression to every cutoff at once
 
-Consider a randomized trial of a blood-pressure-lowering therapy across 12
-clinical sites (`n = 360` patients). The outcome is Week-12 systolic blood
-pressure (`y`, in mmHg), and a patient is classified as a clinical responder
-when `y <= 130`. Baseline covariates include a standardized severity score
-(`x0`), patient age (`age`), and enrolling site (`site`).
+Suppose you run a randomized clinical trial of a blood-pressure-lowering drug.
+Every patient has a continuous Week-12 systolic blood pressure measurement (`y`,
+in mmHg), and the clinical goal is a **responder endpoint**: reaching
+`y <= 130 mmHg`.
 
-In the simulated trial below, treatment lowers average SBP and tightens its
-spread slightly (a mild departure from proportional odds), older patients have
-higher SBP with a nonlinear curve, and sites differ in their baseline averages.
+Normally, an analyst turns `y` into a `0/1` yes-or-no variable
+(`resp = y <= 130`) and fits a standard logistic regression:
+
+$$\operatorname{logit}\, P(Y \le 130 \mid x) = \alpha + \beta_1\,\text{trt} + \beta_2\,x_0.$$
+
+That works, and the output is easy to explain. **The catch** is that converting
+`y` into `0/1` throws away how close or far each patient was from `130`: a
+patient at `129 mmHg` and a patient at `98 mmHg` are both coded as `1`, while
+`131 mmHg` and `175 mmHg` are both coded as `0`. Throwing away that distance
+information leads to wider confidence intervals and less statistical power.
+
+Now imagine asking the *same* logistic regression question not just at `130`,
+but at **every possible blood pressure cutoff $y$ simultaneously**:
+
+$$\operatorname{logit}\, P(Y \le y \mid x) = \alpha(y) + \beta_1\,\text{trt} + \beta_2\,x_0.$$
+
+Instead of a single intercept $\alpha$ for one threshold, there is a smooth
+rising curve $\alpha(y)$ across all thresholds $y$, while the treatment effect
+$\beta_1$ and baseline covariate effect $\beta_2$ borrow information across the
+entire continuous scale.
+
+Statisticians call this a **continuous proportional odds model**:
+
+- **"Continuous"** because `y` stays continuous rather than being collapsed
+  into `0/1`.
+- **"Proportional odds"** simply means the treatment odds ratio $\exp(\beta_1)$
+  is assumed to be the same at every cutoff $y$.
+- **"Partial proportional odds"** (`non_po = ~ trt`) relaxes that assumption so
+  the treatment odds ratio can change smoothly across $y$ — for example, if the
+  drug also narrows the spread of blood pressures or works differently in severe
+  cases.
+
+### Visual intuition: what binary `glm()` sees vs. what `cppo()` sees
+
+Use the toggle and cutoff slider below to compare a single binary logistic
+regression against `cppo`, and switch between a **Constant Odds Ratio** and a
+**Varying Odds Ratio** (when the drug also narrows blood-pressure spread).
+
+```{=html}
+<div class="cppo-viz" id="viz-intro">
+  <div class="cppo-viz-kicker">Interactive Intuition &middot; Logistic Regression vs. cppo</div>
+  <div class="cppo-viz-title">Binary logistic regression sees only left vs. right of the cutoff; cppo uses every value</div>
+  <p class="cppo-viz-sub">
+    Slide the clinical cutoff and toggle between <strong>Binary glm()</strong> (collapses data to 0/1) and
+    <strong>Continuous cppo()</strong> (fits the full responder probability curve across all cutoffs at once).
+  </p>
+  <div class="cppo-controls-bar">
+    <div class="cppo-btn-group">
+      <button type="button" class="cppo-btn" data-imode="glm">Binary glm() at 1 cutoff</button>
+      <button type="button" class="cppo-btn active" data-imode="cppo">Continuous cppo() (all cutoffs)</button>
+    </div>
+    <div class="cppo-btn-group">
+      <button type="button" class="cppo-btn active" data-ior="po">Constant OR (Strict PO)</button>
+      <button type="button" class="cppo-btn" data-ior="npo">Varying OR (non_po = ~ trt)</button>
+    </div>
+    <label class="cppo-slider-lbl">
+      <span>Cutoff:</span>
+      <input id="vi-cut" type="range" min="110" max="155" value="130" />
+      <span id="vi-cut-v" class="cppo-mono" style="font-weight:700;min-width:60px;">130 mmHg</span>
+    </label>
+  </div>
+  <div class="cppo-grid-2">
+    <div>
+      <div class="cppo-panel-head"><strong>1. What the model sees in the data</strong><span id="vi-seen-tag">exact continuous BP</span></div>
+      <svg id="vi-dots" viewBox="0 0 340 215" class="cppo-svg"></svg>
+    </div>
+    <div>
+      <div class="cppo-panel-head"><strong>2. Responder probability P(Y &le; cutoff)</strong><span id="vi-or-tag">OR = 2.4</span></div>
+      <svg id="vi-curve" viewBox="0 0 340 215" class="cppo-svg"></svg>
+    </div>
+  </div>
+  <div id="vi-note" class="cppo-note"></div>
+</div>
+<script>
+(function() {
+  const root = document.getElementById("viz-intro");
+  const svgDots = document.getElementById("vi-dots");
+  const svgCurve = document.getElementById("vi-curve");
+  const slCut = document.getElementById("vi-cut");
+  const valCut = document.getElementById("vi-cut-v");
+  const seenTag = document.getElementById("vi-seen-tag");
+  const orTag = document.getElementById("vi-or-tag");
+  const note = document.getElementById("vi-note");
+
+  let viewMode = "cppo";
+  let orMode = "po";
+
+  // Deterministic representative sample of 28 control & 28 treatment patients
+  const ctrlY = [108,113,116,119,122,124,126,128,129,131,132,134,135,136,137,138,140,141,143,145,146,148,150,152,155,158,162,167];
+  const trtPO = [101,106,109,112,115,117,119,121,122,124,125,127,128,129,130,131,133,134,136,138,139,141,143,145,148,151,155,160];
+  const trtNPO = [110,113,115,117,119,120,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,140,142,144,147,151];
+
+  const sig = z => 1 / (1 + Math.exp(-z));
+  const yMin = 95, yMax = 175;
+  function pCtrl(y) { return sig((y - 136) / 8.0); }
+  function pTrt(y) {
+    if (orMode === "po") return sig((y - 136) / 8.0 + 0.88);
+    // Tighter spread on drug (smaller scale 5.4 instead of 8.0) -> OR rises with y
+    return sig((y - 129) / 5.4);
+  }
+
+  function render() {
+    const cut = +slCut.value;
+    valCut.textContent = cut + " mmHg";
+    const trtY = orMode === "po" ? trtPO : trtNPO;
+    const pc = pCtrl(cut), pt = pTrt(cut);
+    const oddsC = pc / Math.max(1e-6, 1 - pc);
+    const oddsT = pt / Math.max(1e-6, 1 - pt);
+    const orVal = oddsT / Math.max(1e-6, oddsC);
+    const rdPP = (pt - pc) * 100;
+
+    seenTag.textContent = viewMode === "glm" ? "only 0/1 (below vs. above)" : "exact continuous BP";
+    orTag.textContent = `At ${cut}: OR = ${orVal.toFixed(1)}, RD = ${rdPP >= 0 ? "+" : ""}${rdPP.toFixed(0)}pp`;
+
+    // ---- Panel 1: Data view ----
+    const W = 340, H = 215, pL = 56, pR = 14, pT = 24, pB = 30;
+    const pw = W - pL - pR;
+    const xOf = y => pL + ((y - yMin) / (yMax - yMin)) * pw;
+    const xCut = xOf(cut);
+
+    let dOut = "";
+    dOut += `<rect x="${pL}" y="${pT}" width="${(xCut - pL).toFixed(1)}" height="${H - pT - pB}" fill="var(--cv-c2)" fill-opacity="0.08"/>`;
+    dOut += `<line x1="${xCut.toFixed(1)}" y1="${pT}" x2="${xCut.toFixed(1)}" y2="${H - pB}" stroke="var(--cv-fg)" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    dOut += `<text x="${pL + 4}" y="${pT + 13}" font-size="11" font-weight="600" fill="var(--cv-c2)">Responder (&le; ${cut})</text>`;
+    dOut += `<text x="${W - pR - 4}" y="${pT + 13}" text-anchor="end" font-size="11" fill="var(--cv-muted)">Non-responder (&gt; ${cut})</text>`;
+
+    dOut += `<text x="${pL - 6}" y="82" text-anchor="end" font-size="12" font-weight="600" fill="var(--cv-c2)">Drug</text>`;
+    dOut += `<text x="${pL - 6}" y="146" text-anchor="end" font-size="12" font-weight="600" fill="var(--cv-muted)">Control</text>`;
+
+    function drawStrip(arr, yCenter, col) {
+      if (viewMode === "cppo") {
+        arr.forEach((v, idx) => {
+          const jitter = ((idx % 5) - 2) * 4.5;
+          const x = xOf(Math.max(yMin + 1, Math.min(yMax - 1, v)));
+          const resp = v <= cut;
+          dOut += `<circle cx="${x.toFixed(1)}" cy="${(yCenter + jitter).toFixed(1)}" r="3.7" fill="${col}" fill-opacity="${resp ? 0.92 : 0.35}" stroke="var(--cv-bg)" stroke-width="0.9"/>`;
+        });
+      } else {
+        // Collapse to binary buckets left & right of cutoff
+        const nL = arr.filter(v => v <= cut).length;
+        const nR = arr.length - nL;
+        const xL = pL + (xCut - pL) * 0.5;
+        const xR = xCut + (W - pR - xCut) * 0.5;
+        const drawCluster = (count, cx, op) => {
+          const cols = Math.min(7, Math.max(1, Math.ceil(Math.sqrt(count * 1.5))));
+          for (let i = 0; i < count; i++) {
+            const r = Math.floor(i / cols), c = i % cols;
+            const px = cx + (c - (cols - 1) / 2) * 8.5;
+            const py = yCenter + (r - (Math.ceil(count / cols) - 1) / 2) * 8.5;
+            dOut += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.6" fill="${col}" fill-opacity="${op}" stroke="var(--cv-bg)" stroke-width="0.8"/>`;
+          }
+        };
+        if (nL > 0) drawCluster(nL, xL, 0.92);
+        if (nR > 0) drawCluster(nR, xR, 0.35);
+      }
+    }
+    drawStrip(trtY, 78, "var(--cv-c2)");
+    drawStrip(ctrlY, 142, "var(--cv-muted)");
+
+    dOut += `<line x1="${pL}" y1="${H - pB}" x2="${W - pR}" y2="${H - pB}" stroke="var(--cv-border)" stroke-width="1.2"/>`;
+    [100, 120, 140, 160].forEach(yt => {
+      dOut += `<text x="${xOf(yt).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">${yt}</text>`;
+    });
+    dOut += `<text x="${xCut.toFixed(1)}" y="${pT - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--cv-fg)">${cut}</text>`;
+    svgDots.innerHTML = dOut;
+
+    // ---- Panel 2: Probability curves vs single-cutoff points ----
+    const cL = 40, cR = 14, cT = 24, cB = 30;
+    const cw = W - cL - cR, ch = H - cT - cB;
+    const xC = y => cL + ((y - yMin) / (yMax - yMin)) * cw;
+    const yP = p => cT + (1 - p) * ch;
+    const ys = Array.from({ length: 81 }, (_, i) => yMin + (i / 80) * (yMax - yMin));
+
+    let cOut = "";
+    cOut += `<line x1="${xC(cut).toFixed(1)}" y1="${cT}" x2="${xC(cut).toFixed(1)}" y2="${H - cB}" stroke="var(--cv-fg)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    [0, 0.5, 1].forEach(p => {
+      cOut += `<line x1="${cL}" y1="${yP(p).toFixed(1)}" x2="${W - cR}" y2="${yP(p).toFixed(1)}" stroke="var(--cv-border)" stroke-width="${p === 0 ? 1.2 : 0.7}" stroke-dasharray="${p === 0 ? '' : '3 3'}"/>`;
+      cOut += `<text x="${cL - 5}" y="${(yP(p) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--cv-muted)">${Math.round(p * 100)}%</text>`;
+    });
+
+    const ptsC = ys.map(y => `${xC(y).toFixed(1)},${yP(pCtrl(y)).toFixed(1)}`).join(" ");
+    const ptsT = ys.map(y => `${xC(y).toFixed(1)},${yP(pTrt(y)).toFixed(1)}`).join(" ");
+    const curveOp = viewMode === "cppo" ? 1.0 : 0.16;
+    cOut += `<polyline points="${ptsC}" fill="none" stroke="var(--cv-muted)" stroke-opacity="${curveOp}" stroke-width="2.2" stroke-dasharray="5 3"/>`;
+    cOut += `<polyline points="${ptsT}" fill="none" stroke="var(--cv-c2)" stroke-opacity="${curveOp}" stroke-width="2.6"/>`;
+
+    // Highlight gap at chosen cutoff
+    cOut += `<line x1="${xC(cut).toFixed(1)}" y1="${yP(pc).toFixed(1)}" x2="${xC(cut).toFixed(1)}" y2="${yP(pt).toFixed(1)}" stroke="var(--cv-primary)" stroke-width="3"/>`;
+    cOut += `<circle cx="${xC(cut).toFixed(1)}" cy="${yP(pc).toFixed(1)}" r="5" fill="var(--cv-muted)" stroke="var(--cv-bg)" stroke-width="1.6"/>`;
+    cOut += `<circle cx="${xC(cut).toFixed(1)}" cy="${yP(pt).toFixed(1)}" r="5.5" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.6"/>`;
+
+    // Legend
+    cOut += `<line x1="${cL + 4}" y1="13" x2="${cL + 18}" y2="13" stroke="var(--cv-c2)" stroke-width="2.6"/><text x="${cL + 22}" y="17" font-size="11" fill="var(--cv-fg)">Drug (${Math.round(pt * 100)}%)</text>`;
+    cOut += `<line x1="${cL + 98}" y1="13" x2="${cL + 112}" y2="13" stroke="var(--cv-muted)" stroke-width="2.2" stroke-dasharray="4 2"/><text x="${cL + 116}" y="17" font-size="11" fill="var(--cv-muted)">Control (${Math.round(pc * 100)}%)</text>`;
+    [100, 120, 140, 160].forEach(yt => {
+      cOut += `<text x="${xC(yt).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">${yt}</text>`;
+    });
+    svgCurve.innerHTML = cOut;
+
+    if (viewMode === "glm") {
+      note.innerHTML = `<strong>Binary glm() at ${cut} mmHg:</strong> Every patient is collapsed into just two piles (&le; ${cut} vs. &gt; ${cut}), so the model only estimates two single dots on the right. Exact blood-pressure distances are discarded.`;
+    } else if (orMode === "po") {
+      note.innerHTML = `<strong>Continuous cppo() (Constant OR):</strong> Every exact patient value helps fit the smooth curves. Slide the cutoff from 110 to 155 and notice the treatment Odds Ratio stays <strong>constant at 2.4</strong> everywhere — that is what "proportional odds" means.`;
+    } else {
+      note.innerHTML = `<strong>Continuous cppo() with <code>non_po = ~ trt</code> (Varying OR):</strong> Here the drug also narrows blood-pressure spread (a steeper curve). Slide the cutoff from 110 to 155 to watch the Odds Ratio change across cutoffs (currently <strong>OR = ${orVal.toFixed(1)}</strong> at ${cut} mmHg).`;
+    }
+  }
+
+  root.querySelectorAll("[data-imode]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      viewMode = btn.dataset.imode;
+      root.querySelectorAll("[data-imode]").forEach(b => b.classList.toggle("active", b.dataset.imode === viewMode));
+      render();
+    });
+  });
+  root.querySelectorAll("[data-ior]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      orMode = btn.dataset.ior;
+      root.querySelectorAll("[data-ior]").forEach(b => b.classList.toggle("active", b.dataset.ior === orMode));
+      render();
+    });
+  });
+  slCut.addEventListener("input", render);
+  render();
+})();
+</script>
+```
+
+## Example study: a multi-center blood pressure trial
+
+Let's simulate a realistic randomized clinical trial across 12 hospitals
+(`n = 360` patients):
+
+- `y`: Week-12 systolic blood pressure (mmHg). Clinical responder target:
+  `y <= 130`.
+- `resp`: the `0/1` responder indicator (`as.integer(y <= 130)`) you would feed
+  to `glm()`.
+- `trt`: treatment arm (`1` = new drug, `0` = control).
+- `x0`: standardized baseline severity score (higher = sicker at baseline).
+- `age`: patient age in years (nonlinear relationship with blood pressure).
+- `site`: enrolling hospital (`S01` through `S12`).
+
+In this trial, the drug lowers average blood pressure *and* slightly narrows its
+spread (so the odds ratio varies mildly across cutoffs), older patients have
+higher blood pressure along a curved trend, and hospitals vary slightly in
+baseline blood pressure.
 
 ```{r sim-data}
 library(cppo)
@@ -65,79 +457,124 @@ age_s <- (trial$age - 55) / 15
 mu_y  <- 135 - 5.5 * trial$trt + 5.0 * trial$x0 + 4.5 * plogis(2.2 * age_s) +
   site_eff[as.integer(trial$site)]
 sd_y  <- ifelse(trial$trt == 1, 9.5, 12.5) + 2.0 * pmax(0, age_s)
-trial$y <- mu_y + rnorm(n, mean = 0, sd = sd_y)
+trial$y    <- mu_y + rnorm(n, mean = 0, sd = sd_y)
+trial$resp <- as.integer(trial$y <= 130)
 
 head(trial, 5)
 ```
 
-## Fit a proportional odds model
+## Step 1: Fit your first `cppo` model (and compare with `glm`)
 
-Start with `cppo()`. Setting `cutoff = 130` pins an interior spline knot at the
-clinical threshold, centers the intercept there, and tells `predict()` to
-return responder probabilities $P(Y \le 130)$ by default.
+Compare a standard logistic regression on `resp` with a continuous proportional
+odds model on `y`:
 
 ```{r fit-po}
+# Standard logistic regression (only knows whether y <= 130)
+fit_glm <- glm(resp ~ trt + x0, data = trial, family = binomial())
+
+# Continuous proportional odds model (uses exact values of y)
 fit_po <- cppo(y ~ trt + x0, data = trial, cutoff = 130)
 summary(fit_po)
 ```
 
-In `cppo`, higher values of the linear predictor correspond to a **higher**
-cumulative probability $F(y) = P(Y \le y)$. Here the positive `trt` coefficient
-means treated patients have higher odds of achieving lower SBP.
+Three practical points for reading the output:
 
-Individual log-odds coefficients are rarely the final reporting target. From
-the same fit, `predict()` computes conditional responder probabilities,
-expected SBP, and conditional medians or quartiles without refitting:
+1. **Same sign convention as `glm(y <= 130 ~ ...)`**: A **positive**
+   coefficient means **higher odds of achieving $Y \le y$** (lower blood
+   pressure = more responders). Here `trt > 0` means the drug increases the
+   odds of reaching the target, and `x0 < 0` means sicker baseline patients have
+   lower odds of reaching the target.
+2. **What `cutoff = 130` does**: It tells `cppo()` that `130` is your primary
+   clinical threshold, so the `(Intercept)` is the baseline log-odds right at
+   `y <= 130`, extra flexibility is anchored at `130`, and `predict()` returns
+   $P(Y \le 130)$ by default.
+3. **Why the standard error shrinks**: Compare the `trt` log-odds estimate and
+   its standard error between binary `glm()` and `cppo()`:
+
+```{r compare-glm-po}
+glm_trt <- summary(fit_glm)$coefficients["trt", c("Estimate", "Std. Error")]
+po_trt  <- c(
+  Estimate     = unname(coef(fit_po)["trt"]),
+  `Std. Error` = sqrt(vcov(fit_po)["trt", "trt"])
+)
+round(rbind("Binary glm(resp ~ trt + x0)" = glm_trt, "Continuous cppo(y ~ trt + x0)" = po_trt), 4)
+```
+
+Notice how `cppo()` cuts the standard error substantially while answering the
+same clinical question — because it did not throw away how close or far each
+patient was from `130`.
+
+## Step 2: Predictions clinicians actually use
+
+Log-odds coefficients are rarely what you put in a clinical table or paper. From
+the **same single model**, `predict()` computes responder probabilities at
+`130` (or any other cutoff!), expected average blood pressure, and predicted
+medians — all without refitting:
 
 ```{r predict-po}
 profiles <- data.frame(trt = c(0, 1), x0 = c(0, 0))
 cbind(
   profiles,
   p_resp_130 = round(predict(fit_po, newdata = profiles, type = "cdf", cutoff = 130), 3),
+  p_resp_120 = round(predict(fit_po, newdata = profiles, type = "cdf", cutoff = 120), 3),
   mean_sbp   = round(predict(fit_po, newdata = profiles, type = "mean"), 1),
   median_sbp = round(predict(fit_po, newdata = profiles, type = "quantile", probs = 0.5), 1)
 )
 ```
 
-## Marginal responder probabilities and treatment comparisons
+(In `predict()`, `type = "cdf"` stands for *cumulative distribution function*,
+which is simply $P(Y \le \text{cutoff})$ — the responder probability.)
 
-`cppo` integrates directly with `marginaleffects`. To ask *"what responder rate
-would we observe if every patient received control vs. treatment?"*, use
-`avg_predictions()` and `avg_comparisons()`. Both average predictions over the
-observed covariate distribution (g-computation) and propagate parameter
-uncertainty automatically via the delta method.
+## Step 3: Overall treatment comparisons (Risk Difference & Risk Ratio)
+
+In the table above, we predicted for a single patient with average baseline
+severity (`x0 = 0`). Usually in a study you want the **population-level**
+question: *"What overall responder percentage would we see if every patient in
+the trial received the drug vs. if every patient received control?"*
+
+`cppo` integrates directly with the `marginaleffects` package to compute those
+standardized (g-computation) responder rates, the **Risk Difference (RD)**, and
+the **Risk Ratio (RR)** — complete with confidence intervals:
 
 ```{r me-po, eval = has_me}
 library(marginaleffects)
 
-# Marginal responder rate P(Y <= 130) in each arm
+# Overall responder rate P(Y <= 130) in each arm
 avg_predictions(fit_po, variables = "trt")
 
-# Marginal responder Risk Difference (RD)
+# Overall responder Risk Difference (Drug - Control)
 avg_comparisons(fit_po, variables = "trt")
 
-# Marginal responder Risk Ratio (RR)
+# Overall responder Risk Ratio (Drug / Control)
 avg_comparisons(fit_po, variables = "trt", comparison = "ratioavg")
 ```
 
-## Relaxing proportional odds with `non_po`
+## Step 4: What if the treatment odds ratio varies across cutoffs? (`non_po`)
 
-A strict proportional odds model assumes the treatment log-odds ratio is
-identical at every SBP value. When treatment also changes outcome variability or
-acts differently in the tails, pass `non_po = ~ trt`.
+Our first model (`fit_po`) assumed that the drug's odds ratio is identical at
+every blood pressure level. What if the drug also narrows the spread of blood
+pressures (as in our simulated trial!), or works better around `130 mmHg` than
+at `165 mmHg`?
 
-By default (`non_po_sp = NULL`), `cppo()` estimates the non-PO smoothing
-parameter via Laplace restricted maximum likelihood (REML) and defaults
-`vcov()` to Wood (2016) unconditional standard errors so smoothing-parameter
-uncertainty is reflected in confidence intervals. For pre-specified Phase III
-statistical analysis plans (SAPs) where data-driven tuning is undesirable, you
-can instead fix the smoothing parameter directly with `non_po_sp = 2.0`:
+You can relax the constant-odds-ratio assumption for `trt` with a single extra
+argument: **`non_po = ~ trt`**.
+
+Instead of fitting an unpenalized, overly wiggly curve, `cppo` smoothly shrinks
+unnecessary wiggle back toward a constant odds ratio. You have two choices for
+how much shrinkage to apply:
+
+1. **Automatic (default, `non_po_sp = NULL`)**: `cppo` estimates the right
+   amount of flexibility from the data and automatically adjusts standard errors
+   to reflect that data-driven step.
+2. **Pre-specified (`non_po_sp = 2.0`)**: For confirmatory clinical trials with
+   a pre-specified Statistical Analysis Plan (SAP), you can lock in a fixed
+   moderate penalty ahead of time.
 
 ```{r fit-nonpo}
-# Data-adaptive Laplace-REML (Wood 2016 unconditional SEs by default)
+# Option A: Automatic data-adaptive smoothing (default)
 fit_reml <- cppo(y ~ trt + x0, non_po = ~ trt, data = trial, cutoff = 130)
 
-# Pre-specified fixed Phase III SAP penalty
+# Option B: Pre-specified fixed penalty for a locked trial SAP
 fit_sap <- cppo(
   y ~ trt + x0,
   non_po = ~ trt,
@@ -147,44 +584,50 @@ fit_sap <- cppo(
 )
 
 c(
-  reml_lambda = unname(fit_reml$lambdas),
-  reml_edf    = round(fit_reml$edf, 2),
-  sap_edf     = round(fit_sap$edf, 2)
+  auto_penalty = round(unname(fit_reml$lambdas), 3),
+  auto_edf     = round(fit_reml$edf, 2),
+  sap_edf      = round(fit_sap$edf, 2)
 )
 ```
 
-Comparing the marginal responder risk difference across all three models is a
-single loop over `avg_comparisons()`:
+Let's compare the estimated responder Risk Difference and its standard error
+across binary `glm()` and all three `cppo` models:
 
 ```{r compare-nonpo, eval = has_me}
 models <- list(
-  "Strict PO"              = fit_po,
-  "Non-PO (Laplace-REML)"  = fit_reml,
+  "Binary GLM (y <= 130)"  = fit_glm,
+  "Strict PO (cppo)"       = fit_po,
+  "Non-PO (Automatic)"     = fit_reml,
   "Non-PO (Fixed SAP=2.0)" = fit_sap
 )
 
 do.call(rbind, lapply(models, function(m) {
   ac <- avg_comparisons(m, variables = "trt")
+  edf_val <- if (inherits(m, "cppo")) round(m$edf, 2) else length(coef(m))
   data.frame(
     Estimate = round(ac$estimate, 4),
     SE       = round(ac$std.error, 4),
     CI_low   = round(ac$conf.low, 4),
     CI_high  = round(ac$conf.high, 4),
-    EDF      = round(m$edf, 2)
+    EDF      = edf_val
   )
 }))
 ```
 
-## Smooth covariate effects and 2D non-PO surfaces
+All three `cppo` models deliver noticeably tighter confidence intervals than
+binary `glm()`, and `non_po = ~ trt` protects against bias whenever the
+treatment effect changes across the blood-pressure scale.
 
-Nonlinear covariate effects use bare `s(var, k = ...)` syntax inside either
-`formula` or `non_po` (parsed directly from the formula without exporting `s()`,
-so `mgcv::s()` is never masked):
+## Step 5: Adding curved covariate effects (`s(age)`)
 
-- `y ~ trt + x0 + s(age, k = 8)` lets age shift SBP nonlinearly while keeping a
-  constant proportional odds effect across SBP levels.
-- `non_po = ~ trt + s(age, k = 6)` allows the effect of age to vary smoothly in
-  **both** age and SBP via a 2D tensor-product smooth.
+Sometimes a baseline covariate like `age` does not affect the outcome in a
+straight line. Just like in generalized additive models (`mgcv`), you can write
+`s(age, k = 6)` directly inside the formula:
+
+- `y ~ trt + x0 + s(age, k = 6)` fits a smooth curve for age (still assuming
+  age's odds ratio is constant across blood pressure cutoffs).
+- Adding `s(age, k = 6)` inside `non_po = ~ trt + s(age, k = 6)` lets the effect
+  of age bend smoothly across **both** age and blood pressure (a 2D surface).
 
 ```{r fit-smooths}
 fit_1d <- cppo(y ~ trt + x0 + s(age, k = 6), data = trial, cutoff = 130)
@@ -197,69 +640,122 @@ fit_2d <- cppo(
 )
 
 data.frame(
-  Model  = c("Strict PO", "1D s(age)", "2D non_po = ~ trt + s(age)"),
+  Model  = c("Strict PO", "Curved age: s(age)", "2D age & BP: non_po = ~ trt + s(age)"),
   EDF    = round(c(fit_po$edf, fit_1d$edf, fit_2d$edf), 2),
   LogLik = round(c(fit_po$loglik, fit_1d$loglik, fit_2d$loglik), 2)
 )
 ```
 
-## Multi-center clustering: clustered SEs and random intercepts
+*(Note: `cppo` parses `s()` straight from the formula without exporting a
+function named `s()`, so it never conflicts with `mgcv::s()`.)*
 
-When patients are enrolled across clinical sites (or measured repeatedly),
-`cppo` offers two complementary approaches:
+## Step 6: Multi-center studies (clustered SEs vs. site random intercepts)
 
-1. **Cluster-robust standard errors** keep the marginal working model and
-   adjust the variance-covariance matrix for within-site correlation via
-   `vcov(fit, cluster = ~ site)` (multi-way formulas such as `~ site + physician`
-   are also supported). Pass `vcov = ~ site` straight into `avg_comparisons()`.
-2. **Gaussian random intercepts** model site-to-site heterogeneity explicitly
-   with lme4-style `(1 | site)` (or `re(site)`), estimating the random-effect
-   standard deviation $\hat{\sigma}_{\text{site}}$ via Laplace-REML.
+In multi-center trials or repeated-measures studies, patients from the same
+hospital (`site`) tend to be slightly more alike than patients from different
+hospitals. `cppo` supports the two standard ways applied researchers handle
+clustering:
+
+1. **Cluster-robust standard errors**: Keep the same model, and simply adjust
+   the standard errors for within-site correlation by passing `cluster = ~ site`
+   to `vcov()` (or `vcov = ~ site` directly to `avg_comparisons()`). Multi-way
+   clustering such as `~ site + physician` also works.
+2. **Site random intercepts**: Explicitly model site-to-site differences with
+   lme4-style `(1 | site)` (or `re(site)`), inspect site estimates with
+   `cppo_ranef()`, and predict either for a specific hospital or for an average
+   ("population-level") hospital using `re_form = NA`.
 
 ```{r clustering}
-# 1. Cluster-robust SEs on the working model
-se_model   <- sqrt(vcov(fit_reml, type = "unconditional")["trt", "trt"])
+# 1. Compare standard, robust (HC1), and site-clustered SEs for trt
+se_default <- sqrt(vcov(fit_reml)["trt", "trt"])
 se_hc1     <- sqrt(vcov(fit_reml, type = "HC1")["trt", "trt"])
 se_cluster <- sqrt(vcov(fit_reml, cluster = ~ site)["trt", "trt"])
-round(c(unconditional = se_model, HC1 = se_hc1, cluster_site = se_cluster), 4)
+round(c(default_uncond = se_default, robust_HC1 = se_hc1, cluster_site = se_cluster), 4)
 ```
 
 ```{r cluster-me, eval = has_me}
-# Cluster-robust marginal responder Risk Difference
+# Cluster-robust Risk Difference in one line
 avg_comparisons(fit_reml, variables = "trt", vcov = ~ site)
 ```
 
 ```{r random-intercept}
-# 2. Explicit Gaussian random intercept by site
+# 2. Explicit Gaussian random intercept by hospital site
 fit_re <- cppo(y ~ trt + x0 + (1 | site), data = trial, cutoff = 130)
 summary(fit_re)
 
 # Estimated site-level random intercepts (first 6 sites)
 head(round(cppo_ranef(fit_re)$site, 3))
 
-# Population-level prediction (re_form = NA sets site random effects to 0)
-nd_pop <- data.frame(trt = c(0, 1), x0 = c(0, 0), site = factor("S01", levels = levels(trial$site)))
+# Predict for Site S01 vs. a typical/population-level site (re_form = NA)
+nd_pop <- data.frame(
+  trt  = c(0, 1),
+  x0   = c(0, 0),
+  site = factor("S01", levels = levels(trial$site))
+)
 cbind(
-  trt = c(0, 1),
-  site_S01   = round(predict(fit_re, newdata = nd_pop, type = "cdf", cutoff = 130), 3),
-  pop_level  = round(predict(fit_re, newdata = nd_pop, type = "cdf", cutoff = 130, re_form = NA), 3)
+  trt       = c(0, 1),
+  site_S01  = round(predict(fit_re, newdata = nd_pop, type = "cdf", cutoff = 130), 3),
+  pop_level = round(predict(fit_re, newdata = nd_pop, type = "cdf", cutoff = 130, re_form = NA), 3)
 )
 ```
 
+---
+
+## Under the hood: technical notes for this workflow
+
+Everything above is enough to run day-to-day applied analyses. If you want to
+know what `cppo` is doing behind the scenes, here is a brief technical roadmap
+(full derivations appear in [Under the Hood: Math, Splines, Penalties, and 2D
+Smooths](model-parameterization.html)):
+
+- **Why `cppo` uses positive slope multipliers (avoiding intersecting linear
+  predictors)**: Classic partial proportional odds models add an unconstrained
+  adjustment $z^\top \gamma(y)$ to the baseline curve $\alpha(y)$. For some
+  patient profiles or during standard-error perturbations, two thresholds'
+  linear predictors can **intersect** ($h(y_2 \mid x) < h(y_1 \mid x)$ even
+  though $y_2 > y_1$), predicting impossible negative probabilities between
+  $y_1$ and $y_2$. `cppo` avoids intersecting linear predictors completely by
+  building the baseline from monotone cubic **I-splines** (Ramsay 1988) and
+  scaling each local slope by a strictly positive multiplier
+  $w_j(z) = \exp(\eta_j + \sum_k Z_{ik} d_{k,j}) > 0$. Because every local
+  slope stays strictly positive, $h(y \mid x, z)$ always rises with $y$ for
+  every patient and every parameter value (while still allowing Treatment and
+  Control curves to cross each other freely when treatment changes spread!).
+- **Cutoff anchoring**: When `cutoff = 130` is supplied, `cppo` places an
+  interior knot at `130` and subtracts the basis evaluated at `130`,
+  $\tilde{I}_j(y) = I_j(y) - I_j(130)$, so $\tilde{I}_j(130) = 0$ and the linear
+  predictor $x^\top \beta$ equals the exact log-odds at `130`.
+- **Automatic smoothness (`lambdas`) and `EDF`**: When `non_po_sp = NULL` (or
+  when `s()` / `(1 | site)` terms are present), `cppo` chooses smoothing
+  parameters $\lambda$ by **Laplace restricted maximum likelihood (REML)**.
+  `EDF` (*effective degrees of freedom*) summarizes how many parameters the
+  model effectively used after penalization — lower EDF means stronger shrinkage
+  toward strict proportional odds or a straight line.
+- **Standard errors in `vcov()`**:
+  - When any smoothing parameter is estimated by REML, `vcov()` defaults to
+    `type = "unconditional"` (Wood 2016), which adds the uncertainty in
+    estimating $\hat{\lambda}$ onto the usual inverse-Hessian variance
+    (`type = "model"`).
+  - When all penalties are fixed (or for strict PO), `vcov()` defaults to
+    `type = "model"`.
+  - `"HC0"`, `"HC1"`, and `cluster = ~ ...` compute sandwich covariance matrices
+    with an exact analytic penalized-score adjustment so penalization does not
+    artificially inflate robust SEs.
+- **Random intercepts**: `(1 | site)` uses the exact Laplace-REML equivalence
+  between Gaussian random intercepts with variance $\sigma_{\text{site}}^2$ and
+  a ridge penalty $\lambda_{\text{re}} = \sigma_{\text{site}}^{-2}$ on site
+  indicators.
+
 ## Where to go next
 
-- **How are the monotone splines, non-PO penalties, and 2D tensor smooths
-  constructed?** Read the [Model Parameterization, Penalties, and 2D Tensor
-  Splines](model-parameterization.html) article for the mathematical formulation
-  and interactive visual explanations of $d_1 \dots d_8$, Ridge + Roughness
-  springs, and 3D effect surfaces.
-- **How do I handle assay detection limits, interval censoring, or protect my
-  responder estimand from extreme tail outliers?** Read [Censoring & Local
-  Borrowing Windows Around Clinical Cutoffs](window-censoring.html) to see how
-  `cens_y()`, `survival::Surv()`, and `window = c(L, U)` work and how much
-  effective sample size (ESS) continuous borrowing gains over binary `glm()`.
-- **What if patients discontinue treatment, drop out, or experience adverse
-  events that disqualify them as responders?** Read [Handling Intercurrent
-  Events (ICEs): Bias, Censoring, Two-Part Models, and
-  TMLE](intercurrent-events.html) for composite censoring,
-  `two_part_responder()`, and `tmle_responder()` sensitivity checks.
+- **Do you have lab detection limits, range-binned measurements, or worry about
+  extreme outliers distorting your cutoff?** Read [Detection Limits & Focusing
+  Around Your Cutoff](window-censoring.html) to learn about `cens_y()`,
+  `window = c(L, U)`, and how much sample size `cppo` saves over binary `glm()`.
+- **Do patients drop out, take rescue medication, or experience side effects
+  that disqualify them as responders?** Read [Dropouts, Adverse Events, and
+  Composite Responders](intercurrent-events.html) for right-censoring,
+  `two_part_responder()`, and the `tmle_responder()` robustness check.
+- **Want the full mathematical details and interactive spline/penalty
+  visuals?** Read [Under the Hood: Math, Splines, Penalties, and 2D
+  Smooths](model-parameterization.html).
