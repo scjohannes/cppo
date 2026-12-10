@@ -47,6 +47,8 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians">
 <li><a class="dropdown-item" href="articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="articles/simulation-study.html">Simulation study</a></li>
   </ul>
 </li>
@@ -117,7 +119,7 @@
 </tr>
 </tbody>
 </table>
-<p><strong>The extra precision is not free.</strong> It comes from assuming that the drug has the same odds ratio at every cutoff (<em>proportional odds</em>). If that is wrong, the estimate can be biased. The documentation shows how to check the assumption and how to relax it.</p>
+<p><strong>The extra precision has a price.</strong> It comes from assuming that the drug has the same odds ratio at every cutoff (<em>proportional odds</em>). If that is wrong, the estimate can be biased. The documentation shows how to check the assumption and how to relax it.</p>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
@@ -177,13 +179,13 @@
 </tr>
 </tbody>
 </table>
-<p><strong>For statisticians:</strong> <a href="https://scjohannes.github.io/cppo/articles/statistical-overview.html">cppo for statisticians</a> covers the estimand, efficiency, assumptions and related methods. A <a href="https://scjohannes.github.io/cppo/articles/simulation-study.html">simulation study</a> shows how much there is to gain and when the method fails.</p>
+<p><strong>For statisticians:</strong> <a href="https://scjohannes.github.io/cppo/articles/statistical-overview.html">cppo for statisticians</a> covers the estimand, the model, efficiency, assumptions and related methods. <a href="https://scjohannes.github.io/cppo/articles/parameterization.html">The parameterization in pictures</a> shows how effects can vary without predictors that cross. <a href="https://scjohannes.github.io/cppo/articles/intercurrent-events.html">Intercurrent events in pictures</a> shows how composite endpoints are estimated from two models. A <a href="https://scjohannes.github.io/cppo/articles/simulation-study.html">simulation study</a> shows how much there is to gain and when the method fails.</p>
 <p><strong>Technical documentation:</strong> <a href="https://scjohannes.github.io/cppo/articles/model-and-likelihood.html">model and likelihood</a>, <a href="https://scjohannes.github.io/cppo/articles/penalties-and-inference.html">penalties and inference</a>, <a href="https://scjohannes.github.io/cppo/articles/composite-theory.html">composite endpoints: theory</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="status">Status<a class="anchor" aria-label="anchor" href="#status"></a>
 </h2>
-<p><code>cppo</code> is new and was vibe-coded, that is, written with extensive help from AI. Its numerical core is tested against a separate implementation in plain R and against <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>. Review and validate it yourself before you use it where mistakes are costly, above all in regulatory submissions.</p>
+<p><code>cppo</code> is new and was vibe-coded, that is, written with extensive help from AI. Its numerical core is tested against a separate implementation in plain R and against <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>.</p>
 <p>Please report problems at <a href="https://github.com/scjohannes/cppo/issues" class="external-link uri">https://github.com/scjohannes/cppo/issues</a>.</p>
 </div>
 <div class="section level2">
@@ -234,7 +236,7 @@
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer>

@@ -9,11 +9,9 @@ measured values.
 The main function is
 [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md).
 [`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md)
-describes outcomes with detection limits,
+describes outcomes with detection limits, and
 [`two_part_responder()`](https://scjohannes.github.io/cppo/reference/two_part_responder.md)
-handles composite endpoints, and
-[`tmle_responder()`](https://scjohannes.github.io/cppo/reference/tmle_responder.md)
-checks a model against the observed responders. All examples use
+handles composite endpoints. All examples use
 [diabetes_trial](https://scjohannes.github.io/cppo/reference/diabetes_trial.md).
 
 Start with

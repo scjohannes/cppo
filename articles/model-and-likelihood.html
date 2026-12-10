@@ -47,6 +47,8 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians">
 <li><a class="dropdown-item" href="../articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="../articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="../articles/simulation-study.html">Simulation study</a></li>
   </ul>
 </li>
@@ -394,14 +396,16 @@ and finite-difference steps, as used by <code>marginaleffects</code>,
 are always valid too. The price is that the log odds ratio is no longer
 linear in a continuous
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>.</p>
-<p>The illustration shows what the
+<p><a href="parameterization.html">The parameterization in pictures</a>
+compares the two approaches step by step. The illustration below shows
+what the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>j</mi></msub><annotation encoding="application/x-tex">d_j</annotation></semantics></math>
 do.</p>
 <div class="cppo-viz" id="viz-act1">
   <div class="cppo-viz-title">How the deviations d<sub>j</sub> shape the treatment effect</div>
   <p class="cppo-viz-sub">
     On control, the curve rises with slopes <code>e<sup>η<sub>j</sub></sup></code>, on the drug with
-    <code>e<sup>η<sub>j</sub> + d<sub>j</sub></sup></code>. Pick a pattern, or drag the dots in panel 1. Up makes the drug curve steeper in that part of the outcome range, down makes it flatter. Schematic, not fitted to data.
+    <code>e<sup>η<sub>j</sub> + d<sub>j</sub></sup></code>. Pick a pattern, or drag the dots in panel 1. Up makes the drug curve steeper in that part of the outcome range, down makes it flatter. Schematic example.
   </p>
   <div class="cppo-viz-row">
     <div class="cppo-btn-group">
@@ -704,10 +708,9 @@ gives practically the same answer:</p>
 </tr>
 </tbody>
 </table>
-<p>Smoothing is not what makes <code>cppo</code> more precise than a
-logistic regression. The proportional odds structure is. What the spline
-adds is a density, and with it a natural way to penalize departures from
-proportional odds.</p>
+<p>Both owe their advantage over a logistic regression to the
+proportional odds structure. The spline adds a density, and with it a
+natural way to penalize departures from proportional odds.</p>
 </div>
 </div>
 <div class="section level2">
@@ -949,7 +952,7 @@ ordinal response variables. <em>Applied Statistics</em> 39:205–217. <a href="h
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer>

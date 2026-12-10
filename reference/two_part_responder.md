@@ -99,10 +99,10 @@ in both models and use the negative cutoff.
 
 [`vignette("composite-endpoints")`](https://scjohannes.github.io/cppo/articles/composite-endpoints.md)
 for a worked example,
+[`vignette("intercurrent-events")`](https://scjohannes.github.io/cppo/articles/intercurrent-events.md)
+for an illustrated explanation,
 [`vignette("composite-theory")`](https://scjohannes.github.io/cppo/articles/composite-theory.md)
-for derivations,
-[`tmle_responder()`](https://scjohannes.github.io/cppo/reference/tmle_responder.md)
-for a check.
+for derivations.
 
 ## Examples
 

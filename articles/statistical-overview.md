@@ -17,17 +17,160 @@ cumulative logit model to a continuous outcome,
 \operatorname{logit} P(Y \le y \mid x) = \alpha(y) + x^\top\beta,
 ```
 
-with $`\alpha(y)`$ an unspecified increasing function, represented by a
-monotone spline. For variables in `non_po`, the effect may vary smoothly
-with $`y`$. The variation is shrunk toward zero by a penalty whose size
-is estimated by REML. The model is then used to estimate $`P(Y \le c)`$
-at a cutoff $`c`$, usually standardized over the covariates to give a
-marginal risk difference.
+It has two parts:
+
+- **$`\alpha(y)`$ describes the shape of the outcome distribution.** It
+  can be any smooth increasing function, so the outcome may be skewed or
+  have long tails. `cppo` represents it by a monotone spline. There are
+  other ways, and [the next section](#why-a-spline) explains the choice.
+- **$`\beta`$ describes the effects of treatment and covariates**, as
+  log odds ratios. By default they are the same at every $`y`$
+  (proportional odds). For variables in `non_po`, the effect may vary
+  smoothly with $`y`$. This variation is shrunk toward zero by a
+  penalty, whose size is estimated by REML or fixed by you.
+
+The model is then used to estimate $`P(Y \le c)`$ at a cutoff $`c`$,
+usually standardized over the covariates to give a marginal risk
+difference.
 
 Compared with dichotomizing at $`c`$ and fitting a logistic regression,
 this is more efficient if the effect is (nearly) the same at all
-cutoffs, and biased if it is not and the model is not allowed to find
-out.
+cutoffs, and biased if the effect varies and the model has no way to
+adapt.
+
+## Why a spline?
+
+You do not need a spline to analyze a continuous outcome with a
+cumulative logit model. To see the alternatives, write the model as
+
+``` math
+\alpha(Y) = -x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
+```
+
+It is a linear model for a *transformed* outcome, and $`\alpha`$ is the
+transformation. The question is how much we want to assume about it.
+
+### The alternatives
+
+**A straight line**, $`\alpha(y) = a + by`$ with $`b > 0`$, is a linear
+regression with logistic errors. Replace the logistic by the normal
+distribution, and it is the usual linear regression. It needs only two
+parameters and is the most precise if it is right. But response rates
+depend directly on the shape of the distribution, so they are wrong if
+the shape is wrong. You can transform the outcome first, for example
+with a logarithm, but then you have to pick the transformation.
+
+**A few categories** with one intercept each, as in
+[`MASS::polr()`](https://rdrr.io/pkg/MASS/man/polr.html). This makes no
+assumption about the shape. It loses some information, the categories
+are arbitrary, and you only get probabilities at their limits.
+
+**One intercept for every distinct value**, as in
+[`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html). $`\alpha`$ is then
+a step function that jumps at each observed value (Liu and colleagues
+2017). Nothing is assumed about the shape, no information is lost, and
+the estimated odds ratio does not change if you transform the outcome.
+The price is hundreds of parameters.
+
+**A monotone spline**, as in `cppo`. $`\alpha`$ is a smooth increasing
+curve with a handful of parameters, 8 by default and an intercept. It
+adapts to the shape of the distribution, with no need to pick a
+transformation.
+
+Here are all four for the urine albumin of the example trial, which is
+very skewed and has detection limits. The model adjusts for arm and
+baseline, and the target is 30 or lower:
+
+![Estimated alpha of y for urine albumin from 5 to 150. The step
+function with one intercept per value rises steeply at first and then
+flattens. The spline follows it closely. The straight line is too high
+at the lowest values, too low between about 15 and 65, and too high
+beyond.](statistical-overview_files/figure-html/alpha-figure-1.png)
+
+| $`\alpha(y)`$ | Parameters for $`\alpha`$ | Log odds ratio (SE) | Control | Drug | Difference |
+|:---|---:|---:|---:|---:|---:|
+| Straight line | 2 | 0.30 (0.15) | 50.7% | 57.8% | 7.2 |
+| Straight line, log outcome | 2 | 0.41 (0.15) | 60.7% | 69.6% | 8.9 |
+| Four categories (10, 30, 100) | 3 | 0.40 (0.17) | 61.6% | 70.2% | 8.7 |
+| One intercept per value | 320 | 0.41 (0.16) | 61.4% | 70.3% | 8.9 |
+| Monotone spline | 9 | 0.41 (0.16) | 60.5% | 69.5% | 9.0 |
+
+Observed, without a model, 59.2% on control and 72.0% on the drug
+reached the target. The straight line is far off, because the outcome is
+skewed. Its logarithm happens to work well here, but you would have to
+know that in advance. The other three need no such choice.
+
+### With one odds ratio, the spline changes little
+
+In the table, the spline gives nearly the same result as one intercept
+per value. With a single odds ratio, the estimate depends almost only on
+the order of the outcomes, which both keep. **The precision of `cppo`
+comes from the [assumption of proportional
+odds](#where-the-efficiency-comes-from).** A step function gains just as
+much.
+
+If one odds ratio is all you need,
+[`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html) is an excellent
+choice. It is more mature, and faster with tens of thousands of
+patients.
+
+### What the spline makes possible
+
+**Effects that vary with the outcome.** This is the main reason. If the
+odds ratio may change with $`y`$, we need a curve $`\beta(y)`$. With a
+separate odds ratio at every distinct value, the curve would be mostly
+noise, and the gain over logistic regression would be gone. We want a
+*smooth* curve, pulled toward a constant. In `cppo`, the same spline
+functions that describe $`\alpha(y)`$ also describe how the effect
+departs from a constant, and the penalty acts on their coefficients.
+
+**Valid probabilities.** Once effects vary,
+$`\alpha(y) + x^\top\beta(y)`$ has to increase in $`y`$ for every
+patient. Otherwise the model claims that fewer patients are below 8 than
+below 7. If varying effects are simply added to separate intercepts,
+nothing prevents this. The spline is built from increasing functions
+with positive weights, so it cannot happen. [The parameterization in
+pictures](https://scjohannes.github.io/cppo/articles/parameterization.md)
+shows how this works.
+
+**A density.** A smooth distribution function has a derivative. Exact
+values contribute their density to the likelihood, and censored values
+the probability of their range, so exact values, detection limits and
+ranges fit into one likelihood. The density is also needed for
+[composite
+endpoints](https://scjohannes.github.io/cppo/articles/composite-theory.md)
+whose event depends on the outcome, where the model averages over all
+values up to the cutoff. Step functions can handle censoring too, but
+ranges that overlap need special algorithms.
+
+**Few parameters.** Standard errors of risk differences, clustered
+covariance matrices and the estimation of the penalty all work with the
+matrix of all parameters. It is small here, and stays small as the trial
+grows. `marginaleffects` also recomputes the predictions for each
+parameter, so about ten are more convenient than several hundred.
+
+**Any cutoff.** The estimated probability changes smoothly between
+observed values.
+
+### What the spline costs
+
+- **The number of basis functions has to be chosen.** It rarely matters
+  much. Estimates at the cutoff hardly change beyond a `df` of about 5
+  ([example](https://scjohannes.github.io/cppo/articles/model-and-likelihood.html#the-spline)).
+- **Smoothness is an assumption.** The spline cannot follow jumps. If
+  many patients share the same value, because of coarse rounding or a
+  true point mass such as zero, probabilities near that value will be
+  off. Enter rounded values [as
+  ranges](https://scjohannes.github.io/cppo/articles/detection-limits.html#rounded-values),
+  or use `orm()`.
+- **Transforming the outcome changes the result slightly**, because a
+  smooth curve in $`y`$ is not exactly the same as a smooth curve in
+  $`\log y`$. The knots are quantiles, which keeps the difference small.
+- **It says nothing beyond the observed range.** The curve is constant
+  there. The same is true of the step function. Only the straight line
+  extrapolates, for better or worse.
+- **Fitting is harder.** Models with `non_po` sometimes do not converge
+  at the first attempt.
 
 ## The estimand
 
@@ -50,14 +193,15 @@ The target is the same as that of the dichotomized analysis:
 estimates it by standardization (g-computation): predict for every
 patient under both treatments and average. In a randomized trial this is
 the unconditional risk difference, whichever covariates are in the
-model. Adjustment affects precision and not the estimand.
+model. Adjustment only affects precision.
 
-This is not true of the **odds ratio**. The coefficient of treatment is
-a log odds ratio *conditional on the covariates*. Because odds ratios
-are not collapsible, it moves away from zero as prognostic covariates
-are added, even in a randomized trial. Two analyses with different
-covariates estimate different odds ratios. If you need an odds ratio
-that does not depend on the adjustment set, ask for the marginal one:
+The **odds ratio** does depend on the covariates. The coefficient of
+treatment is a log odds ratio *conditional on the covariates*. Because
+odds ratios are not collapsible, it moves away from zero as prognostic
+covariates are added, even in a randomized trial. Two analyses with
+different covariates estimate different odds ratios. If you need an odds
+ratio that does not depend on the adjustment set, ask for the marginal
+one:
 
 ``` r
 
@@ -119,8 +263,8 @@ fraction $`q_2`$ of outcomes reduces the numerator to
 $`1 - q_1^3 - q_2^3`$. Because of the cubes, moderate windows are cheap.
 One that keeps the middle 50% retains 97% of the information.
 
-**The gain comes from the assumption and not from the spline.** A model
-in which the treatment effect varies freely with $`y`$ is, without
+**The gain comes from the assumption of proportional odds.** A model in
+which the treatment effect varies freely with $`y`$ is, without
 covariates, equivalent to estimating the two distribution functions
 separately. At the cutoff that is hardly better than comparing two
 proportions. Everything in between, such as `non_po` with a penalty,
@@ -128,20 +272,122 @@ trades one for the other.
 
 ## When proportional odds fails
 
-With a single odds ratio, the maximum likelihood estimate converges to
-an average of $`\log\mathrm{OR}(y)`$ over the outcome distribution, with
-the most weight on the middle. The estimate of $`\Delta(c)`$ is biased
-to the extent that the log odds ratio at $`c`$ differs from this
-average. A robust covariance matrix does not help with this.
+With a single odds ratio, the estimate is an average of the log odds
+ratios at all cutoffs, with the most weight on the middle of the outcome
+distribution. The estimate of $`\Delta(c)`$ is biased to the extent that
+the log odds ratio at $`c`$ differs from this average. A robust
+covariance matrix does not help with this.
+
+### What a single odds ratio averages
+
+The weights in this average follow from how many patients fall into each
+category.
+
+Take two arms without covariates and an outcome with ordered categories
+$`k = 1, \dots, K`$, lowest (best) first. For a continuous outcome,
+every distinct value is a category. Let $`\hat p_{ak} = n_{ak} / n_a`$
+be the observed proportion of arm $`a`$ in category $`k`$, $`\bar p_k`$
+the proportion in both arms together, and $`\hat F_{ak}`$ and
+$`\bar F_k`$ the corresponding cumulative proportions, with
+$`\bar F_0 = 0`$.
+
+**Seen by category: implied utilities.** The score test of
+$`\beta = 0`$, which is the Wilcoxon test, compares the mean of a
+utility $`u_k`$ between the arms:
+
+``` math
+\sum_{k=1}^{K} (\hat p_{1k} - \hat p_{0k})\, u_k = \hat\theta - \tfrac12,
+\qquad u_k = 1 - \frac{\bar F_{k-1} + \bar F_k}{2} .
+```
+
+The utility of a category is the share of all patients who did worse,
+counting ties as half. It is close to 1 for the best and close to 0 for
+the worst category. $`\hat\theta`$ is the probability that a treated
+patient has a better outcome than a control patient, again counting ties
+as half. One step from $`\beta = 0`$ toward the maximum of the
+likelihood gives the log odds ratio
+
+``` math
+\hat\beta \approx \frac{6\,(\hat\theta - \tfrac12)}{1 - \sum_k \bar p_k^3} .
+```
+
+The step in utility from one category to the next is
+$`u_k - u_{k+1} = (\bar p_k + \bar p_{k+1}) / 2`$. So the distance
+between two categories depends only on how many patients are in them.
+Clinical importance plays no role.
+
+**Seen by cutoff: weights of the odds ratios.** Let
+$`\log\widehat{\mathrm{OR}}_k`$ be the observed log odds ratio for being
+in category $`k`$ or lower. Summation by parts, and
+$`\hat F_{1k} - \hat F_{0k} \approx \bar F_k (1 - \bar F_k) \log\widehat{\mathrm{OR}}_k`$
+for moderate effects, turn the same estimate into
+
+``` math
+\hat\beta \approx \frac{\sum_{k=1}^{K-1} w_k \log\widehat{\mathrm{OR}}_k}{\sum_{k=1}^{K-1} w_k},
+\qquad w_k = \bar F_k (1 - \bar F_k)(\bar p_k + \bar p_{k+1}) .
+```
+
+A cutoff counts for more if it splits the patients evenly, and if many
+patients are in the two categories next to it.
+
+Here is glucose in the example trial, where the odds ratio is not
+constant, in six categories:
+
+| Glucose    | Control |  Drug | Implied utility | Cutoff | Log odds ratio | Weight |
+|:-----------|--------:|------:|----------------:|-------:|---------------:|-------:|
+| 6 or lower |    2.4% |  3.6% |            0.98 |      6 |           0.42 |     2% |
+| 6 to 7     |   17.2% | 29.6% |            0.85 |      7 |           0.71 |    33% |
+| 7 to 8     |   24.0% | 35.2% |            0.59 |      8 |           1.03 |    47% |
+| 8 to 10    |   32.8% | 26.4% |            0.29 |     10 |           1.73 |    16% |
+| 10 to 12   |   15.2% |  4.4% |            0.09 |     12 |           2.43 |     2% |
+| above 12   |    8.4% |  0.8% |            0.02 |        |                |        |
+
+The weighted average of the log odds ratios is 1.05, and the one-step
+estimate is 0.98. `cppo(glucose ~ arm)`, which uses the exact values,
+gives 0.99. At the target of 7, the observed log odds ratio is only
+0.71, but that cutoff has 33% of the weight, and the others pull the
+estimate up.
+
+The utilities may not be the ones you would choose. Going from “7 to 8”
+to “8 to 10” costs 0.30. Going from “10 to 12” to “above 12” costs 0.07,
+simply because few patients are there.
+
+**For a continuous outcome**, the weight at the cutoff with a fraction
+$`v`$ of all patients at or below it is proportional to $`v(1 - v)`$.
+The middle half of the patients provides 69% of the weight. A `window`
+turns each tail into a single category, whose weight moves to the window
+limit. If the window keeps the middle 50%, each limit has 15% of the
+weight.
+
+**With covariates**, the same holds for patients with the same
+covariates. Their outcomes are ranked against what the model expects for
+such patients.
+
+Every summary of an outcome implies utilities. A difference in means
+uses the measured value itself. $`\Delta(c)`$ uses 1 up to the cutoff
+and 0 above it. A single odds ratio uses ranks. `cppo` reports
+$`\Delta(c)`$, but with a single odds ratio it lets the rank-based
+average decide how large $`\Delta(c)`$ is. If proportional odds holds,
+all cutoffs have the same odds ratio and the weights only affect
+precision. Otherwise, they determine the answer, which then also depends
+on the mix of patients and on the allocation ratio.
+
+The approximations are good for small and moderate effects. For large
+ones, the maximum likelihood estimate still is a compromise between the
+cutoffs, but with somewhat different weights.
+
+### A false effect at the cutoff
 
 A particularly unpleasant case is a treatment that changes the spread of
 the outcome and leaves $`P(Y \le c)`$ alone. If $`c`$ is not in the
 center of the distribution, the model will report an effect at $`c`$
 that does not exist. In our simulations of this situation with 500
 patients, the model with one odds ratio rejected the true null
-hypothesis at $`c`$ in 84% of trials.
+hypothesis at $`c`$ in 83% of trials.
 
-There are three remedies.
+### Remedies
+
+There are three.
 
 **A penalized departure (`non_po = ~arm`).** The estimator is a
 compromise between the efficient and the unbiased one, with weights
@@ -154,8 +400,8 @@ as it is after a pretest, though less abruptly. In the simulations,
 coverage of nominal 95% intervals with 500 patients was 94.4% under
 proportional odds and 95.0% with an increasing odds ratio. When the log
 odds ratio was constant up to the cutoff and faded to zero above it,
-coverage was only 87.5%, and power was lower than with logistic
-regression.
+coverage was only 87.5%, power was lower and the mean squared error 20%
+higher than with logistic regression.
 
 **A fixed, weak penalty (`non_po_sp = 2`).** This avoids the data-driven
 choice. In the simulations, coverage was at least 94.0% in all
@@ -163,12 +409,12 @@ scenarios. The gain over logistic regression with 500 patients was
 equivalent to 20% to 26% more patients.
 
 **A window.** This removes the influence of the exact values in the
-tails but not of the numbers of patients there. It helps when departures
-are confined to the tails.
+tails. The numbers of patients there still count. It helps when
+departures are confined to the tails.
 
-Testing proportional odds and then choosing the model is not a fourth
-remedy. The test has little power against departures that matter for
-$`\Delta(c)`$, and the selection invalidates the confidence interval.
+Avoid testing proportional odds and then choosing the model. The test
+has little power against departures that matter for $`\Delta(c)`$, and
+the selection invalidates the confidence interval.
 
 Proportional odds is also assumed for each covariate that is not in
 `non_po`. Violations there matter less for the treatment contrast in a
@@ -176,16 +422,18 @@ randomized trial, but they can affect the standardized response rates.
 
 ## What to use when
 
-| Setting | Suggestion |
+| Situation | Suggestion |
 |:---|:---|
-| Confirmatory trial, robustness first | Standardized logistic regression as primary analysis, `cppo` as supportive |
-| Confirmatory trial, `cppo` as primary analysis | `non_po = ~arm, non_po_sp = 2`, prespecified, with logistic regression as sensitivity analysis |
-| Exploratory analysis, secondary endpoints | `non_po = ~arm`, with logistic regression alongside |
-| Small trial (under about 100 per arm) | As for confirmatory trials. One odds ratio only if it is tenable on subject-matter grounds, since the data will not tell you |
+| You want little bias whatever the odds ratio does | `non_po = ~arm, non_po_sp = 2` |
+| You expect a similar odds ratio at most cutoffs, and want the model to adapt if it is wrong | `non_po = ~arm` |
+| You have strong reasons to expect one odds ratio | The default |
+| You want no assumption about other cutoffs | Standardized logistic regression |
+| Small trial (under about 100 per arm) | `non_po = ~arm, non_po_sp = 2`. The data can hardly show whether one odds ratio applies |
 
-These are our suggestions and not established guidance. The [simulation
-study](https://scjohannes.github.io/cppo/articles/simulation-study.md)
-has the numbers behind them.
+Choose the model before you see the outcome data, and report the
+logistic regression alongside. These suggestions are based on our
+[simulation
+study](https://scjohannes.github.io/cppo/articles/simulation-study.md).
 
 ## Standard errors
 
@@ -227,13 +475,12 @@ has the numbers behind them.
   rounding](https://scjohannes.github.io/cppo/articles/detection-limits.html#rounded-values).
 - **Convergence** fails in a small percentage of fits with `non_po`.
   There is a warning, and a smaller `df` nearly always helps.
-- **Clustered standard errors for composite endpoints** are not
-  available.
+- **Clustered standard errors for composite endpoints** need an event
+  model from [`glm()`](https://rdrr.io/r/stats/glm.html).
 - **Maturity.** The package is new and was written with AI assistance.
   The likelihood and its derivatives are tested against an independent
   implementation, and proportional odds fits against
-  [`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html). Validate it
-  yourself before relying on it for a regulatory submission.
+  [`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html).
 
 ## References
 

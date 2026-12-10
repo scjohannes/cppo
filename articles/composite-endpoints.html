@@ -47,6 +47,8 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians">
 <li><a class="dropdown-item" href="../articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="../articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="../articles/simulation-study.html">Simulation study</a></li>
   </ul>
 </li>
@@ -321,43 +323,29 @@ the exact event model, has to be settled in the protocol.</p>
 <div class="section level2">
 <h2 id="check-against-the-observed-successes">Check against the observed successes<a class="anchor" aria-label="anchor" href="#check-against-the-observed-successes"></a>
 </h2>
-<p>Both approaches rely on models. The observed yes/no successes do not,
-so they make a useful cross-check. <code><a href="../reference/tmle_responder.html">tmle_responder()</a></code> takes
-the model-based estimate and corrects it until it agrees with the
-observed success rate in each arm:</p>
+<p>Both approaches rely on models. The logistic regression on the yes/no
+endpoint relies on much less: in a randomized trial, its estimate is
+right on average in large samples even if its model is not. That makes
+it a good check.</p>
+<p>For hypoglycemia, the two-part model gave 7.4 points and the logistic
+regression 3.9, a gap of 3.5 points. Is that a lot? As a rough
+yardstick, the gap has a standard error of</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">check</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/tmle_responder.html">tmle_responder</a></span><span class="op">(</span><span class="va">success</span>, trt <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
-<span><span class="va">check</span></span>
-<span><span class="co">#&gt; TMLE Responder Sensitivity Check (1-step logistic fluctuation)</span></span>
-<span><span class="co">#&gt; Treatment: arm (drug vs control) | Cutoff: 7 | n: 500 | PS: empirical (RCT)</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;          Estimator P(S=1|A=1) P(S=1|A=0)     RD     SE  CI_low CI_high</span></span>
-<span><span class="co">#&gt;  TMLE (fluctuated)      0.259      0.221 0.0383 0.0376 -0.0353   0.112</span></span>
-<span><span class="co">#&gt;     Plug-in g-comp      0.269      0.195 0.0736     NA      NA      NA</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Difference (TMLE - plug-in): -0.035 | EIF score residual: -1.29e-15</span></span>
-<span><span class="co">#&gt; Note: TMLE uses only responder status at cutoff = 7, so it lacks the precision from continuous-Y borrowing.</span></span>
-<span><span class="co">#&gt; A gap well beyond sampling noise suggests that the model is biased there.</span></span></code></pre></div>
-<p>The first row is the corrected estimate and the second the
-model-based one from before. <code>RD</code> is the risk difference, and
-<code>A=1</code> stands for the drug. You can ignore the rest of the
-output.</p>
-<p>The corrected estimate is about as imprecise as logistic regression,
-so it is not a replacement. What matters is the gap between the two:
--3.5 points here. Is that a lot? As a rough yardstick, the gap has a
-standard error of</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">main</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">success</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">check</span><span class="op">$</span><span class="va">se_tmle</span><span class="op">^</span><span class="fl">2</span> <span class="op">-</span> <span class="va">main</span><span class="op">$</span><span class="va">std.error</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.02497</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">two_part</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">success</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="va">logistic</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">safe_success</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, family <span class="op">=</span> <span class="va">binomial</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span><span class="op">)</span>,</span>
+<span>  variables <span class="op">=</span> <span class="st">"arm"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">logistic</span><span class="op">$</span><span class="va">std.error</span><span class="op">^</span><span class="fl">2</span> <span class="op">-</span> <span class="va">two_part</span><span class="op">$</span><span class="va">std.error</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0.02494</span></span></code></pre></div>
 <p>So this gap is about 1.4 times its standard error, which chance can
 easily produce. Twice or more would be a reason to go back to the
 models. In these simulated data, the true difference is 6.3 points,
-between the two estimates and closer to the model-based one.</p>
-<p><strong>A smaller gap does not prove the models right.</strong> With
-a few hundred patients, the check can miss errors of several points. For
+between the two estimates and closer to the two-part model.</p>
+<p><strong>A small gap does not prove the models right.</strong> With a
+few hundred patients, the check can miss errors of several points. For
 <a href="varying-odds-ratios.html">glucose</a>, where we know that the
-default model is wrong, the gap is 4.6 points but only 1.7 standard
+default model is wrong, the gap is 4.6 points but only 1.8 standard
 errors. So also ask whether the gap would matter clinically.</p>
 </div>
 <div class="section level2">
@@ -404,6 +392,10 @@ both models, and set <code>cutoff = -c</code>.</li>
 <code>avg_comparisons(success, variables = "arm", vcov = ~site)</code>,
 as for a single model. The event model has to be a <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>,
 and the hospital has to be a column in the data of both models.</li>
+<li>
+<a href="intercurrent-events.html">Intercurrent events in
+pictures</a> shows how the two models are combined and why the result is
+unbiased.</li>
 <li>Derivations are in <a href="composite-theory.html">Composite
 endpoints: theory</a>.</li>
 </ul>
@@ -419,7 +411,7 @@ endpoints: theory</a>.</li>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer>

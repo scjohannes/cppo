@@ -47,6 +47,8 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians">
 <li><a class="dropdown-item" href="../articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="../articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="../articles/simulation-study.html">Simulation study</a></li>
   </ul>
 </li>
@@ -301,7 +303,7 @@ patient above 8 counts as “above 8” whether the value is 9 or 12.</p>
 that.</strong> Harm in the sickest patients is a finding in itself.
 Always look at the whole distribution in each arm, and report what you
 see.</p>
-<p>A window is not a cure for everything:</p>
+<p>A window has limits:</p>
 <ul>
 <li>
 <strong>It does not help if the odds ratio changes inside the
@@ -349,8 +351,7 @@ severity</td>
 close to one odds ratio</td>
 </tr>
 <tr class="odd">
-<td align="left">The result has to hold up, as in a confirmatory
-trial</td>
+<td align="left">You want little bias whatever the odds ratio does</td>
 <td align="left"><code>non_po = ~arm, non_po_sp = 2</code></td>
 <td align="left">Some precision, little bias</td>
 </tr>
@@ -372,12 +373,10 @@ the more convincing result makes the confidence interval meaningless,
 and so does testing for proportional odds first and choosing the model
 on the basis of the test. Small studies have little chance of detecting
 a violation that matters.</p>
-<p>For a confirmatory trial, the cautious choice is logistic regression
-as the main analysis, with <code>cppo</code> in support. If
-<code>cppo</code> is to be the main analysis, we suggest
-<code>non_po = ~arm, non_po_sp = 2</code>. In our <a href="simulation-study.html">simulation study</a> it was the only
-<code>cppo</code> model with reliable confidence intervals in every
-scenario, and it was still more precise than logistic regression.</p>
+<p>In our <a href="simulation-study.html">simulation study</a>,
+<code>non_po = ~arm, non_po_sp = 2</code> was the only <code>cppo</code>
+model with reliable confidence intervals in every scenario, and it was
+still more precise than logistic regression.</p>
 <p>Always report the logistic regression as well. If the two results
 differ by <a href="planning-and-reporting.html#the-result-differs-a-lot-from-logistic-regression">more
 than chance would explain</a>, find out why before you believe the
@@ -388,11 +387,11 @@ narrower one.</p>
 </h2>
 <ul>
 <li>
-<code>non_po</code> accepts any covariate, not only treatment:
+<code>non_po</code> accepts any covariate:
 <code>non_po = ~ arm + baseline</code>.</li>
 <li>With <code>non_po</code>, the coefficient <code>armdrug</code> in
-<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> is the log odds ratio <em>at the cutoff</em>, not
-an overall effect.</li>
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> is the log odds ratio <em>at the
+cutoff</em>.</li>
 <li>Do not use <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">AIC()</a></code> to choose between one odds ratio and
 <code>non_po</code>. It favors <code>non_po</code> too often.</li>
 <li>How the penalty works, with an interactive illustration: <a href="penalties-and-inference.html">Penalties and inference</a>.</li>
@@ -409,7 +408,7 @@ an overall effect.</li>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer>

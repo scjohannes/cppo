@@ -21,12 +21,10 @@ the marginaleffects package.
 - [`cppo_ranef()`](https://scjohannes.github.io/cppo/reference/cppo_ranef.md)
   : Estimated group effects
 
-## Composite endpoints and checks
+## Composite endpoints
 
 - [`two_part_responder()`](https://scjohannes.github.io/cppo/reference/two_part_responder.md)
   : Response rates for composite endpoints
-- [`tmle_responder()`](https://scjohannes.github.io/cppo/reference/tmle_responder.md)
-  : Check a risk difference against the observed responders
 
 ## Example data
 

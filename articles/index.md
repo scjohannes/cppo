@@ -52,11 +52,24 @@ the method fails.
   The model, the estimand, where the efficiency comes from, what can go
   wrong, and how cppo relates to methods you already know.
 
+- [The parameterization in
+  pictures](https://scjohannes.github.io/cppo/articles/parameterization.md):
+
+  From the traditional proportional odds model to the one in cppo, why
+  added deviations can make linear predictors cross, and why they cannot
+  cross here.
+
+- [Intercurrent events in
+  pictures](https://scjohannes.github.io/cppo/articles/intercurrent-events.md):
+
+  How two models are combined into one success rate, how the integral is
+  computed, and why the result is unbiased.
+
 - [How much does cppo gain, and when does it
   fail?](https://scjohannes.github.io/cppo/articles/simulation-study.md):
 
-  A simulation study with a known truth: precision, bias, coverage and
-  false positive rates of cppo and logistic regression.
+  A simulation study with a known truth: bias, precision, mean squared
+  error, type I error and coverage of cppo and logistic regression.
 
 ### Technical documentation
 
@@ -78,4 +91,4 @@ Formulas and algorithms, for checking or extending the method.
   theory](https://scjohannes.github.io/cppo/articles/composite-theory.md):
 
   The two factorizations behind two_part_responder(), their assumptions,
-  and the targeted check in tmle_responder().
+  and the comparison with logistic regression.

@@ -134,7 +134,7 @@ Three ways for age to enter the model
 
 The surface shows the effect of age on the log odds of being at or below
 y, for every age and every y. Drag to rotate it, and move the sliders to
-cut through it. Schematic, not fitted to data.
+cut through it. Schematic example.
 
 SMOOTH, PROPORTIONAL
 
@@ -200,11 +200,10 @@ gradients from implicit differentiation. The bounds are
 `cppo_control(sp_min = )` ($`10^{-4}`$) below and `sp_max` above, where
 `Inf` means $`10^8`$.
 
-**Estimates at the upper bound are common and not a failure.** When the
-data show no more departure from proportional odds than chance would
-produce, the criterion decreases all the way to $`\lambda = \infty`$.
-For HbA1c in the example trial this happens, and for glucose it does
-not:
+**Estimates at the upper bound are common and harmless.** When the data
+show no more departure from proportional odds than chance would produce,
+the criterion decreases all the way to $`\lambda = \infty`$. For HbA1c
+in the example trial this happens, and for glucose it does not:
 
 ``` r
 
@@ -288,8 +287,8 @@ criterion is flat near the upper bound.
 
 At the bound itself the corrections vanish and the standard errors equal
 those of the proportional odds model. They then describe the precision
-*if proportional odds is true*, not the uncertainty about whether it is.
-The [simulation
+*if proportional odds is true* and leave out the uncertainty about that
+assumption. The [simulation
 study](https://scjohannes.github.io/cppo/articles/simulation-study.md)
 shows what this means for coverage.
 
@@ -302,8 +301,8 @@ u_g = \sum_{i \in g} s_i - \frac{S_\lambda\hat\theta}{G} .
 
 Here $`g`$ runs over the $`G`$ clusters, or over single observations
 without clustering. The subtraction is needed because at a penalized
-maximum the scores sum to $`S_\lambda\hat\theta`$ and not to zero. HC1
-multiplies by $`n / (n - \mathrm{edf})`$. Clustered versions multiply by
+maximum the scores sum to $`S_\lambda\hat\theta`$. HC1 multiplies by
+$`n / (n - \mathrm{edf})`$. Clustered versions multiply by
 $`G / (G - 1)`$ unless `cadjust = FALSE`.
 
 With two or more clustering variables, `cluster = ~ site + physician`,
@@ -321,10 +320,7 @@ estimate at the cutoff stays biased.
 passes the chosen matrix through the delta method. It treats the
 observed covariates as fixed, so the interval refers to the average
 effect *among patients like those in the study*. Adding the sampling
-variation of the covariates usually changes little. The standard error
-of
-[`tmle_responder()`](https://scjohannes.github.io/cppo/reference/tmle_responder.md)
-includes it.
+variation of the covariates usually changes little.
 
 ## Random intercepts
 

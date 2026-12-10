@@ -238,54 +238,36 @@ the exact event model, has to be settled in the protocol.
 
 ## Check against the observed successes
 
-Both approaches rely on models. The observed yes/no successes do not, so
-they make a useful cross-check.
-[`tmle_responder()`](https://scjohannes.github.io/cppo/reference/tmle_responder.md)
-takes the model-based estimate and corrects it until it agrees with the
-observed success rate in each arm:
+Both approaches rely on models. The logistic regression on the yes/no
+endpoint relies on much less: in a randomized trial, its estimate is
+right on average in large samples even if its model is not. That makes
+it a good check.
+
+For hypoglycemia, the two-part model gave 7.4 points and the logistic
+regression 3.9, a gap of 3.5 points. Is that a lot? As a rough
+yardstick, the gap has a standard error of
 
 ``` r
 
-check <- tmle_responder(success, trt = "arm")
-check
-#> TMLE Responder Sensitivity Check (1-step logistic fluctuation)
-#> Treatment: arm (drug vs control) | Cutoff: 7 | n: 500 | PS: empirical (RCT)
-#> 
-#>          Estimator P(S=1|A=1) P(S=1|A=0)     RD     SE  CI_low CI_high
-#>  TMLE (fluctuated)      0.259      0.221 0.0383 0.0376 -0.0353   0.112
-#>     Plug-in g-comp      0.269      0.195 0.0736     NA      NA      NA
-#> 
-#> Difference (TMLE - plug-in): -0.035 | EIF score residual: -1.29e-15
-#> Note: TMLE uses only responder status at cutoff = 7, so it lacks the precision from continuous-Y borrowing.
-#> A gap well beyond sampling noise suggests that the model is biased there.
-```
-
-The first row is the corrected estimate and the second the model-based
-one from before. `RD` is the risk difference, and `A=1` stands for the
-drug. You can ignore the rest of the output.
-
-The corrected estimate is about as imprecise as logistic regression, so
-it is not a replacement. What matters is the gap between the two: -3.5
-points here. Is that a lot? As a rough yardstick, the gap has a standard
-error of
-
-``` r
-
-main <- avg_comparisons(success, variables = "arm")
-sqrt(check$se_tmle^2 - main$std.error^2)
-#> [1] 0.02497
+two_part <- avg_comparisons(success, variables = "arm")
+logistic <- avg_comparisons(
+  glm(safe_success ~ arm + baseline, family = binomial, data = diabetes_trial),
+  variables = "arm"
+)
+sqrt(logistic$std.error^2 - two_part$std.error^2)
+#> [1] 0.02494
 ```
 
 So this gap is about 1.4 times its standard error, which chance can
 easily produce. Twice or more would be a reason to go back to the
 models. In these simulated data, the true difference is 6.3 points,
-between the two estimates and closer to the model-based one.
+between the two estimates and closer to the two-part model.
 
-**A smaller gap does not prove the models right.** With a few hundred
+**A small gap does not prove the models right.** With a few hundred
 patients, the check can miss errors of several points. For
 [glucose](https://scjohannes.github.io/cppo/articles/varying-odds-ratios.md),
 where we know that the default model is wrong, the gap is 4.6 points but
-only 1.7 standard errors. So also ask whether the gap would matter
+only 1.8 standard errors. So also ask whether the gap would matter
 clinically.
 
 ## Choosing the analysis
@@ -322,5 +304,8 @@ clinically.
   single model. The event model has to be a
   [`glm()`](https://rdrr.io/r/stats/glm.html), and the hospital has to
   be a column in the data of both models.
+- [Intercurrent events in
+  pictures](https://scjohannes.github.io/cppo/articles/intercurrent-events.md)
+  shows how the two models are combined and why the result is unbiased.
 - Derivations are in [Composite endpoints:
   theory](https://scjohannes.github.io/cppo/articles/composite-theory.md).

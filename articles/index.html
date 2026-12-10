@@ -27,6 +27,8 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians"><li><a class="dropdown-item" href="../articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="../articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="../articles/simulation-study.html">Simulation study</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -74,8 +76,12 @@
 
       <dl><dt><a href="statistical-overview.html">cppo for statisticians</a></dt>
         <dd><p>The model, the estimand, where the efficiency comes from, what can go wrong, and how cppo relates to methods you already know.</p>
+        </dd><dt><a href="parameterization.html">The parameterization in pictures</a></dt>
+        <dd><p>From the traditional proportional odds model to the one in cppo, why added deviations can make linear predictors cross, and why they cannot cross here.</p>
+        </dd><dt><a href="intercurrent-events.html">Intercurrent events in pictures</a></dt>
+        <dd><p>How two models are combined into one success rate, how the integral is computed, and why the result is unbiased.</p>
         </dd><dt><a href="simulation-study.html">How much does cppo gain, and when does it fail?</a></dt>
-        <dd><p>A simulation study with a known truth: precision, bias, coverage and false positive rates of cppo and logistic regression.</p>
+        <dd><p>A simulation study with a known truth: bias, precision, mean squared error, type I error and coverage of cppo and logistic regression.</p>
       </dd></dl></div>
     <div class="section ">
       <h3>Technical documentation</h3>
@@ -86,7 +92,7 @@
         </dd><dt><a href="penalties-and-inference.html">Penalties and inference</a></dt>
         <dd><p>How departures from proportional odds are penalized, how the amount of smoothing is estimated, and what each covariance matrix means.</p>
         </dd><dt><a href="composite-theory.html">Composite endpoints: theory</a></dt>
-        <dd><p>The two factorizations behind two_part_responder(), their assumptions, and the targeted check in tmle_responder().</p>
+        <dd><p>The two factorizations behind two_part_responder(), their assumptions, and the comparison with logistic regression.</p>
       </dd></dl></div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
@@ -97,7 +103,7 @@
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer></div>

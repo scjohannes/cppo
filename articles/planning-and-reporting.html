@@ -47,6 +47,8 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians">
 <li><a class="dropdown-item" href="../articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="../articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="../articles/simulation-study.html">Simulation study</a></li>
   </ul>
 </li>
@@ -141,10 +143,10 @@ on the logistic regression.</li>
 </h2>
 <p><strong>The cautious way</strong> is to plan the study for the
 logistic regression. If one odds ratio applies at all cutoffs,
-<code>cppo</code> then has power to spare. If not, the study is still
-large enough for the logistic regression, but not necessarily for
-<code>cppo</code>: when the drug works mainly around the target, the
-model dilutes the effect with the smaller effects elsewhere. If that is
+<code>cppo</code> then has power to spare. Otherwise, the study is still
+large enough for the logistic regression, but <code>cppo</code> may have
+less power: when the drug works mainly around the target, the model
+dilutes the effect with the smaller effects elsewhere. If that is
 plausible, check it by simulation, as shown below.</p>
 <p><strong>If you want to count on the gain</strong>, there is a simple
 rule. Let
@@ -466,7 +468,7 @@ may change.</p>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer>

@@ -27,6 +27,8 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians"><li><a class="dropdown-item" href="../articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="../articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="../articles/simulation-study.html">Simulation study</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -56,7 +58,10 @@
 <h2 class="pkg-version" data-toc-text="0.1.0" id="cppo-010">cppo 0.1.0<a class="anchor" aria-label="anchor" href="#cppo-010"></a></h2>
 <p>First version.</p>
 <ul><li>Rewritten documentation, organized by reader: guides for applied researchers, an overview and a simulation study for statisticians, and separate technical articles.</li>
+<li>New article, “The parameterization in pictures”, on how <code>cppo</code> lets effects vary without linear predictors that cross.</li>
+<li>New article, “Intercurrent events in pictures”, on how <code><a href="../reference/two_part_responder.html">two_part_responder()</a></code> combines two models, how the integral is computed, and why the result is unbiased.</li>
 <li>New example data, <code>diabetes_trial</code>, used throughout.</li>
+<li>Removed <code>tmle_responder()</code>. In a randomized trial, a logistic regression standardized with <code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code> is an equally robust check and gave practically the same results.</li>
 </ul><p>Fixes for results that were wrong without a warning:</p>
 <ul><li>
 <code>avg_comparisons(..., vcov = ~site)</code> and <code>vcov(..., cluster = ~site)</code> now give clustered standard errors for models from <code><a href="../reference/two_part_responder.html">two_part_responder()</a></code>. Before, the clustering was ignored or applied to only one of the two models.</li>
@@ -75,7 +80,7 @@
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer></div>

@@ -242,8 +242,8 @@ The model estimates from the data how much the odds ratio should vary.
 Here it found no reason for any variation and returned the same answer
 as before. It does not always.
 
-**In a trial, choose between the two models in the protocol, not after
-seeing the plot.** Which one to plan for is discussed under [Which one
+**In a trial, choose between the two models in the protocol, before you
+see the data.** Which one to plan for is discussed under [Which one
 should I
 use?](https://scjohannes.github.io/cppo/articles/varying-odds-ratios.html#which-one-should-i-use)
 [When the effect differs across

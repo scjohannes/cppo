@@ -259,7 +259,7 @@ above 8 counts as “above 8” whether the value is 9 or 12.
 Harm in the sickest patients is a finding in itself. Always look at the
 whole distribution in each arm, and report what you see.
 
-A window is not a cure for everything:
+A window has limits:
 
 - **It does not help if the odds ratio changes inside the window.** For
   glucose it changes right through the target, and a window of 6 to 8
@@ -279,7 +279,7 @@ share of the patients, say half or more. You can combine it with
 |:---|:---|:---|
 | You have good reason to expect a similar odds ratio throughout | the default | Most precise, but biased if you are wrong |
 | You are unsure, or the effect plausibly depends on severity | `non_po = ~arm` | Good precision, adapts to the data, but can stay too close to one odds ratio |
-| The result has to hold up, as in a confirmatory trial | `non_po = ~arm, non_po_sp = 2` | Some precision, little bias |
+| You want little bias whatever the odds ratio does | `non_po = ~arm, non_po_sp = 2` | Some precision, little bias |
 | You only distrust values far from the target | `window = c(lower, upper)` | Good precision if the window is wide |
 | You want no assumption about other cutoffs at all | logistic regression | Least precise |
 
@@ -290,12 +290,11 @@ testing for proportional odds first and choosing the model on the basis
 of the test. Small studies have little chance of detecting a violation
 that matters.
 
-For a confirmatory trial, the cautious choice is logistic regression as
-the main analysis, with `cppo` in support. If `cppo` is to be the main
-analysis, we suggest `non_po = ~arm, non_po_sp = 2`. In our [simulation
-study](https://scjohannes.github.io/cppo/articles/simulation-study.md)
-it was the only `cppo` model with reliable confidence intervals in every
-scenario, and it was still more precise than logistic regression.
+In our [simulation
+study](https://scjohannes.github.io/cppo/articles/simulation-study.md),
+`non_po = ~arm, non_po_sp = 2` was the only `cppo` model with reliable
+confidence intervals in every scenario, and it was still more precise
+than logistic regression.
 
 Always report the logistic regression as well. If the two results differ
 by [more than chance would
@@ -304,11 +303,10 @@ find out why before you believe the narrower one.
 
 ## Good to know
 
-- `non_po` accepts any covariate, not only treatment:
-  `non_po = ~ arm + baseline`.
+- `non_po` accepts any covariate: `non_po = ~ arm + baseline`.
 - With `non_po`, the coefficient `armdrug` in
   [`summary()`](https://rdrr.io/r/base/summary.html) is the log odds
-  ratio *at the cutoff*, not an overall effect.
+  ratio *at the cutoff*.
 - Do not use [`AIC()`](https://rdrr.io/r/stats/AIC.html) to choose
   between one odds ratio and `non_po`. It favors `non_po` too often.
 - How the penalty works, with an interactive illustration: [Penalties

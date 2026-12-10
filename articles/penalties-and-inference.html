@@ -47,6 +47,8 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians">
 <li><a class="dropdown-item" href="../articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="../articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="../articles/simulation-study.html">Simulation study</a></li>
   </ul>
 </li>
@@ -734,7 +736,7 @@ equally smooth along age and along the outcome.</p>
   <div class="cppo-viz-title">Three ways for age to enter the model</div>
   <p class="cppo-viz-sub">
     The surface shows the effect of age on the log odds of being at or below y, for every age and every y.
-    Drag to rotate it, and move the sliders to cut through it. Schematic, not fitted to data.
+    Drag to rotate it, and move the sliders to cut through it. Schematic example.
   </p>
 
   <div class="cppo-grid-3" style="margin-bottom:12px;">
@@ -1064,9 +1066,10 @@ gradients from implicit differentiation. The bounds are
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math>)
 below and <code>sp_max</code> above, where <code>Inf</code> means
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mn>8</mn></msup><annotation encoding="application/x-tex">10^8</annotation></semantics></math>.</p>
-<p><strong>Estimates at the upper bound are common and not a
-failure.</strong> When the data show no more departure from proportional
-odds than chance would produce, the criterion decreases all the way to
+<p><strong>Estimates at the upper bound are common and
+harmless.</strong> When the data show no more departure from
+proportional odds than chance would produce, the criterion decreases all
+the way to
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mi>∞</mi></mrow><annotation encoding="application/x-tex">\lambda = \infty</annotation></semantics></math>.
 For HbA1c in the example trial this happens, and for glucose it does
 not:</p>
@@ -1194,9 +1197,9 @@ with its eigenvalues kept from exceeding 25, since the criterion is flat
 near the upper bound.</p>
 <p>At the bound itself the corrections vanish and the standard errors
 equal those of the proportional odds model. They then describe the
-precision <em>if proportional odds is true</em>, not the uncertainty
-about whether it is. The <a href="simulation-study.html">simulation
-study</a> shows what this means for coverage.</p>
+precision <em>if proportional odds is true</em> and leave out the
+uncertainty about that assumption. The <a href="simulation-study.html">simulation study</a> shows what this means
+for coverage.</p>
 <p><strong>Sandwich.</strong> With per-observation scores
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>s</mi><mi>i</mi></msub><annotation encoding="application/x-tex">s_i</annotation></semantics></math>,</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi><mo>=</mo><msup><mi>ℋ</mi><mrow><mi>−</mi><mn>1</mn></mrow></msup><mo minsize="180%" maxsize="180%" stretchy="true" form="prefix">(</mo><munder><mo>∑</mo><mi>g</mi></munder><msub><mi>u</mi><mi>g</mi></msub><msubsup><mi>u</mi><mi>g</mi><mi>⊤</mi></msubsup><mo minsize="180%" maxsize="180%" stretchy="true" form="postfix">)</mo><msup><mi>ℋ</mi><mrow><mi>−</mi><mn>1</mn></mrow></msup><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>u</mi><mi>g</mi></msub><mo>=</mo><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>g</mi></mrow></munder><msub><mi>s</mi><mi>i</mi></msub><mo>−</mo><mfrac><mrow><msub><mi>S</mi><mi>λ</mi></msub><mover><mi>θ</mi><mo accent="true">̂</mo></mover></mrow><mi>G</mi></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
@@ -1209,8 +1212,8 @@ runs over the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math>
 clusters, or over single observations without clustering. The
 subtraction is needed because at a penalized maximum the scores sum to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mi>λ</mi></msub><mover><mi>θ</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">S_\lambda\hat\theta</annotation></semantics></math>
-and not to zero. HC1 multiplies by
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mi>λ</mi></msub><mover><mi>θ</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">S_\lambda\hat\theta</annotation></semantics></math>.
+HC1 multiplies by
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mi>n</mi><mo>−</mo><mrow><mi mathvariant="normal">e</mi><mi mathvariant="normal">d</mi><mi mathvariant="normal">f</mi></mrow><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">n / (n - \mathrm{edf})</annotation></semantics></math>.
 Clustered versions multiply by
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mi>G</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">G / (G - 1)</annotation></semantics></math>
@@ -1230,8 +1233,7 @@ the estimate at the cutoff stays biased.</p>
 delta method. It treats the observed covariates as fixed, so the
 interval refers to the average effect <em>among patients like those in
 the study</em>. Adding the sampling variation of the covariates usually
-changes little. The standard error of <code><a href="../reference/tmle_responder.html">tmle_responder()</a></code>
-includes it.</p>
+changes little.</p>
 </div>
 </div>
 <div class="section level2">
@@ -1310,7 +1312,7 @@ Statistical Association</em> 111:1548–1563. <a href="https://doi.org/10.1080/0
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer>

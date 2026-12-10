@@ -27,6 +27,8 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians"><li><a class="dropdown-item" href="articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="articles/simulation-study.html">Simulation study</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -54,7 +56,7 @@
 
 <div id="architecture" class="section level1">
 
-<p>For people who work on the code: the public interface, the parameter layout shared by R and C++, and the solver. User documentation is in <code>vignettes/</code>. The mathematics is explained at more length in <code>vignettes/model-and-likelihood.Rmd</code>, <code>vignettes/penalties-and-inference.Rmd</code> and <code>vignettes/composite-theory.Rmd</code>. If this file and the code disagree, the code is right and this file needs fixing.</p>
+<p>For people who work on the code: the public interface, the parameter layout shared by R and C++, and the solver. User documentation is in <code>vignettes/</code>. The mathematics is explained at more length in <code>vignettes/parameterization.Rmd</code>, <code>vignettes/model-and-likelihood.Rmd</code>, <code>vignettes/penalties-and-inference.Rmd</code>, <code>vignettes/intercurrent-events.Rmd</code> and <code>vignettes/composite-theory.Rmd</code>. If this file and the code disagree, the code is right and this file needs fixing.</p>
 <hr><div class="section level2">
 <h2 id="id_1-public-interface">1. Public interface<a class="anchor" aria-label="anchor" href="#id_1-public-interface"></a></h2>
 <div class="section level3">
@@ -87,13 +89,11 @@
 <span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="censoring-intercurrent-events--sensitivity-checks">Censoring, Intercurrent Events, &amp; Sensitivity Checks<a class="anchor" aria-label="anchor" href="#censoring-intercurrent-events--sensitivity-checks"></a></h3>
+<h3 id="censoring--intercurrent-events">Censoring &amp; Intercurrent Events<a class="anchor" aria-label="anchor" href="#censoring--intercurrent-events"></a></h3>
 <ul><li>
 <code>cens_y(lower, upper = lower)</code>: creates <code>"cppo_cens"</code> response vectors supporting exact, left-censored (<code>lower = -Inf</code>), right-censored (<code>upper = Inf</code>), interval-censored (<code>lower &lt; upper</code>), and missing (<code>NA</code>) observations. <code><a href="reference/cppo.html">cppo()</a></code> also natively parses numeric vectors, <code><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">survival::Surv</a></code> (<code>"right"</code>, <code>"left"</code>, <code>"interval"</code>, <code>"interval2"</code>), and <code><a href="https://rdrr.io/pkg/rms/man/Ocens.html" class="external-link">rms::Ocens</a></code> without hard dependencies.</li>
 <li>
 <code>two_part_responder(ice_fit, cont_fit, cutoff = cont_fit$cutoff, type = c("ltfu", "dependent_ae"), y_var = NULL, n_quad = 24L)</code>: combines an intercurrent-event (ICE) model with a continuous <code>cppo</code> fit for responder estimands <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo>∧</mo><mi>D</mi><mo>=</mo><mn>0</mn><mo>∣</mo><mi>R</mi><mo>,</mo><msub><mi>X</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \le c \land D = 0 \mid R, X_0)</annotation></semantics></math> via either factorized (<code>"ltfu"</code>) or Gauss-Legendre integrated (<code>"dependent_ae"</code>) prediction, exposing the same S3 contract (<code>coef</code>, <code>set_coef</code>, <code>vcov</code>, <code>predict</code>, <code>insight</code>/<code>marginaleffects</code>) for downstream <code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">marginaleffects::avg_comparisons()</a></code>.</li>
-<li>
-<code>tmle_responder(object, trt, cutoff = object$cutoff, data = NULL, ice_var = NULL, ps_fit = NULL)</code>: targeted maximum likelihood (TMLE) check against the observed binary responder indicators at cutoff <code>c</code>. One logistic update with two fluctuation parameters, one per arm.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="standard-s3--ecosystem-contract-marginaleffects--insight">Standard S3 &amp; Ecosystem Contract (<code>marginaleffects</code> / <code>insight</code>)<a class="anchor" aria-label="anchor" href="#standard-s3--ecosystem-contract-marginaleffects--insight"></a></h3>
@@ -260,9 +260,6 @@
 </tr><tr><td><code>R/ice.R</code></td>
 <td>
 <code><a href="reference/two_part_responder.html">two_part_responder()</a></code> for LTFU and dependent-AE intercurrent events</td>
-</tr><tr><td><code>R/tmle.R</code></td>
-<td>
-<code><a href="reference/tmle_responder.html">tmle_responder()</a></code> targeted check at the cutoff</td>
 </tr><tr><td><code>R/data.R</code></td>
 <td>Documentation of the <code>diabetes_trial</code> example data</td>
 </tr><tr><td><code>src/cppo_solver.cpp</code></td>
@@ -317,7 +314,7 @@
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer></div>

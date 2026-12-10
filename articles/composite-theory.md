@@ -2,6 +2,8 @@
 
 This article gives the derivations behind [Composite
 endpoints](https://scjohannes.github.io/cppo/articles/composite-endpoints.md).
+For an illustrated explanation, see [Intercurrent events in
+pictures](https://scjohannes.github.io/cppo/articles/intercurrent-events.md).
 
 ## Setup
 
@@ -64,10 +66,10 @@ The two outcome models cannot in general both satisfy proportional odds.
 If the event depends on $`Y`$, removing patients with the event distorts
 the distribution of $`Y`$, and it distorts it differently in each arm.
 
-Selection on $`D = 0`$ is not a source of bias for $`\psi_a`$ in the
-first factorization. The conditional distribution
-$`F(\cdot \mid D = 0, a, x)`$ has no causal interpretation of its own,
-but none is needed. It is only an ingredient.
+In the first factorization, selection on $`D = 0`$ causes no bias for
+$`\psi_a`$. The conditional distribution $`F(\cdot \mid D = 0, a, x)`$
+has no causal interpretation of its own and needs none, because it only
+serves as an ingredient.
 
 ### What goes wrong when the dependence is ignored
 
@@ -158,58 +160,41 @@ avg_comparisons(fit_cens, variables = "arm")
 
 The two-part model gives 12.4 points (SE 2.9), much the same.
 
-This is not censoring in the usual sense, where an actual value is
-hidden. It defines a new outcome $`Y^\ast`$ that equals $`Y`$ without
-the event and is worse than $`c`$ with it. The model then assumes
-proportional odds for $`Y^\ast`$, that is, *one* odds ratio for the
-effect on the measurement and on the event together. The two-part model
-lets these effects differ. When the treatment acts on them in opposite
-directions, as with hypoglycemia, use the two-part model.
+This uses the machinery for censoring to define a new outcome $`Y^\ast`$
+that equals $`Y`$ without the event and is worse than $`c`$ with it. The
+model then assumes proportional odds for $`Y^\ast`$, that is, *one* odds
+ratio for the effect on the measurement and on the event together. The
+two-part model lets these effects differ. When the treatment acts on
+them in opposite directions, as with hypoglycemia, use the two-part
+model.
 
-## The targeted check
+## Comparison with logistic regression
 
-[`tmle_responder()`](https://scjohannes.github.io/cppo/reference/tmle_responder.md)
-starts from the fitted success probabilities $`\hat Q(a, x)`$ of a
-`cppo` or two-part model and updates them by targeted maximum likelihood
-(van der Laan and Rubin 2006), using only the observed $`S`$. With
-treatment probability $`g(x) = P(A = 1 \mid x)`$ it
-
-1.  defines $`H_1 = A / g(X)`$ and $`H_0 = -(1 - A) / \{1 - g(X)\}`$,
-2.  fits a logistic regression of $`S`$ on $`H_1`$ and $`H_0`$ without
-    intercept and with offset $`\operatorname{logit}\hat Q(A, X)`$,
-    which yields coefficients $`\hat\varepsilon_1`$ and
-    $`\hat\varepsilon_0`$,
-3.  updates
-    $`\operatorname{logit}\hat Q^\ast(1, x) = \operatorname{logit}\hat Q(1, x) + \hat\varepsilon_1 / g(x)`$
-    and
-    $`\operatorname{logit}\hat Q^\ast(0, x) = \operatorname{logit}\hat Q(0, x) - \hat\varepsilon_0 / \{1 - g(x)\}`$,
-4.  averages: $`\hat\psi_a^\ast = n^{-1}\sum_i \hat Q^\ast(a, X_i)`$.
-
-The standard error is the standard deviation of the estimated efficient
-influence function divided by $`\sqrt n`$,
+The natural check is a logistic regression of $`S`$ on treatment and
+baseline covariates, standardized over the covariates. Let
+$`\hat Q(a, x)`$ be its fitted success probabilities. With an intercept
+and a treatment term, its score equations force
 
 ``` math
-\hat\phi_i = \frac{A_i}{g(X_i)}\{S_i - \hat Q^\ast(1, X_i)\} -
-\frac{1 - A_i}{1 - g(X_i)}\{S_i - \hat Q^\ast(0, X_i)\} +
-\hat Q^\ast(1, X_i) - \hat Q^\ast(0, X_i) - \hat\psi_1^\ast + \hat\psi_0^\ast .
+\sum_{i : A_i = a} \{S_i - \hat Q(a, X_i)\} = 0 \qquad \text{for } a = 0, 1,
 ```
 
-In a randomized trial $`g`$ is known, or estimated by the observed
-proportion, which is the default. The updated estimate is then
-consistent even if the model for $`\hat Q`$ is wrong (Rosenblum and van
-der Laan 2010), provided that no outcomes are missing. Its standard
-error assumes independent patients; there is no clustered version. In an
-observational study, supply a treatment model in `ps_fit`. The estimate
-is consistent if either model is right.
+so predicted and observed numbers of successes agree in each arm. In a
+randomized trial, the standardized estimate
+$`\hat\psi^\ast = n^{-1}\sum_i \{\hat Q(1, X_i) - \hat Q(0, X_i)\}`$ is
+therefore consistent for $`\psi_1 - \psi_0`$ even if the logistic model
+is wrong (Rosenblum and van der Laan 2010), provided that $`S`$ is known
+for every patient. In an observational study this protection is lost,
+and the model has to be right.
 
-### How to read the difference
+Models from
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`two_part_responder()`](https://scjohannes.github.io/cppo/reference/two_part_responder.md)
+do not satisfy this equation at the cutoff. They gain precision by using
+the measured values, at the price of relying on the model.
 
-The correction discards what `cppo` gained from the measured values. Its
-precision is that of a covariate-adjusted comparison of proportions. It
-is therefore a check and not a better estimate.
-
-If the `cppo`-based model is correct, $`\hat\psi`$ is efficient relative
-to $`\hat\psi^\ast`$, and by the argument of Hausman (1978)
+If the `cppo`-based model is correct, its estimate $`\hat\psi`$ is the
+more efficient one, and by the argument of Hausman (1978)
 
 ``` math
 \operatorname{Var}(\hat\psi^\ast - \hat\psi) \approx
@@ -217,12 +202,10 @@ to $`\hat\psi^\ast`$, and by the argument of Hausman (1978)
 ```
 
 This gives the yardstick used in the applied guide. It is approximate,
-because the two standard errors treat the sampling of covariates
-differently, and the difference of two variances can be unstable or even
+and the difference of two estimated variances can be unstable or even
 negative. The check also has limited power. With a standard error of 2.5
 points for the difference, a bias of 3 points will be missed more often
-than it is found. A model should be chosen on its merits beforehand and
-not because it passed.
+than it is found. So choose the model on its merits beforehand.
 
 ## Relation to other work
 
@@ -253,10 +236,6 @@ treatment effects in randomized trials using generalized linear models
 to leverage baseline variables. *International Journal of Biostatistics*
 6(1).
 [doi:10.2202/1557-4679.1138](https://doi.org/10.2202/1557-4679.1138)
-
-van der Laan MJ, Rubin D (2006). Targeted maximum likelihood learning.
-*International Journal of Biostatistics* 2(1).
-[doi:10.2202/1557-4679.1043](https://doi.org/10.2202/1557-4679.1043)
 
 Wason JMS, Seaman SR (2013). Using continuous data on tumour
 measurements to improve inference in phase II cancer studies.

@@ -3,8 +3,9 @@
 For people who work on the code: the public interface, the parameter
 layout shared by R and C++, and the solver. User documentation is in
 `vignettes/`. The mathematics is explained at more length in
-`vignettes/model-and-likelihood.Rmd`,
-`vignettes/penalties-and-inference.Rmd` and
+`vignettes/parameterization.Rmd`, `vignettes/model-and-likelihood.Rmd`,
+`vignettes/penalties-and-inference.Rmd`,
+`vignettes/intercurrent-events.Rmd` and
 `vignettes/composite-theory.Rmd`. If this file and the code disagree,
 the code is right and this file needs fixing.
 
@@ -43,7 +44,7 @@ cppo_control(
 )
 ```
 
-### Censoring, Intercurrent Events, & Sensitivity Checks
+### Censoring & Intercurrent Events
 
 - `cens_y(lower, upper = lower)`: creates `"cppo_cens"` response vectors
   supporting exact, left-censored (`lower = -Inf`), right-censored
@@ -63,10 +64,6 @@ cppo_control(
   `set_coef`, `vcov`, `predict`, `insight`/`marginaleffects`) for
   downstream
   [`marginaleffects::avg_comparisons()`](https://rdrr.io/pkg/marginaleffects/man/comparisons.html).
-- `tmle_responder(object, trt, cutoff = object$cutoff, data = NULL, ice_var = NULL, ps_fit = NULL)`:
-  targeted maximum likelihood (TMLE) check against the observed binary
-  responder indicators at cutoff `c`. One logistic update with two
-  fluctuation parameters, one per arm.
 
 ### Standard S3 & Ecosystem Contract (`marginaleffects` / `insight`)
 
@@ -358,7 +355,6 @@ $`a'_i < b'_i \implies`$`3` (interval)
 | `R/cppo.R` | Main [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) fitting verb and `"cppo"` S3 constructor |
 | `R/methods.R` | S3 methods (`coef`, `set_coef`, `vcov`, `predict`, etc.) & `insight`/`marginaleffects` hooks |
 | `R/ice.R` | [`two_part_responder()`](https://scjohannes.github.io/cppo/reference/two_part_responder.md) for LTFU and dependent-AE intercurrent events |
-| `R/tmle.R` | [`tmle_responder()`](https://scjohannes.github.io/cppo/reference/tmle_responder.md) targeted check at the cutoff |
 | `R/data.R` | Documentation of the `diabetes_trial` example data |
 | `src/cppo_solver.cpp` | C++20 analytic NLL/grad/Hessian, Newton solver, Laplace-REML, Wood covariance |
 | `src/cpp11.cpp`, `R/cpp11.R` | `cpp11` C++ registration glue |

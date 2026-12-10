@@ -47,6 +47,8 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians">
 <li><a class="dropdown-item" href="../articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="../articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="../articles/simulation-study.html">Simulation study</a></li>
   </ul>
 </li>
@@ -100,13 +102,27 @@ outcome,</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>,</mo></mrow><annotation encoding="application/x-tex">
 \operatorname{logit} P(Y \le y \mid x) = \alpha(y) + x^\top\beta,
 </annotation></semantics></math></p>
-<p>with
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>
-an unspecified increasing function, represented by a monotone spline.
-For variables in <code>non_po</code>, the effect may vary smoothly with
+<p>It has two parts:</p>
+<ul>
+<li>
+<strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>
+describes the shape of the outcome distribution.</strong> It can be any
+smooth increasing function, so the outcome may be skewed or have long
+tails. <code>cppo</code> represents it by a monotone spline. There are
+other ways, and <a href="#why-a-spline">the next section</a> explains
+the choice.</li>
+<li>
+<strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
+describes the effects of treatment and covariates</strong>, as log odds
+ratios. By default they are the same at every
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+(proportional odds). For variables in <code>non_po</code>, the effect
+may vary smoothly with
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>.
-The variation is shrunk toward zero by a penalty whose size is estimated
-by REML. The model is then used to estimate
+This variation is shrunk toward zero by a penalty, whose size is
+estimated by REML or fixed by you.</li>
+</ul>
+<p>The model is then used to estimate
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \le c)</annotation></semantics></math>
 at a cutoff
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>,
@@ -115,8 +131,205 @@ difference.</p>
 <p>Compared with dichotomizing at
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>
 and fitting a logistic regression, this is more efficient if the effect
-is (nearly) the same at all cutoffs, and biased if it is not and the
-model is not allowed to find out.</p>
+is (nearly) the same at all cutoffs, and biased if the effect varies and
+the model has no way to adapt.</p>
+</div>
+<div class="section level2">
+<h2 id="why-a-spline">Why a spline?<a class="anchor" aria-label="anchor" href="#why-a-spline"></a>
+</h2>
+<p>You do not need a spline to analyze a continuous outcome with a
+cumulative logit model. To see the alternatives, write the model as</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>−</mi><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>+</mo><mi>ε</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>ε</mi><mo>∼</mo><mtext mathvariant="normal">logistic</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\alpha(Y) = -x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
+</annotation></semantics></math></p>
+<p>It is a linear model for a <em>transformed</em> outcome, and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
+is the transformation. The question is how much we want to assume about
+it.</p>
+<div class="section level3">
+<h3 id="the-alternatives">The alternatives<a class="anchor" aria-label="anchor" href="#the-alternatives"></a>
+</h3>
+<p><strong>A straight line</strong>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>a</mi><mo>+</mo><mi>b</mi><mi>y</mi></mrow><annotation encoding="application/x-tex">\alpha(y) = a + by</annotation></semantics></math>
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">b &gt; 0</annotation></semantics></math>,
+is a linear regression with logistic errors. Replace the logistic by the
+normal distribution, and it is the usual linear regression. It needs
+only two parameters and is the most precise if it is right. But response
+rates depend directly on the shape of the distribution, so they are
+wrong if the shape is wrong. You can transform the outcome first, for
+example with a logarithm, but then you have to pick the
+transformation.</p>
+<p><strong>A few categories</strong> with one intercept each, as in
+<code><a href="https://rdrr.io/pkg/MASS/man/polr.html" class="external-link">MASS::polr()</a></code>. This makes no assumption about the shape. It
+loses some information, the categories are arbitrary, and you only get
+probabilities at their limits.</p>
+<p><strong>One intercept for every distinct value</strong>, as in
+<code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
+is then a step function that jumps at each observed value (Liu and
+colleagues 2017). Nothing is assumed about the shape, no information is
+lost, and the estimated odds ratio does not change if you transform the
+outcome. The price is hundreds of parameters.</p>
+<p><strong>A monotone spline</strong>, as in <code>cppo</code>.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
+is a smooth increasing curve with a handful of parameters, 8 by default
+and an intercept. It adapts to the shape of the distribution, with no
+need to pick a transformation.</p>
+<p>Here are all four for the urine albumin of the example trial, which
+is very skewed and has detection limits. The model adjusts for arm and
+baseline, and the target is 30 or lower:</p>
+<p><img src="statistical-overview_files/figure-html/alpha-figure-1.png" class="r-plt" alt="Estimated alpha of y for urine albumin from 5 to 150. The step function with one intercept per value rises steeply at first and then flattens. The spline follows it closely. The straight line is too high at the lowest values, too low between about 15 and 65, and too high beyond." width="100%"></p>
+<table class="table">
+<colgroup>
+<col width="30%">
+<col width="24%">
+<col width="20%">
+<col width="8%">
+<col width="6%">
+<col width="11%">
+</colgroup>
+<thead><tr class="header">
+<th align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math></th>
+<th align="right">Parameters for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
+</th>
+<th align="right">Log odds ratio (SE)</th>
+<th align="right">Control</th>
+<th align="right">Drug</th>
+<th align="right">Difference</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Straight line</td>
+<td align="right">2</td>
+<td align="right">0.30 (0.15)</td>
+<td align="right">50.7%</td>
+<td align="right">57.8%</td>
+<td align="right">7.2</td>
+</tr>
+<tr class="even">
+<td align="left">Straight line, log outcome</td>
+<td align="right">2</td>
+<td align="right">0.41 (0.15)</td>
+<td align="right">60.7%</td>
+<td align="right">69.6%</td>
+<td align="right">8.9</td>
+</tr>
+<tr class="odd">
+<td align="left">Four categories (10, 30, 100)</td>
+<td align="right">3</td>
+<td align="right">0.40 (0.17)</td>
+<td align="right">61.6%</td>
+<td align="right">70.2%</td>
+<td align="right">8.7</td>
+</tr>
+<tr class="even">
+<td align="left">One intercept per value</td>
+<td align="right">320</td>
+<td align="right">0.41 (0.16)</td>
+<td align="right">61.4%</td>
+<td align="right">70.3%</td>
+<td align="right">8.9</td>
+</tr>
+<tr class="odd">
+<td align="left">Monotone spline</td>
+<td align="right">9</td>
+<td align="right">0.41 (0.16)</td>
+<td align="right">60.5%</td>
+<td align="right">69.5%</td>
+<td align="right">9.0</td>
+</tr>
+</tbody>
+</table>
+<p>Observed, without a model, 59.2% on control and 72.0% on the drug
+reached the target. The straight line is far off, because the outcome is
+skewed. Its logarithm happens to work well here, but you would have to
+know that in advance. The other three need no such choice.</p>
+</div>
+<div class="section level3">
+<h3 id="with-one-odds-ratio-the-spline-changes-little">With one odds ratio, the spline changes little<a class="anchor" aria-label="anchor" href="#with-one-odds-ratio-the-spline-changes-little"></a>
+</h3>
+<p>In the table, the spline gives nearly the same result as one
+intercept per value. With a single odds ratio, the estimate depends
+almost only on the order of the outcomes, which both keep. <strong>The
+precision of <code>cppo</code> comes from the <a href="#where-the-efficiency-comes-from">assumption of proportional
+odds</a>.</strong> A step function gains just as much.</p>
+<p>If one odds ratio is all you need, <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code> is an
+excellent choice. It is more mature, and faster with tens of thousands
+of patients.</p>
+</div>
+<div class="section level3">
+<h3 id="what-the-spline-makes-possible">What the spline makes possible<a class="anchor" aria-label="anchor" href="#what-the-spline-makes-possible"></a>
+</h3>
+<p><strong>Effects that vary with the outcome.</strong> This is the main
+reason. If the odds ratio may change with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>,
+we need a curve
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\beta(y)</annotation></semantics></math>.
+With a separate odds ratio at every distinct value, the curve would be
+mostly noise, and the gain over logistic regression would be gone. We
+want a <em>smooth</em> curve, pulled toward a constant. In
+<code>cppo</code>, the same spline functions that describe
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>
+also describe how the effect departs from a constant, and the penalty
+acts on their coefficients.</p>
+<p><strong>Valid probabilities.</strong> Once effects vary,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y) + x^\top\beta(y)</annotation></semantics></math>
+has to increase in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+for every patient. Otherwise the model claims that fewer patients are
+below 8 than below 7. If varying effects are simply added to separate
+intercepts, nothing prevents this. The spline is built from increasing
+functions with positive weights, so it cannot happen. <a href="parameterization.html">The parameterization in pictures</a> shows
+how this works.</p>
+<p><strong>A density.</strong> A smooth distribution function has a
+derivative. Exact values contribute their density to the likelihood, and
+censored values the probability of their range, so exact values,
+detection limits and ranges fit into one likelihood. The density is also
+needed for <a href="composite-theory.html">composite endpoints</a> whose
+event depends on the outcome, where the model averages over all values
+up to the cutoff. Step functions can handle censoring too, but ranges
+that overlap need special algorithms.</p>
+<p><strong>Few parameters.</strong> Standard errors of risk differences,
+clustered covariance matrices and the estimation of the penalty all work
+with the matrix of all parameters. It is small here, and stays small as
+the trial grows. <code>marginaleffects</code> also recomputes the
+predictions for each parameter, so about ten are more convenient than
+several hundred.</p>
+<p><strong>Any cutoff.</strong> The estimated probability changes
+smoothly between observed values.</p>
+</div>
+<div class="section level3">
+<h3 id="what-the-spline-costs">What the spline costs<a class="anchor" aria-label="anchor" href="#what-the-spline-costs"></a>
+</h3>
+<ul>
+<li>
+<strong>The number of basis functions has to be chosen.</strong> It
+rarely matters much. Estimates at the cutoff hardly change beyond a
+<code>df</code> of about 5 (<a href="model-and-likelihood.html#the-spline">example</a>).</li>
+<li>
+<strong>Smoothness is an assumption.</strong> The spline cannot
+follow jumps. If many patients share the same value, because of coarse
+rounding or a true point mass such as zero, probabilities near that
+value will be off. Enter rounded values <a href="detection-limits.html#rounded-values">as ranges</a>, or use
+<code>orm()</code>.</li>
+<li>
+<strong>Transforming the outcome changes the result
+slightly</strong>, because a smooth curve in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+is not exactly the same as a smooth curve in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mi>y</mi></mrow><annotation encoding="application/x-tex">\log y</annotation></semantics></math>.
+The knots are quantiles, which keeps the difference small.</li>
+<li>
+<strong>It says nothing beyond the observed range.</strong> The
+curve is constant there. The same is true of the step function. Only the
+straight line extrapolates, for better or worse.</li>
+<li>
+<strong>Fitting is harder.</strong> Models with <code>non_po</code>
+sometimes do not converge at the first attempt.</li>
+</ul>
+</div>
 </div>
 <div class="section level2">
 <h2 id="the-estimand">The estimand<a class="anchor" aria-label="anchor" href="#the-estimand"></a>
@@ -137,15 +350,15 @@ without paying the full price of dichotomization.</p>
 <p><code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code> estimates it by standardization
 (g-computation): predict for every patient under both treatments and
 average. In a randomized trial this is the unconditional risk
-difference, whichever covariates are in the model. Adjustment affects
-precision and not the estimand.</p>
-<p>This is not true of the <strong>odds ratio</strong>. The coefficient
-of treatment is a log odds ratio <em>conditional on the covariates</em>.
-Because odds ratios are not collapsible, it moves away from zero as
-prognostic covariates are added, even in a randomized trial. Two
-analyses with different covariates estimate different odds ratios. If
-you need an odds ratio that does not depend on the adjustment set, ask
-for the marginal one:</p>
+difference, whichever covariates are in the model. Adjustment only
+affects precision.</p>
+<p>The <strong>odds ratio</strong> does depend on the covariates. The
+coefficient of treatment is a log odds ratio <em>conditional on the
+covariates</em>. Because odds ratios are not collapsible, it moves away
+from zero as prognostic covariates are added, even in a randomized
+trial. Two analyses with different covariates estimate different odds
+ratios. If you need an odds ratio that does not depend on the adjustment
+set, ask for the marginal one:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/scjohannes/cppo" class="external-link">cppo</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://marginaleffects.com/" class="external-link">marginaleffects</a></span><span class="op">)</span></span>
@@ -246,9 +459,8 @@ of outcomes reduces the numerator to
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><msubsup><mi>q</mi><mn>1</mn><mn>3</mn></msubsup><mo>−</mo><msubsup><mi>q</mi><mn>2</mn><mn>3</mn></msubsup></mrow><annotation encoding="application/x-tex">1 - q_1^3 - q_2^3</annotation></semantics></math>.
 Because of the cubes, moderate windows are cheap. One that keeps the
 middle 50% retains 97% of the information.</p>
-<p><strong>The gain comes from the assumption and not from the
-spline.</strong> A model in which the treatment effect varies freely
-with
+<p><strong>The gain comes from the assumption of proportional
+odds.</strong> A model in which the treatment effect varies freely with
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
 is, without covariates, equivalent to estimating the two distribution
 functions separately. At the cutoff that is hardly better than comparing
@@ -258,16 +470,192 @@ a penalty, trades one for the other.</p>
 <div class="section level2">
 <h2 id="when-proportional-odds-fails">When proportional odds fails<a class="anchor" aria-label="anchor" href="#when-proportional-odds-fails"></a>
 </h2>
-<p>With a single odds ratio, the maximum likelihood estimate converges
-to an average of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log\mathrm{OR}(y)</annotation></semantics></math>
-over the outcome distribution, with the most weight on the middle. The
-estimate of
+<p>With a single odds ratio, the estimate is an average of the log odds
+ratios at all cutoffs, with the most weight on the middle of the outcome
+distribution. The estimate of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Delta(c)</annotation></semantics></math>
 is biased to the extent that the log odds ratio at
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>
 differs from this average. A robust covariance matrix does not help with
 this.</p>
+<div class="section level3">
+<h3 id="what-a-single-odds-ratio-averages">What a single odds ratio averages<a class="anchor" aria-label="anchor" href="#what-a-single-odds-ratio-averages"></a>
+</h3>
+<p>The weights in this average follow from how many patients fall into
+each category.</p>
+<p>Take two arms without covariates and an outcome with ordered
+categories
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>1</mn><mo>,</mo><mi>…</mi><mo>,</mo><mi>K</mi></mrow><annotation encoding="application/x-tex">k = 1, \dots, K</annotation></semantics></math>,
+lowest (best) first. For a continuous outcome, every distinct value is a
+category. Let
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>p</mi><mo accent="true">̂</mo></mover><mrow><mi>a</mi><mi>k</mi></mrow></msub><mo>=</mo><msub><mi>n</mi><mrow><mi>a</mi><mi>k</mi></mrow></msub><mi>/</mi><msub><mi>n</mi><mi>a</mi></msub></mrow><annotation encoding="application/x-tex">\hat p_{ak} = n_{ak} / n_a</annotation></semantics></math>
+be the observed proportion of arm
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math>
+in category
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><annotation encoding="application/x-tex">\bar p_k</annotation></semantics></math>
+the proportion in both arms together, and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mi>F</mi><mo accent="true">̂</mo></mover><mrow><mi>a</mi><mi>k</mi></mrow></msub><annotation encoding="application/x-tex">\hat F_{ak}</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><annotation encoding="application/x-tex">\bar F_k</annotation></semantics></math>
+the corresponding cumulative proportions, with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mn>0</mn></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\bar F_0 = 0</annotation></semantics></math>.</p>
+<p><strong>Seen by category: implied utilities.</strong> The score test
+of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\beta = 0</annotation></semantics></math>,
+which is the Wilcoxon test, compares the mean of a utility
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>u</mi><mi>k</mi></msub><annotation encoding="application/x-tex">u_k</annotation></semantics></math>
+between the arms:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>K</mi></munderover><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>p</mi><mo accent="true">̂</mo></mover><mrow><mn>1</mn><mi>k</mi></mrow></msub><mo>−</mo><msub><mover><mi>p</mi><mo accent="true">̂</mo></mover><mrow><mn>0</mn><mi>k</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mi>u</mi><mi>k</mi></msub><mo>=</mo><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mo>−</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>u</mi><mi>k</mi></msub><mo>=</mo><mn>1</mn><mo>−</mo><mfrac><mrow><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>+</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub></mrow><mn>2</mn></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\sum_{k=1}^{K} (\hat p_{1k} - \hat p_{0k})\, u_k = \hat\theta - \tfrac12,
+\qquad u_k = 1 - \frac{\bar F_{k-1} + \bar F_k}{2} .
+</annotation></semantics></math></p>
+<p>The utility of a category is the share of all patients who did worse,
+counting ties as half. It is close to 1 for the best and close to 0 for
+the worst category.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>θ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat\theta</annotation></semantics></math>
+is the probability that a treated patient has a better outcome than a
+control patient, again counting ties as half. One step from
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\beta = 0</annotation></semantics></math>
+toward the maximum of the likelihood gives the log odds ratio</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>β</mi><mo accent="true">̂</mo></mover><mo>≈</mo><mfrac><mrow><mn>6</mn><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mo>−</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mn>1</mn><mo>−</mo><munder><mo>∑</mo><mi>k</mi></munder><msubsup><mover><mi>p</mi><mo accent="true">‾</mo></mover><mi>k</mi><mn>3</mn></msubsup></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\hat\beta \approx \frac{6\,(\hat\theta - \tfrac12)}{1 - \sum_k \bar p_k^3} .
+</annotation></semantics></math></p>
+<p>The step in utility from one category to the next is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>u</mi><mi>k</mi></msub><mo>−</mo><msub><mi>u</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo>+</mo><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">u_k - u_{k+1} = (\bar p_k + \bar p_{k+1}) / 2</annotation></semantics></math>.
+So the distance between two categories depends only on how many patients
+are in them. Clinical importance plays no role.</p>
+<p><strong>Seen by cutoff: weights of the odds ratios.</strong> Let
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mover><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo accent="true">̂</mo></mover><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">\log\widehat{\mathrm{OR}}_k</annotation></semantics></math>
+be the observed log odds ratio for being in category
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>
+or lower. Summation by parts, and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>F</mi><mo accent="true">̂</mo></mover><mrow><mn>1</mn><mi>k</mi></mrow></msub><mo>−</mo><msub><mover><mi>F</mi><mo accent="true">̂</mo></mover><mrow><mn>0</mn><mi>k</mi></mrow></msub><mo>≈</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mover><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo accent="true">̂</mo></mover><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">\hat F_{1k} - \hat F_{0k} \approx \bar F_k (1 - \bar F_k) \log\widehat{\mathrm{OR}}_k</annotation></semantics></math>
+for moderate effects, turn the same estimate into</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>β</mi><mo accent="true">̂</mo></mover><mo>≈</mo><mfrac><mrow><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>K</mi><mo>−</mo><mn>1</mn></mrow></munderover><msub><mi>w</mi><mi>k</mi></msub><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mover><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo accent="true">̂</mo></mover><mi>k</mi></msub></mrow><mrow><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>K</mi><mo>−</mo><mn>1</mn></mrow></munderover><msub><mi>w</mi><mi>k</mi></msub></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>w</mi><mi>k</mi></msub><mo>=</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo>+</mo><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\hat\beta \approx \frac{\sum_{k=1}^{K-1} w_k \log\widehat{\mathrm{OR}}_k}{\sum_{k=1}^{K-1} w_k},
+\qquad w_k = \bar F_k (1 - \bar F_k)(\bar p_k + \bar p_{k+1}) .
+</annotation></semantics></math></p>
+<p>A cutoff counts for more if it splits the patients evenly, and if
+many patients are in the two categories next to it.</p>
+<p>Here is glucose in the example trial, where the odds ratio is not
+constant, in six categories:</p>
+<table style="width:100%;" class="table">
+<colgroup>
+<col width="15%">
+<col width="11%">
+<col width="8%">
+<col width="22%">
+<col width="10%">
+<col width="21%">
+<col width="10%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Glucose</th>
+<th align="right">Control</th>
+<th align="right">Drug</th>
+<th align="right">Implied utility</th>
+<th align="right">Cutoff</th>
+<th align="right">Log odds ratio</th>
+<th align="right">Weight</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">6 or lower</td>
+<td align="right">2.4%</td>
+<td align="right">3.6%</td>
+<td align="right">0.98</td>
+<td align="right">6</td>
+<td align="right">0.42</td>
+<td align="right">2%</td>
+</tr>
+<tr class="even">
+<td align="left">6 to 7</td>
+<td align="right">17.2%</td>
+<td align="right">29.6%</td>
+<td align="right">0.85</td>
+<td align="right">7</td>
+<td align="right">0.71</td>
+<td align="right">33%</td>
+</tr>
+<tr class="odd">
+<td align="left">7 to 8</td>
+<td align="right">24.0%</td>
+<td align="right">35.2%</td>
+<td align="right">0.59</td>
+<td align="right">8</td>
+<td align="right">1.03</td>
+<td align="right">47%</td>
+</tr>
+<tr class="even">
+<td align="left">8 to 10</td>
+<td align="right">32.8%</td>
+<td align="right">26.4%</td>
+<td align="right">0.29</td>
+<td align="right">10</td>
+<td align="right">1.73</td>
+<td align="right">16%</td>
+</tr>
+<tr class="odd">
+<td align="left">10 to 12</td>
+<td align="right">15.2%</td>
+<td align="right">4.4%</td>
+<td align="right">0.09</td>
+<td align="right">12</td>
+<td align="right">2.43</td>
+<td align="right">2%</td>
+</tr>
+<tr class="even">
+<td align="left">above 12</td>
+<td align="right">8.4%</td>
+<td align="right">0.8%</td>
+<td align="right">0.02</td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+</tr>
+</tbody>
+</table>
+<p>The weighted average of the log odds ratios is 1.05, and the one-step
+estimate is 0.98. <code>cppo(glucose ~ arm)</code>, which uses the exact
+values, gives 0.99. At the target of 7, the observed log odds ratio is
+only 0.71, but that cutoff has 33% of the weight, and the others pull
+the estimate up.</p>
+<p>The utilities may not be the ones you would choose. Going from “7 to
+8” to “8 to 10” costs 0.30. Going from “10 to 12” to “above 12” costs
+0.07, simply because few patients are there.</p>
+<p><strong>For a continuous outcome</strong>, the weight at the cutoff
+with a fraction
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>v</mi><annotation encoding="application/x-tex">v</annotation></semantics></math>
+of all patients at or below it is proportional to
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>v</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">v(1 - v)</annotation></semantics></math>.
+The middle half of the patients provides 69% of the weight. A
+<code>window</code> turns each tail into a single category, whose weight
+moves to the window limit. If the window keeps the middle 50%, each
+limit has 15% of the weight.</p>
+<p><strong>With covariates</strong>, the same holds for patients with
+the same covariates. Their outcomes are ranked against what the model
+expects for such patients.</p>
+<p>Every summary of an outcome implies utilities. A difference in means
+uses the measured value itself.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Delta(c)</annotation></semantics></math>
+uses 1 up to the cutoff and 0 above it. A single odds ratio uses ranks.
+<code>cppo</code> reports
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Delta(c)</annotation></semantics></math>,
+but with a single odds ratio it lets the rank-based average decide how
+large
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Delta(c)</annotation></semantics></math>
+is. If proportional odds holds, all cutoffs have the same odds ratio and
+the weights only affect precision. Otherwise, they determine the answer,
+which then also depends on the mix of patients and on the allocation
+ratio.</p>
+<p>The approximations are good for small and moderate effects. For large
+ones, the maximum likelihood estimate still is a compromise between the
+cutoffs, but with somewhat different weights.</p>
+</div>
+<div class="section level3">
+<h3 id="a-false-effect-at-the-cutoff">A false effect at the cutoff<a class="anchor" aria-label="anchor" href="#a-false-effect-at-the-cutoff"></a>
+</h3>
 <p>A particularly unpleasant case is a treatment that changes the spread
 of the outcome and leaves
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \le c)</annotation></semantics></math>
@@ -280,8 +668,12 @@ that does not exist. In our simulations of this situation with 500
 patients, the model with one odds ratio rejected the true null
 hypothesis at
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>
-in 84% of trials.</p>
-<p>There are three remedies.</p>
+in 83% of trials.</p>
+</div>
+<div class="section level3">
+<h3 id="remedies">Remedies<a class="anchor" aria-label="anchor" href="#remedies"></a>
+</h3>
+<p>There are three.</p>
 <p><strong>A penalized departure (<code>non_po = ~arm</code>).</strong>
 The estimator is a compromise between the efficient and the unbiased
 one, with weights determined by the data. Like every shrinkage
@@ -293,17 +685,17 @@ a data-driven choice, as it is after a pretest, though less abruptly. In
 the simulations, coverage of nominal 95% intervals with 500 patients was
 94.4% under proportional odds and 95.0% with an increasing odds ratio.
 When the log odds ratio was constant up to the cutoff and faded to zero
-above it, coverage was only 87.5%, and power was lower than with
-logistic regression.</p>
+above it, coverage was only 87.5%, power was lower and the mean squared
+error 20% higher than with logistic regression.</p>
 <p><strong>A fixed, weak penalty (<code>non_po_sp = 2</code>).</strong>
 This avoids the data-driven choice. In the simulations, coverage was at
 least 94.0% in all scenarios. The gain over logistic regression with 500
 patients was equivalent to 20% to 26% more patients.</p>
 <p><strong>A window.</strong> This removes the influence of the exact
-values in the tails but not of the numbers of patients there. It helps
+values in the tails. The numbers of patients there still count. It helps
 when departures are confined to the tails.</p>
-<p>Testing proportional odds and then choosing the model is not a fourth
-remedy. The test has little power against departures that matter for
+<p>Avoid testing proportional odds and then choosing the model. The test
+has little power against departures that matter for
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Delta(c)</annotation></semantics></math>,
 and the selection invalidates the confidence interval.</p>
 <p>Proportional odds is also assumed for each covariate that is not in
@@ -311,47 +703,47 @@ and the selection invalidates the confidence interval.</p>
 contrast in a randomized trial, but they can affect the standardized
 response rates.</p>
 </div>
+</div>
 <div class="section level2">
 <h2 id="what-to-use-when">What to use when<a class="anchor" aria-label="anchor" href="#what-to-use-when"></a>
 </h2>
 <table class="table">
 <colgroup>
-<col width="27%">
-<col width="72%">
+<col width="51%">
+<col width="48%">
 </colgroup>
 <thead><tr class="header">
-<th align="left">Setting</th>
+<th align="left">Situation</th>
 <th align="left">Suggestion</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td align="left">Confirmatory trial, robustness first</td>
-<td align="left">Standardized logistic regression as primary analysis,
-<code>cppo</code> as supportive</td>
+<td align="left">You want little bias whatever the odds ratio does</td>
+<td align="left"><code>non_po = ~arm, non_po_sp = 2</code></td>
 </tr>
 <tr class="even">
-<td align="left">Confirmatory trial, <code>cppo</code> as primary
-analysis</td>
-<td align="left">
-<code>non_po = ~arm, non_po_sp = 2</code>,
-prespecified, with logistic regression as sensitivity analysis</td>
+<td align="left">You expect a similar odds ratio at most cutoffs, and
+want the model to adapt if it is wrong</td>
+<td align="left"><code>non_po = ~arm</code></td>
 </tr>
 <tr class="odd">
-<td align="left">Exploratory analysis, secondary endpoints</td>
-<td align="left">
-<code>non_po = ~arm</code>, with logistic regression
-alongside</td>
+<td align="left">You have strong reasons to expect one odds ratio</td>
+<td align="left">The default</td>
 </tr>
 <tr class="even">
+<td align="left">You want no assumption about other cutoffs</td>
+<td align="left">Standardized logistic regression</td>
+</tr>
+<tr class="odd">
 <td align="left">Small trial (under about 100 per arm)</td>
-<td align="left">As for confirmatory trials. One odds ratio only if it
-is tenable on subject-matter grounds, since the data will not tell
-you</td>
+<td align="left">
+<code>non_po = ~arm, non_po_sp = 2</code>. The data can
+hardly show whether one odds ratio applies</td>
 </tr>
 </tbody>
 </table>
-<p>These are our suggestions and not established guidance. The <a href="simulation-study.html">simulation study</a> has the numbers behind
-them.</p>
+<p>Choose the model before you see the outcome data, and report the
+logistic regression alongside. These suggestions are based on our <a href="simulation-study.html">simulation study</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="standard-errors">Standard errors<a class="anchor" aria-label="anchor" href="#standard-errors"></a>
@@ -471,13 +863,12 @@ with <code>non_po</code>. There is a warning, and a smaller
 <code>df</code> nearly always helps.</li>
 <li>
 <strong>Clustered standard errors for composite endpoints</strong>
-are not available.</li>
+need an event model from <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>.</li>
 <li>
 <strong>Maturity.</strong> The package is new and was written with
 AI assistance. The likelihood and its derivatives are tested against an
 independent implementation, and proportional odds fits against
-<code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>. Validate it yourself before relying on it for a
-regulatory submission.</li>
+<code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>.</li>
 </ul>
 </div>
 <div class="section level2">
@@ -514,7 +905,7 @@ Statistical Association</em> 111:1548–1563. <a href="https://doi.org/10.1080/0
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer>

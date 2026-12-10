@@ -7,13 +7,15 @@ articles:
   covariates-and-sites: covariates-and-sites.html
   cppo: cppo.html
   detection-limits: detection-limits.html
+  intercurrent-events: intercurrent-events.html
   model-and-likelihood: model-and-likelihood.html
+  parameterization: parameterization.html
   penalties-and-inference: penalties-and-inference.html
   planning-and-reporting: planning-and-reporting.html
   simulation-study: simulation-study.html
   statistical-overview: statistical-overview.html
   varying-odds-ratios: varying-odds-ratios.html
-last_built: 2026-12-10T13:34Z
+last_built: 2026-12-10T20:36Z
 urls:
   reference: https://scjohannes.github.io/cppo/reference
   article: https://scjohannes.github.io/cppo/articles

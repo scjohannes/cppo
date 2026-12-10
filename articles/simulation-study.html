@@ -10,9 +10,9 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="How much does cppo gain, and when does it fail?">
-<meta name="description" content="A simulation study with a known truth: precision, bias, coverage and false positive rates of cppo and logistic regression.
+<meta name="description" content="A simulation study with a known truth: bias, precision, mean squared error, type I error and coverage of cppo and logistic regression.
 ">
-<meta property="og:description" content="A simulation study with a known truth: precision, bias, coverage and false positive rates of cppo and logistic regression.
+<meta property="og:description" content="A simulation study with a known truth: bias, precision, mean squared error, type I error and coverage of cppo and logistic regression.
 ">
 </head>
 <body>
@@ -47,6 +47,8 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians">
 <li><a class="dropdown-item" href="../articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="../articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="../articles/simulation-study.html">Simulation study</a></li>
   </ul>
 </li>
@@ -96,33 +98,105 @@ how much they missed.</p>
 <ul>
 <li>
 <strong>When one odds ratio applies at every cutoff</strong>, the
-default <code>cppo</code> model was worth 64% more patients than
-logistic regression. Its estimates were unbiased.</li>
+default <code>cppo</code> model had a mean squared error 39% lower than
+logistic regression. That is worth 64% more patients.</li>
 <li>
 <strong>When that is wrong, the default model can fail
-badly.</strong> In the worst scenario, the drug had no effect at the
-target, and the model found a significant one in 84% of trials. It
-should be 5%.</li>
+badly.</strong> In scenario D, the drug moves nobody across the target,
+and the model found a significant effect in 83% of trials. It should be
+5%.</li>
 <li>
-<strong><code>non_po = ~arm</code> is much safer, but not always
-safe enough.</strong> Confidence intervals were reliable in four of five
-scenarios. In the fifth, where the effect fades just above the target,
-they contained the truth in 88% of trials instead of 95%.</li>
+<strong><code>non_po = ~arm</code> is much safer and can still
+fail.</strong> Its type I error rate was close to 5%. But when the
+effect fades just above the target (E), its mean squared error was 20%
+<em>higher</em> than that of logistic regression, and confidence
+intervals contained the truth in 88% of trials instead of 95%.</li>
 <li>
 <strong>With a fixed, weak penalty (<code>non_po_sp = 2</code>),
-intervals were reliable in all five scenarios.</strong> That model was
-still worth 20% to 26% more patients.</li>
+results were reliable in all six scenarios.</strong> The mean squared
+error was 11% to 20% lower than with logistic regression.</li>
 <li>
-<strong>A window helps when the trouble is in the tails</strong>,
-and not when it is near the target.</li>
+<strong>A window helps when the trouble is in the tails.</strong>
+Near the target, it makes little difference.</li>
 </ul>
+<div class="section level2">
+<h2 id="the-estimand">The estimand<a class="anchor" aria-label="anchor" href="#the-estimand"></a>
+</h2>
+<p>Let
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>
+be the randomized treatment (1 for the drug, 0 for control),
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>
+the baseline covariate and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+the continuous outcome, where lower is better.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>Y</mi><mi>a</mi></msup><annotation encoding="application/x-tex">Y^{a}</annotation></semantics></math>
+is the outcome a patient would have under treatment
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math>
+(Hernán and Robins 2020). With the target
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi><mo>=</mo><mn>7</mn></mrow><annotation encoding="application/x-tex">c = 7</annotation></semantics></math>,
+the estimand is the causal risk difference</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ψ</mi><mo>=</mo><mrow><mi mathvariant="normal">Pr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">[</mo><msup><mi>Y</mi><mrow><mi>a</mi><mo>=</mo><mn>1</mn></mrow></msup><mo>≤</mo><mi>c</mi><mo stretchy="false" form="postfix">]</mo><mo>−</mo><mrow><mi mathvariant="normal">Pr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">[</mo><msup><mi>Y</mi><mrow><mi>a</mi><mo>=</mo><mn>0</mn></mrow></msup><mo>≤</mo><mi>c</mi><mo stretchy="false" form="postfix">]</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\psi = \Pr[Y^{a=1} \le c] - \Pr[Y^{a=0} \le c].
+</annotation></semantics></math></p>
+<p>In words: the percentage of patients who would reach the target if
+everyone got the drug, minus the percentage if everyone got control. The
+probabilities refer to the population from which the patients in each
+trial are drawn. The estimand is marginal over
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>
+and free of any model.</p>
+<p><strong>Identification.</strong> Treatment is randomized, so the arms
+are exchangeable, overall and for patients with the same baseline:
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>Y</mi><mi>a</mi></msup><mo>⟂</mo><mspace width="-0.167em"></mspace><mspace width="-0.167em"></mspace><mspace width="-0.167em"></mspace><mo>⟂</mo><mi>A</mi></mrow><annotation encoding="application/x-tex">Y^{a} \perp\!\!\!\perp A</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>Y</mi><mi>a</mi></msup><mo>⟂</mo><mspace width="-0.167em"></mspace><mspace width="-0.167em"></mspace><mspace width="-0.167em"></mspace><mo>⟂</mo><mi>A</mi><mo>∣</mo><mi>L</mi></mrow><annotation encoding="application/x-tex">Y^{a} \perp\!\!\!\perp A \mid L</annotation></semantics></math>.
+Positivity holds as well. With consistency
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>=</mo><msup><mi>Y</mi><mi>a</mi></msup></mrow><annotation encoding="application/x-tex">Y = Y^{a}</annotation></semantics></math>
+for patients with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mi>a</mi></mrow><annotation encoding="application/x-tex">A = a</annotation></semantics></math>),
+standardization gives</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">Pr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">[</mo><msup><mi>Y</mi><mi>a</mi></msup><mo>≤</mo><mi>c</mi><mo stretchy="false" form="postfix">]</mo><mo>=</mo><mo>∫</mo><mrow><mi mathvariant="normal">Pr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">[</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo>∣</mo><mi>A</mi><mo>=</mo><mi>a</mi><mo>,</mo><mi>L</mi><mo>=</mo><mi>l</mi><mo stretchy="false" form="postfix">]</mo><mspace width="0.167em"></mspace><mi>d</mi><msub><mi>F</mi><mi>L</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>l</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\Pr[Y^{a} \le c] = \int \Pr[Y \le c \mid A = a, L = l] \, dF_L(l).
+</annotation></semantics></math></p>
+<p><strong>Estimation.</strong> Every method here estimates this same
+quantity. Each fits a model for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">Pr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">[</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo>∣</mo><mi>A</mi><mo>,</mo><mi>L</mi><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">\Pr[Y \le c \mid A, L]</annotation></semantics></math>
+and averages its predictions over the
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>
+patients in the trial:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>ψ</mi><mo accent="true">̂</mo></mover><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mrow><mo stretchy="true" form="prefix">{</mo><mover><mi mathvariant="normal">Pr</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">[</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo>∣</mo><mi>A</mi><mo>=</mo><mn>1</mn><mo>,</mo><mi>L</mi><mo>=</mo><msub><mi>L</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">]</mo><mo>−</mo><mover><mi mathvariant="normal">Pr</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">[</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo>∣</mo><mi>A</mi><mo>=</mo><mn>0</mn><mo>,</mo><mi>L</mi><mo>=</mo><msub><mi>L</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">]</mo><mo stretchy="true" form="postfix">}</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\hat\psi = \frac{1}{n} \sum_{i=1}^{n} \left\{ \widehat{\Pr}[Y \le c \mid A = 1, L = L_i] -
+\widehat{\Pr}[Y \le c \mid A = 0, L = L_i] \right\}.
+</annotation></semantics></math></p>
+<p>Only the model differs. Logistic regression uses
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>I</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">I(Y \le c)</annotation></semantics></math>,
+and <code>cppo</code> uses
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>.</p>
+<p><strong>The null hypothesis</strong> tested is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ψ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\psi = 0</annotation></semantics></math>.
+Two sharp null hypotheses, which are about every patient
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>,
+imply it:</p>
+<ul>
+<li>
+<strong>At the target:</strong>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>I</mi><mo stretchy="false" form="prefix">(</mo><msubsup><mi>Y</mi><mi>i</mi><mrow><mi>a</mi><mo>=</mo><mn>1</mn></mrow></msubsup><mo>≤</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>I</mi><mo stretchy="false" form="prefix">(</mo><msubsup><mi>Y</mi><mi>i</mi><mrow><mi>a</mi><mo>=</mo><mn>0</mn></mrow></msubsup><mo>≤</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">I(Y_i^{a=1} \le c) = I(Y_i^{a=0} \le c)</annotation></semantics></math>.
+The drug may change the outcome, but it moves nobody across the
+target.</li>
+<li>
+<strong>For the whole outcome:</strong>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>Y</mi><mi>i</mi><mrow><mi>a</mi><mo>=</mo><mn>1</mn></mrow></msubsup><mo>=</mo><msubsup><mi>Y</mi><mi>i</mi><mrow><mi>a</mi><mo>=</mo><mn>0</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">Y_i^{a=1} = Y_i^{a=0}</annotation></semantics></math>.
+The drug does nothing to anyone.</li>
+</ul>
+<p>The second implies the first. The difference matters for a method
+that uses the whole outcome.</p>
+</div>
 <div class="section level2">
 <h2 id="the-simulated-trials">The simulated trials<a class="anchor" aria-label="anchor" href="#the-simulated-trials"></a>
 </h2>
 <p>Each trial has two arms, one baseline covariate that predicts the
 outcome, and a target of 7. About 28% of control patients reach it.
-There are five scenarios, which differ in what the drug does:</p>
-<p><img src="simulation-study_files/figure-html/scenarios-1.png" class="r-plt" alt="True odds ratio of drug versus control at every cutoff, in five panels. A: constant at about 2. B: rising from 1 below 6.2 to high values. C: constant up to 8.2, then falling below 1. D: below 1 to the left of the target, exactly 1 at the target and above 1 to the right. E: constant at 2 up to the target, then falling to 1 at 8.5." width="100%"></p>
+There are six scenarios, which differ in what the drug does:</p>
+<p><img src="simulation-study_files/figure-html/scenarios-1.png" class="r-plt" alt="True odds ratio of drug versus control at every cutoff, in six panels. A: constant at about 2. B: rising from 1 below 6.2 to high values. C: constant up to 8.2, then falling below 1. D: below 1 to the left of the target, exactly 1 at the target and above 1 to the right. E: constant at 2 up to the target, then falling to 1 at 8.5. F: 1 everywhere." width="100%"></p>
 <ul>
 <li>
 <strong>A. Constant odds ratio.</strong> The ideal case for
@@ -135,13 +209,16 @@ cutoffs</a>.</li>
 <strong>C. Harm in severe cases.</strong> A constant odds ratio for
 most patients, but those with high values get worse.</li>
 <li>
-<strong>D. No effect at the target.</strong> The drug makes outcomes
-less variable around 7. Equally many patients reach the target in both
-arms, so any claim of an effect there is false.</li>
+<strong>D. No effect at the target.</strong> The drug pulls all
+outcomes toward 7, from both sides, but moves nobody across. The sharp
+null hypothesis holds at the target only.</li>
 <li>
 <strong>E. Effect fades above the target.</strong> The drug helps
 patients who are close to the target and does nothing for those far
 above it.</li>
+<li>
+<strong>F. No effect at all.</strong> The sharp null hypothesis
+holds for the whole outcome.</li>
 </ul>
 <p>The methods:</p>
 <ul>
@@ -156,23 +233,41 @@ penalty estimated.</li>
 <li>
 <strong>cppo, non_po, fixed penalty:</strong> the same with
 <code>non_po_sp = 2</code>.</li>
-<li>The first two also with a <strong>window</strong> from 6.5 to 8,
-which keeps the exact values of 50% to 60% of patients.</li>
-<li>
-<strong>TMLE:</strong> the corrected estimate from
-<code><a href="../reference/tmle_responder.html">tmle_responder()</a></code>.</li>
+<li>The models with one odds ratio and with an estimated penalty also
+with a <strong>window</strong> from 6.5 to 8, which keeps the exact
+values of 50% to 60% of patients.</li>
 </ul>
-<p>All adjust for baseline and estimate the same difference in response
-rates. There were 2,000 trials per scenario and sample size.</p>
+<p>All adjust for baseline. There were 2,000 trials per scenario and
+sample size, and 10,000 in D and F, where we estimate the type I error
+rate. The true
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ψ</mi><annotation encoding="application/x-tex">\psi</annotation></semantics></math>
+comes from both potential outcomes of 4 million simulated patients.</p>
+<p>We judge the methods by</p>
+<ul>
+<li>
+<strong>bias</strong>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo stretchy="false" form="prefix">[</mo><mover><mi>ψ</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="postfix">]</mo><mo>−</mo><mi>ψ</mi></mrow><annotation encoding="application/x-tex">E[\hat\psi] - \psi</annotation></semantics></math>,
+and the <strong>standard deviation</strong> of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>ψ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat\psi</annotation></semantics></math>,</li>
+<li>
+<strong>mean squared error</strong>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo stretchy="false" form="prefix">[</mo><mo stretchy="false" form="prefix">(</mo><mover><mi>ψ</mi><mo accent="true">̂</mo></mover><mo>−</mo><mi>ψ</mi><msup><mo stretchy="false" form="postfix">)</mo><mn>2</mn></msup><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">E[(\hat\psi - \psi)^2]</annotation></semantics></math>,
+which combines the two,</li>
+<li>the <strong>type I error rate</strong>, the probability of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>&lt;</mo><mn>0.05</mn></mrow><annotation encoding="application/x-tex">p &lt; 0.05</annotation></semantics></math>
+when
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ψ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\psi = 0</annotation></semantics></math>,</li>
+<li>the <strong>coverage</strong> of 95% confidence intervals.</li>
+</ul>
 </div>
 <div class="section level2">
-<h2 id="precision-and-bias">Precision and bias<a class="anchor" aria-label="anchor" href="#precision-and-bias"></a>
+<h2 id="bias-and-precision">Bias and precision<a class="anchor" aria-label="anchor" href="#bias-and-precision"></a>
 </h2>
-<p><img src="simulation-study_files/figure-html/main-figure-1.png" class="r-plt" alt="Estimates of each method in five scenarios, shown as average error with a bar covering the middle 95 percent of trials. Logistic regression and TMLE are centered on zero with the widest bars. cppo with one odds ratio has the shortest bars but is shifted in scenarios B, C, D and E. cppo with non_po is close to zero except in E, where it is shifted to the left unless the penalty is fixed." width="100%"></p>
-<p><strong>When the assumption holds (A)</strong>, all methods are right
-on average, and every <code>cppo</code> model is more precise than
-logistic regression. Allowing the odds ratio to vary costs little: the
-gain is 56% instead of 64%.</p>
+<p><img src="simulation-study_files/figure-html/main-figure-1.png" class="r-plt" alt="Estimates of each method in six scenarios, shown as average error with a bar covering the middle 95 percent of trials. Logistic regression is centered on zero with the widest bars. cppo with one odds ratio has the shortest bars but is shifted in scenarios B, C, D and E. cppo with non_po is close to zero except in E, where it is shifted to the left unless the penalty is fixed." width="100%"></p>
+<p><strong>When the assumption holds (A and F)</strong>, all methods are
+right on average, and every <code>cppo</code> model is more precise than
+logistic regression. Allowing the odds ratio to vary costs little: in A,
+the gain in precision is worth 56% more patients instead of 64%.</p>
 <p><strong>When it does not (B and D)</strong>, the model with one odds
 ratio is precise and wrong. It is off by 5.0 points in B and by 8.0
 points in D, because it carries effects from other cutoffs over to the
@@ -193,26 +288,135 @@ bias</strong>: at most 0.6 points with 500 patients and 1.1 points with
 200.</p>
 <p><strong>With the penalty fixed at 2</strong>, the pull is always
 weak. The bias is at most 1.1 points anywhere, including E. The price is
-a smaller gain when one odds ratio does apply: 23%.</p>
-<p><strong>TMLE</strong> gives nearly the same results as logistic
-regression. It is a check on the model and not a way to gain
-precision.</p>
+a smaller gain when one odds ratio does apply, worth 23% more patients
+in A.</p>
 </div>
 <div class="section level2">
-<h2 id="confidence-intervals-and-false-positives">Confidence intervals and false positives<a class="anchor" aria-label="anchor" href="#confidence-intervals-and-false-positives"></a>
+<h2 id="mean-squared-error">Mean squared error<a class="anchor" aria-label="anchor" href="#mean-squared-error"></a>
 </h2>
-<p>A 95% confidence interval should contain the truth in 95% of trials.
-And in scenario D, where the drug does nothing at the target, only 5% of
-trials should come out significant.</p>
-<p><img src="simulation-study_files/figure-html/coverage-figure-1.png" class="r-plt" alt="Coverage of 95 percent confidence intervals by method and scenario, for 200 and 500 patients. Logistic regression and TMLE are near 95 percent everywhere. cppo with one odds ratio falls far below in scenarios B, D and E. cppo with non_po is near 95 percent except in E." width="100%"></p>
-<p>With one odds ratio, intervals are reliable in A. In B they contain
-the truth in only 60% of trials with 500 patients, in D in 16%, and in E
-in 57%. <strong>More patients make it worse:</strong> the interval gets
-narrower around the wrong value.</p>
-<p>With <code>non_po</code>, coverage is between 94.0% and 95.7% in A to
-D. In E it is 91% with 200 patients and 88% with 500. With the fixed
-penalty, it is never below 94.0%. In D, <code>non_po</code> gives 4.9%
-false positives with 500 patients and 6.0% with 200.</p>
+<p>A biased but precise estimate can be closer to the truth than an
+unbiased and noisy one. The mean squared error (MSE) weighs the two: it
+is the squared bias plus the variance.</p>
+<p><img src="simulation-study_files/figure-html/mse-figure-1.png" class="r-plt" alt="Mean squared error of each method in six scenarios with 500 patients, split into variance and squared bias. cppo with one odds ratio has the lowest error in A and F but a much larger one than logistic regression in B, D and E, most of it squared bias. cppo with non_po and a fixed penalty is below logistic regression in every scenario." width="100%"></p>
+<ul>
+<li>
+<strong>One odds ratio</strong> has the smallest MSE when its
+assumption holds: 0.61 times that of logistic regression in A and 0.52
+times in F. When the assumption fails near the target, bias dominates,
+and the MSE is up to 5.0 times as large.</li>
+<li>
+<strong><code>non_po</code> with an estimated penalty</strong> has a
+lower MSE than logistic regression in every scenario except E. There it
+is 1.20 times as large.</li>
+<li>
+<strong><code>non_po</code> with the fixed penalty</strong> has a
+lower MSE than logistic regression in every scenario, at 0.80 to 0.89
+times.</li>
+</ul>
+<p><strong>Bias counts for more as trials get larger</strong>, because
+the variance shrinks and the bias need not. In E, the relative MSE of
+<code>non_po</code> with an estimated penalty is 0.96 with 200 patients
+and 1.20 with 500.</p>
+</div>
+<div class="section level2">
+<h2 id="type-i-error">Type I error<a class="anchor" aria-label="anchor" href="#type-i-error"></a>
+</h2>
+<p>When
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ψ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\psi = 0</annotation></semantics></math>,
+only 5% of trials should come out significant. The table shows how many
+did:</p>
+<table style="width:100%;" class="table">
+<colgroup>
+<col width="31%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Method</th>
+<th align="right">D, 200 patients</th>
+<th align="right">D, 500 patients</th>
+<th align="right">F, 200 patients</th>
+<th align="right">F, 500 patients</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Logistic regression</td>
+<td align="right">5.4%</td>
+<td align="right">5.2%</td>
+<td align="right">5.3%</td>
+<td align="right">5.1%</td>
+</tr>
+<tr class="even">
+<td align="left">cppo, one odds ratio</td>
+<td align="right">46.8%</td>
+<td align="right">83.5%</td>
+<td align="right">5.4%</td>
+<td align="right">4.8%</td>
+</tr>
+<tr class="odd">
+<td align="left">cppo, one odds ratio, window</td>
+<td align="right">35.6%</td>
+<td align="right">69.3%</td>
+<td align="right">5.4%</td>
+<td align="right">5.0%</td>
+</tr>
+<tr class="even">
+<td align="left">cppo, non_po</td>
+<td align="right">6.2%</td>
+<td align="right">5.0%</td>
+<td align="right">5.0%</td>
+<td align="right">4.3%</td>
+</tr>
+<tr class="odd">
+<td align="left">cppo, non_po, window</td>
+<td align="right">6.4%</td>
+<td align="right">5.4%</td>
+<td align="right">4.9%</td>
+<td align="right">4.6%</td>
+</tr>
+<tr class="even">
+<td align="left">cppo, non_po, fixed penalty</td>
+<td align="right">4.8%</td>
+<td align="right">4.8%</td>
+<td align="right">4.6%</td>
+<td align="right">4.6%</td>
+</tr>
+</tbody>
+</table>
+<p>With 10,000 trials, a rate of 5% is estimated to within about ±0.4
+points.</p>
+<p><strong>When the drug does nothing at all (F)</strong>, one odds
+ratio of 1 applies at every cutoff, so the assumption of the default
+model holds. All methods keep the type I error rate close to 5%, between
+4.3% and 5.4%.</p>
+<p><strong>When the drug only does nothing at the target (D)</strong>,
+the model with one odds ratio is no longer a valid test of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ψ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\psi = 0</annotation></semantics></math>.
+It picks up the effects at other cutoffs and reports them at the target,
+more often the larger the trial. With a window, the same happens. Models
+with <code>non_po</code> adapt. With the fixed penalty, the rate is 4.8%
+with 200 patients and 4.8% with 500. With an estimated penalty, it is
+slightly too high with 200 patients (6.2%) and 5.0% with 500.</p>
+<p>So if you want to test for an effect <em>at the target</em>, use a
+model that lets the odds ratio vary. A significant result from the model
+with one odds ratio only shows that the drug does something somewhere in
+the outcome range.</p>
+</div>
+<div class="section level2">
+<h2 id="confidence-intervals">Confidence intervals<a class="anchor" aria-label="anchor" href="#confidence-intervals"></a>
+</h2>
+<p>A 95% confidence interval should contain the truth in 95% of
+trials.</p>
+<p><img src="simulation-study_files/figure-html/coverage-figure-1.png" class="r-plt" alt="Coverage of 95 percent confidence intervals by method and scenario, for 200 and 500 patients. Logistic regression is near 95 percent everywhere. cppo with one odds ratio falls far below in scenarios B, D and E. cppo with non_po is near 95 percent except in E." width="100%"></p>
+<p>With one odds ratio, intervals are reliable in A and F. In B they
+contain the truth in only 60% of trials with 500 patients, in D in 17%,
+and in E in 57%. <strong>More patients make it worse:</strong> the
+interval gets narrower around the wrong value.</p>
+<p>With <code>non_po</code>, coverage is between 93.8% and 95.7% in all
+scenarios but E. In E it is 91% with 200 patients and 88% with 500. With
+the fixed penalty, it is never below 94.0%.</p>
 <div class="section level3">
 <h3 id="all-numbers">All numbers<a class="anchor" aria-label="anchor" href="#all-numbers"></a>
 </h3>
@@ -252,16 +456,6 @@ false positives with 500 patients and 6.0% with 200.</p>
 </tr>
 <tr class="even">
 <td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">0.0</td>
-<td align="right">4.0</td>
-<td align="right">3.9</td>
-<td align="right">4.0</td>
-<td align="right">94.8%</td>
-<td align="right">93%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
 <td align="left">cppo, one odds ratio</td>
 <td align="right">0.0</td>
 <td align="right">3.1</td>
@@ -270,7 +464,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">94.0%</td>
 <td align="right">99%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, one odds ratio, window</td>
 <td align="right">0.0</td>
@@ -280,7 +474,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">94.6%</td>
 <td align="right">99%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po</td>
 <td align="right">0.0</td>
@@ -290,7 +484,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">94.4%</td>
 <td align="right">99%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, non_po, window</td>
 <td align="right">0.0</td>
@@ -300,7 +494,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">94.8%</td>
 <td align="right">98%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po, fixed penalty</td>
 <td align="right">0.0</td>
@@ -310,7 +504,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">94.8%</td>
 <td align="right">96%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">B</td>
 <td align="left">Logistic regression</td>
 <td align="right">+0.1</td>
@@ -318,16 +512,6 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">3.9</td>
 <td align="right">4.0</td>
 <td align="right">94.0%</td>
-<td align="right">80%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">+0.1</td>
-<td align="right">4.0</td>
-<td align="right">3.9</td>
-<td align="right">4.0</td>
-<td align="right">94.3%</td>
 <td align="right">80%</td>
 </tr>
 <tr class="even">
@@ -392,16 +576,6 @@ false positives with 500 patients and 6.0% with 200.</p>
 </tr>
 <tr class="even">
 <td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">0.0</td>
-<td align="right">3.9</td>
-<td align="right">3.9</td>
-<td align="right">3.9</td>
-<td align="right">94.5%</td>
-<td align="right">93%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
 <td align="left">cppo, one odds ratio</td>
 <td align="right">-1.9</td>
 <td align="right">3.0</td>
@@ -410,7 +584,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">90.7%</td>
 <td align="right">97%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, one odds ratio, window</td>
 <td align="right">+0.1</td>
@@ -420,7 +594,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.0%</td>
 <td align="right">99%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po</td>
 <td align="right">+0.1</td>
@@ -430,7 +604,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.2%</td>
 <td align="right">97%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, non_po, window</td>
 <td align="right">0.0</td>
@@ -440,7 +614,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.3%</td>
 <td align="right">98%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po, fixed penalty</td>
 <td align="right">+0.1</td>
@@ -450,24 +624,14 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.2%</td>
 <td align="right">97%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">D</td>
 <td align="left">Logistic regression</td>
 <td align="right">+0.1</td>
+<td align="right">3.8</td>
 <td align="right">3.7</td>
-<td align="right">3.7</td>
-<td align="right">3.7</td>
-<td align="right">95.2%</td>
-<td align="right">5%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">+0.1</td>
-<td align="right">3.7</td>
-<td align="right">3.7</td>
-<td align="right">3.7</td>
-<td align="right">95.3%</td>
+<td align="right">3.8</td>
+<td align="right">94.8%</td>
 <td align="right">5%</td>
 </tr>
 <tr class="even">
@@ -477,8 +641,8 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">2.7</td>
 <td align="right">2.7</td>
 <td align="right">8.4</td>
-<td align="right">16.2%</td>
-<td align="right">84%</td>
+<td align="right">16.5%</td>
+<td align="right">83%</td>
 </tr>
 <tr class="odd">
 <td align="left"></td>
@@ -486,18 +650,18 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">+6.9</td>
 <td align="right">2.8</td>
 <td align="right">2.8</td>
-<td align="right">7.5</td>
-<td align="right">30.0%</td>
-<td align="right">70%</td>
+<td align="right">7.4</td>
+<td align="right">30.7%</td>
+<td align="right">69%</td>
 </tr>
 <tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po</td>
 <td align="right">+0.5</td>
 <td align="right">3.3</td>
+<td align="right">3.5</td>
 <td align="right">3.4</td>
-<td align="right">3.3</td>
-<td align="right">95.1%</td>
+<td align="right">95.0%</td>
 <td align="right">5%</td>
 </tr>
 <tr class="odd">
@@ -507,7 +671,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">3.4</td>
 <td align="right">3.4</td>
 <td align="right">3.5</td>
-<td align="right">94.8%</td>
+<td align="right">94.6%</td>
 <td align="right">5%</td>
 </tr>
 <tr class="even">
@@ -517,8 +681,8 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">3.4</td>
 <td align="right">3.4</td>
 <td align="right">3.4</td>
-<td align="right">95.5%</td>
-<td align="right">4%</td>
+<td align="right">95.2%</td>
+<td align="right">5%</td>
 </tr>
 <tr class="odd">
 <td align="left">E</td>
@@ -532,16 +696,6 @@ false positives with 500 patients and 6.0% with 200.</p>
 </tr>
 <tr class="even">
 <td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">-0.1</td>
-<td align="right">4.0</td>
-<td align="right">3.9</td>
-<td align="right">4.0</td>
-<td align="right">94.2%</td>
-<td align="right">92%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
 <td align="left">cppo, one odds ratio</td>
 <td align="right">-5.4</td>
 <td align="right">3.2</td>
@@ -550,7 +704,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">57.0%</td>
 <td align="right">76%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, one odds ratio, window</td>
 <td align="right">-4.3</td>
@@ -560,7 +714,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">71.5%</td>
 <td align="right">83%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po</td>
 <td align="right">-2.4</td>
@@ -570,7 +724,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">87.5%</td>
 <td align="right">88%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, non_po, window</td>
 <td align="right">-2.0</td>
@@ -580,7 +734,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">89.8%</td>
 <td align="right">89%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po, fixed penalty</td>
 <td align="right">-0.9</td>
@@ -589,6 +743,66 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">3.8</td>
 <td align="right">94.0%</td>
 <td align="right">93%</td>
+</tr>
+<tr class="odd">
+<td align="left">F</td>
+<td align="left">Logistic regression</td>
+<td align="right">0.0</td>
+<td align="right">3.8</td>
+<td align="right">3.7</td>
+<td align="right">3.8</td>
+<td align="right">94.9%</td>
+<td align="right">5%</td>
+</tr>
+<tr class="even">
+<td align="left"></td>
+<td align="left">cppo, one odds ratio</td>
+<td align="right">0.0</td>
+<td align="right">2.7</td>
+<td align="right">2.7</td>
+<td align="right">2.7</td>
+<td align="right">95.2%</td>
+<td align="right">5%</td>
+</tr>
+<tr class="odd">
+<td align="left"></td>
+<td align="left">cppo, one odds ratio, window</td>
+<td align="right">0.0</td>
+<td align="right">2.8</td>
+<td align="right">2.9</td>
+<td align="right">2.8</td>
+<td align="right">95.0%</td>
+<td align="right">5%</td>
+</tr>
+<tr class="even">
+<td align="left"></td>
+<td align="left">cppo, non_po</td>
+<td align="right">0.0</td>
+<td align="right">2.9</td>
+<td align="right">2.9</td>
+<td align="right">2.9</td>
+<td align="right">95.7%</td>
+<td align="right">4%</td>
+</tr>
+<tr class="odd">
+<td align="left"></td>
+<td align="left">cppo, non_po, window</td>
+<td align="right">0.0</td>
+<td align="right">3.0</td>
+<td align="right">3.1</td>
+<td align="right">3.0</td>
+<td align="right">95.4%</td>
+<td align="right">5%</td>
+</tr>
+<tr class="even">
+<td align="left"></td>
+<td align="left">cppo, non_po, fixed penalty</td>
+<td align="right">0.0</td>
+<td align="right">3.4</td>
+<td align="right">3.4</td>
+<td align="right">3.4</td>
+<td align="right">95.4%</td>
+<td align="right">5%</td>
 </tr>
 </tbody>
 </table></details><details><summary>
@@ -627,16 +841,6 @@ false positives with 500 patients and 6.0% with 200.</p>
 </tr>
 <tr class="even">
 <td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">0.0</td>
-<td align="right">6.1</td>
-<td align="right">6.2</td>
-<td align="right">6.1</td>
-<td align="right">95.3%</td>
-<td align="right">59%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
 <td align="left">cppo, one odds ratio</td>
 <td align="right">+0.1</td>
 <td align="right">4.8</td>
@@ -645,7 +849,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.0%</td>
 <td align="right">81%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, one odds ratio, window</td>
 <td align="right">0.0</td>
@@ -655,7 +859,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">94.5%</td>
 <td align="right">79%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po</td>
 <td align="right">+0.1</td>
@@ -665,7 +869,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.4%</td>
 <td align="right">77%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, non_po, window</td>
 <td align="right">0.0</td>
@@ -675,7 +879,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.0%</td>
 <td align="right">75%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po, fixed penalty</td>
 <td align="right">0.0</td>
@@ -685,7 +889,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.5%</td>
 <td align="right">69%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">B</td>
 <td align="left">Logistic regression</td>
 <td align="right">0.0</td>
@@ -693,16 +897,6 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">6.1</td>
 <td align="right">6.1</td>
 <td align="right">95.2%</td>
-<td align="right">42%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">0.0</td>
-<td align="right">6.1</td>
-<td align="right">6.1</td>
-<td align="right">6.1</td>
-<td align="right">95.3%</td>
 <td align="right">42%</td>
 </tr>
 <tr class="even">
@@ -767,16 +961,6 @@ false positives with 500 patients and 6.0% with 200.</p>
 </tr>
 <tr class="even">
 <td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">-0.1</td>
-<td align="right">6.2</td>
-<td align="right">6.2</td>
-<td align="right">6.2</td>
-<td align="right">94.5%</td>
-<td align="right">58%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
 <td align="left">cppo, one odds ratio</td>
 <td align="right">-1.8</td>
 <td align="right">5.0</td>
@@ -785,7 +969,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">92.1%</td>
 <td align="right">67%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, one odds ratio, window</td>
 <td align="right">0.0</td>
@@ -795,7 +979,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">94.5%</td>
 <td align="right">79%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po</td>
 <td align="right">-0.1</td>
@@ -805,7 +989,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.7%</td>
 <td align="right">71%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, non_po, window</td>
 <td align="right">0.0</td>
@@ -815,7 +999,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.3%</td>
 <td align="right">75%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po, fixed penalty</td>
 <td align="right">0.0</td>
@@ -825,25 +1009,15 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.5%</td>
 <td align="right">69%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">D</td>
 <td align="left">Logistic regression</td>
 <td align="right">0.0</td>
 <td align="right">6.0</td>
 <td align="right">5.9</td>
 <td align="right">6.0</td>
-<td align="right">94.3%</td>
-<td align="right">6%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">0.0</td>
-<td align="right">6.0</td>
-<td align="right">5.9</td>
-<td align="right">6.0</td>
-<td align="right">94.3%</td>
-<td align="right">6%</td>
+<td align="right">94.6%</td>
+<td align="right">5%</td>
 </tr>
 <tr class="even">
 <td align="left"></td>
@@ -852,8 +1026,8 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">4.3</td>
 <td align="right">4.3</td>
 <td align="right">9.0</td>
-<td align="right">53.8%</td>
-<td align="right">46%</td>
+<td align="right">53.2%</td>
+<td align="right">47%</td>
 </tr>
 <tr class="odd">
 <td align="left"></td>
@@ -862,37 +1036,37 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">4.4</td>
 <td align="right">4.4</td>
 <td align="right">8.1</td>
-<td align="right">65.4%</td>
-<td align="right">35%</td>
+<td align="right">64.4%</td>
+<td align="right">36%</td>
 </tr>
 <tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po</td>
 <td align="right">+1.1</td>
 <td align="right">5.3</td>
-<td align="right">5.3</td>
 <td align="right">5.4</td>
-<td align="right">94.0%</td>
+<td align="right">5.4</td>
+<td align="right">93.8%</td>
 <td align="right">6%</td>
 </tr>
 <tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, non_po, window</td>
 <td align="right">+1.5</td>
-<td align="right">5.3</td>
 <td align="right">5.4</td>
-<td align="right">5.5</td>
-<td align="right">94.5%</td>
+<td align="right">5.4</td>
+<td align="right">5.6</td>
+<td align="right">93.6%</td>
 <td align="right">6%</td>
 </tr>
 <tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po, fixed penalty</td>
-<td align="right">+0.3</td>
+<td align="right">+0.4</td>
 <td align="right">5.2</td>
 <td align="right">5.3</td>
 <td align="right">5.2</td>
-<td align="right">95.0%</td>
+<td align="right">95.2%</td>
 <td align="right">5%</td>
 </tr>
 <tr class="odd">
@@ -907,16 +1081,6 @@ false positives with 500 patients and 6.0% with 200.</p>
 </tr>
 <tr class="even">
 <td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">+0.2</td>
-<td align="right">6.1</td>
-<td align="right">6.2</td>
-<td align="right">6.1</td>
-<td align="right">95.5%</td>
-<td align="right">59%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
 <td align="left">cppo, one odds ratio</td>
 <td align="right">-5.2</td>
 <td align="right">4.8</td>
@@ -925,7 +1089,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">81.0%</td>
 <td align="right">41%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, one odds ratio, window</td>
 <td align="right">-4.1</td>
@@ -935,7 +1099,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">87.1%</td>
 <td align="right">47%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po</td>
 <td align="right">-2.8</td>
@@ -945,7 +1109,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">91.5%</td>
 <td align="right">49%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">cppo, non_po, window</td>
 <td align="right">-2.3</td>
@@ -955,7 +1119,7 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">92.8%</td>
 <td align="right">53%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"></td>
 <td align="left">cppo, non_po, fixed penalty</td>
 <td align="right">-1.1</td>
@@ -965,11 +1129,72 @@ false positives with 500 patients and 6.0% with 200.</p>
 <td align="right">95.2%</td>
 <td align="right">61%</td>
 </tr>
+<tr class="odd">
+<td align="left">F</td>
+<td align="left">Logistic regression</td>
+<td align="right">+0.1</td>
+<td align="right">5.9</td>
+<td align="right">5.9</td>
+<td align="right">5.9</td>
+<td align="right">94.7%</td>
+<td align="right">5%</td>
+</tr>
+<tr class="even">
+<td align="left"></td>
+<td align="left">cppo, one odds ratio</td>
+<td align="right">+0.1</td>
+<td align="right">4.4</td>
+<td align="right">4.3</td>
+<td align="right">4.4</td>
+<td align="right">94.6%</td>
+<td align="right">5%</td>
+</tr>
+<tr class="odd">
+<td align="left"></td>
+<td align="left">cppo, one odds ratio, window</td>
+<td align="right">+0.1</td>
+<td align="right">4.6</td>
+<td align="right">4.5</td>
+<td align="right">4.6</td>
+<td align="right">94.6%</td>
+<td align="right">5%</td>
+</tr>
+<tr class="even">
+<td align="left"></td>
+<td align="left">cppo, non_po</td>
+<td align="right">+0.1</td>
+<td align="right">4.6</td>
+<td align="right">4.7</td>
+<td align="right">4.6</td>
+<td align="right">95.0%</td>
+<td align="right">5%</td>
+</tr>
+<tr class="odd">
+<td align="left"></td>
+<td align="left">cppo, non_po, window</td>
+<td align="right">+0.1</td>
+<td align="right">4.8</td>
+<td align="right">4.9</td>
+<td align="right">4.8</td>
+<td align="right">95.1%</td>
+<td align="right">5%</td>
+</tr>
+<tr class="even">
+<td align="left"></td>
+<td align="left">cppo, non_po, fixed penalty</td>
+<td align="right">+0.1</td>
+<td align="right">5.2</td>
+<td align="right">5.3</td>
+<td align="right">5.2</td>
+<td align="right">95.4%</td>
+<td align="right">5%</td>
+</tr>
 </tbody>
 </table></details><p>Bias, SD (the standard deviation of the estimates), mean SE and RMSE
-are in percentage points. The true differences are 13.5 (A), 10.8 (B),
-13.5 (C), 0.0 (D) and 13.5 (E) points. With 2,000 trials, a true
-coverage of 95% is estimated to within about ±1 point.</p>
+(the square root of the MSE) are in percentage points. The true
+differences are 13.5 (A), 10.8 (B), 13.5 (C), 13.5 (E) and 0 (D and F)
+points. With 2,000 trials, a true coverage of 95% is estimated to within
+about ±1 point.</p>
 </div>
 </div>
 <div class="section level2">
@@ -1017,38 +1242,24 @@ ratio holds for the outcome.</p>
 </tr>
 <tr class="even">
 <td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">0.0</td>
-<td align="right">3.8</td>
-<td align="right">94.7%</td>
-</tr>
-<tr class="odd">
-<td align="left"></td>
 <td align="left">Two-part model, matching type</td>
 <td align="right">+0.1</td>
 <td align="right">3.0</td>
 <td align="right">95.0%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"></td>
 <td align="left">Drop patients with the event</td>
 <td align="right">-0.8</td>
 <td align="right">3.3</td>
 <td align="right">94.3%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Hypoglycemia</td>
 <td align="left">Logistic regression on success</td>
 <td align="right">-0.1</td>
 <td align="right">3.7</td>
 <td align="right">94.2%</td>
-</tr>
-<tr class="even">
-<td align="left"></td>
-<td align="left">TMLE</td>
-<td align="right">-0.1</td>
-<td align="right">3.7</td>
-<td align="right">94.3%</td>
 </tr>
 <tr class="odd">
 <td align="left"></td>
@@ -1093,7 +1304,7 @@ after which the outcome is not used, is only slightly off here.</p>
 <div class="section level2">
 <h2 id="convergence">Convergence<a class="anchor" aria-label="anchor" href="#convergence"></a>
 </h2>
-<p>In 3.6% of fits with <code>non_po</code> and an estimated penalty,
+<p>In 3.5% of fits with <code>non_po</code> and an estimated penalty,
 <code><a href="../reference/cppo.html">cppo()</a></code> warned that it had not converged. We then refitted
 with <code>df</code> of 6, 5 and 4 until it did, as the documentation
 recommends, and used that result. For the default model this happened in
@@ -1106,12 +1317,18 @@ recommends, and used that result. For the default model this happened in
 <li>Outcomes were continuous, with logistic errors and one covariate
 with a constant odds ratio. Covariates that violate proportional odds
 were not studied.</li>
-<li>The five scenarios were chosen to show strengths and weaknesses and
-not because they are equally likely. There will be others in which the
-fixed penalty does worse than here.</li>
+<li>The six scenarios were chosen to show strengths and weaknesses. In
+practice, some are more likely than others. There will be others in
+which the fixed penalty does worse than here.</li>
 <li>The authors of the package ran the study. The code is in <a href="https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-study.R" class="external-link"><code>data-raw/simulation-study.R</code></a>.
 You can change the scenarios and run it yourself.</li>
 </ul>
+</div>
+<div class="section level2">
+<h2 id="reference">Reference<a class="anchor" aria-label="anchor" href="#reference"></a>
+</h2>
+<p>Hernán MA, Robins JM (2020). <em>Causal Inference: What If</em>. Boca
+Raton: Chapman &amp; Hall/CRC.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
@@ -1124,7 +1341,7 @@ You can change the scenarios and run it yourself.</li>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer>

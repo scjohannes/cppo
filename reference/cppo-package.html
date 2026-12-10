@@ -29,6 +29,8 @@ HbA1c of 7.0 or lower: estimate it without throwing away the measured values."><
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-for-statisticians" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">For statisticians</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-for-statisticians"><li><a class="dropdown-item" href="../articles/statistical-overview.html">cppo for statisticians</a></li>
+    <li><a class="dropdown-item" href="../articles/parameterization.html">The parameterization in pictures</a></li>
+    <li><a class="dropdown-item" href="../articles/intercurrent-events.html">Intercurrent events in pictures</a></li>
     <li><a class="dropdown-item" href="../articles/simulation-study.html">Simulation study</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -64,9 +66,8 @@ HbA1c of 7.0 or lower: estimate it without throwing away the measured values.</p
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The main function is <code><a href="cppo.html">cppo()</a></code>. <code><a href="cens_y.html">cens_y()</a></code> describes outcomes with detection
-limits, <code><a href="two_part_responder.html">two_part_responder()</a></code> handles composite endpoints, and
-<code><a href="tmle_responder.html">tmle_responder()</a></code> checks a model against the observed responders. All
-examples use <a href="diabetes_trial.html">diabetes_trial</a>.</p>
+limits, and <code><a href="two_part_responder.html">two_part_responder()</a></code> handles composite endpoints. All examples use
+<a href="diabetes_trial.html">diabetes_trial</a>.</p>
 <p>Start with <code><a href="../articles/cppo.html">vignette("cppo")</a></code>. <code>browseVignettes("cppo")</code> lists the other
 articles, which are also at <a href="https://scjohannes.github.io/cppo/">https://scjohannes.github.io/cppo/</a>.</p>
     </div>
@@ -92,7 +93,7 @@ articles, which are also at <a href="https://scjohannes.github.io/cppo/">https:/
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Vibe-coded (AI-assisted) software. Validate it before use in regulatory submissions.</p>
+  <p>Vibe-coded (AI-assisted) software.</p>
 </div>
 
     </footer></div>

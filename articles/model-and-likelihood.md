@@ -78,14 +78,17 @@ draws and finite-difference steps, as used by `marginaleffects`, are
 always valid too. The price is that the log odds ratio is no longer
 linear in a continuous $`z`$.
 
-The illustration shows what the $`d_j`$ do.
+[The parameterization in
+pictures](https://scjohannes.github.io/cppo/articles/parameterization.md)
+compares the two approaches step by step. The illustration below shows
+what the $`d_j`$ do.
 
 How the deviations d_(j) shape the treatment effect
 
 On control, the curve rises with slopes `e`^(`η`_(`j`)), on the drug
 with `e`^(`η`_(`j`)` + d`_(`j`)). Pick a pattern, or drag the dots in
 panel 1. Up makes the drug curve steeper in that part of the outcome
-range, down makes it flatter. Schematic, not fitted to data.
+range, down makes it flatter. Schematic example.
 
 Constant odds ratio
 
@@ -167,10 +170,9 @@ outcome value. The smooth version gives practically the same answer:
 | drug        |  0.7214 | 0.1573 |              0.7189 | 0.1573 |
 | baseline    | -0.8090 | 0.0982 |             -0.8054 | 0.0980 |
 
-Smoothing is not what makes `cppo` more precise than a logistic
-regression. The proportional odds structure is. What the spline adds is
-a density, and with it a natural way to penalize departures from
-proportional odds.
+Both owe their advantage over a logistic regression to the proportional
+odds structure. The spline adds a density, and with it a natural way to
+penalize departures from proportional odds.
 
 ## The likelihood
 

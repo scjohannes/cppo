@@ -45,8 +45,8 @@ Write these down in the protocol or analysis plan:
 
 **The cautious way** is to plan the study for the logistic regression.
 If one odds ratio applies at all cutoffs, `cppo` then has power to
-spare. If not, the study is still large enough for the logistic
-regression, but not necessarily for `cppo`: when the drug works mainly
+spare. Otherwise, the study is still large enough for the logistic
+regression, but `cppo` may have less power: when the drug works mainly
 around the target, the model dilutes the effect with the smaller effects
 elsewhere. If that is plausible, check it by simulation, as shown below.
 
