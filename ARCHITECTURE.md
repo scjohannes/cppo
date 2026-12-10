@@ -1,0 +1,361 @@
+# cppo Architecture & Locked v1 Contract
+
+This document specifies the locked v1 public API, mathematical
+formulation, unified parameter vector layout, penalty representation,
+observation encoding, and C++20 / `cpp11` numerical solver contract for
+the `cppo` R package.
+
+------------------------------------------------------------------------
+
+## 1. Locked v1 Public API
+
+### Core Model Fitting
+
+``` r
+
+cppo(
+  formula,
+  data,
+  non_po = NULL,
+  cutoff = NULL,
+  window = NULL,
+  df = 8L,
+  knots = NULL,
+  non_po_sp = NULL,
+  sp_max = Inf,
+  weights = NULL,
+  subset = NULL,
+  na.action = stats::na.omit,
+  control = cppo_control()
+)
+
+cppo_control(
+  penalty_ratio = 1.0,
+  max_iter = 200L,
+  tol = 1e-8,
+  max_reml_iter = 60L,
+  reml_tol = 1e-6,
+  sp_min = 1e-4,
+  n_threads = 1L
+)
+```
+
+### Censoring, Intercurrent Events, & Sensitivity Checks
+
+- `cens_y(lower, upper = lower)`: creates `"cppo_cens"` response vectors
+  supporting exact, left-censored (`lower = -Inf`), right-censored
+  (`upper = Inf`), interval-censored (`lower < upper`), and missing
+  (`NA`) observations.
+  [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) also
+  natively parses numeric vectors,
+  [`survival::Surv`](https://rdrr.io/pkg/survival/man/Surv.html)
+  (`"right"`, `"left"`, `"interval"`, `"interval2"`), and
+  [`rms::Ocens`](https://rdrr.io/pkg/rms/man/Ocens.html) without hard
+  dependencies.
+- `two_part_responder(ice_fit, cont_fit, cutoff = cont_fit$cutoff, type = c("ltfu", "dependent_ae"), y_var = NULL, n_quad = 24L)`:
+  combines an intercurrent-event (ICE) model with a continuous `cppo`
+  fit for responder estimands $`P(Y < c \land D = 0 \mid R, X_0)`$ via
+  either factorized (`"ltfu"`) or Gauss-Legendre integrated
+  (`"dependent_ae"`) prediction, exposing the same S3 contract (`coef`,
+  `set_coef`, `vcov`, `predict`, `insight`/`marginaleffects`) for
+  downstream
+  [`marginaleffects::avg_comparisons()`](https://rdrr.io/pkg/marginaleffects/man/comparisons.html).
+- `tmle_responder(object, trt, cutoff = object$cutoff, data = NULL, ice_var = NULL, ps_fit = NULL)`:
+  one-step logistic fluctuation targeted maximum likelihood estimation
+  (TMLE) sensitivity check at cutoff `c` against observed binary
+  responder indicators.
+
+### Standard S3 & Ecosystem Contract (`marginaleffects` / `insight`)
+
+- `coef.cppo(object, ...)`: returns the named unconstrained parameter
+  vector $`\theta \in \mathbb{R}^P`$. Operating on unconstrained
+  $`\theta`$ structurally guarantees that finite-difference Jacobians
+  and simulation draws
+  (`marginaleffects::inferences(method = "simulation")`) can never
+  produce crossing CDFs.
+- `set_coef.cppo(object, coefs, ...)`: updates `object$coefficients`
+  without refitting; registered cleanly for `marginaleffects` while
+  keeping `marginaleffects` and `insight` strictly in `Suggests`.
+- `vcov.cppo(object, type = NULL, cluster = NULL, cadjust = NULL, fix = TRUE, ...)`:
+  - Default `type`: `"unconditional"` (Wood 2016) when any smoothing
+    parameter is estimated by REML and `cluster` is `NULL`; `"model"`
+    when all smoothing parameters are fixed / strict PO and `cluster` is
+    `NULL`; `"HC0"` (with `cadjust = TRUE`) when `cluster` is supplied
+    and `type` is `NULL`.
+  - Supported types: `"unconditional"`, `"model"`, `"HC0"`, `"HC1"`,
+    `"cluster"`.
+  - **Penalized sandwich score adjustment** (following
+    `mostr::robcov_orm`): at a penalized optimum, observation scores sum
+    to $`S_{\text{total}}(\lambda)\hat{\theta} \neq 0`$. Each
+    represented sandwich unit (positive-weight row or represented
+    cluster) subtracts the exact analytic share
+    $`S_{\text{total}}(\lambda)\hat{\theta} / G`$ before Gram assembly
+    (`crossprod(U %*% V_b) * adj`), avoiding up to 2x SE inflation
+    without hiding unconverged fits via empirical demeaning. Zero-weight
+    rows/clusters are excluded before counting `n_rep` and `G`.
+  - **Multi-way clustering**: `cluster` accepts a vector, one-sided
+    formula (`~ id` or multi-way `~ site + physician`), or
+    list/data.frame of vectors aligned to the fitted
+    [`model.frame()`](https://rdrr.io/r/stats/model.frame.html).
+    Multi-way clustering uses Cameron-Gelbach-Miller (2011)
+    inclusion-exclusion over all $`2^K - 1`$ non-empty subsets with
+    optional PSD eigenvalue floor (`fix = TRUE`).
+- `predict.cppo(object, newdata = NULL, type = c("cdf", "survival", "mean", "quantile", "prob", "lp"), cutoff = object$cutoff, probs = 0.5, re_form = NULL, ...)`:
+  - Returns a plain numeric vector of length `nrow(newdata)` for scalar
+    targets (`cdf`, `survival`, `mean`, `quantile`, `lp`), or a named
+    matrix for vector `cutoff` or multi-`probs` `quantile`.
+  - Under `window = c(L, U)`: `cdf`/`survival` outside `[L, U]` return
+    `NA` with a warning; `mean` errors explicitly because tails outside
+    `[L, U]` are censored and unidentified; `quantile` returns `NA` with
+    a warning when requested probabilities fall outside
+    $`[F(L), F(U)]`$.
+  - With Gaussian random intercepts: `re_form = NULL` includes estimated
+    $`\hat{u}_g`$ for known levels and `0` for unseen levels;
+    `re_form = NA` zeros all random effects (population-level
+    conditional on $`u = 0`$).
+- Standard generics: `print`, `summary`, `print.summary.cppo`, `logLik`,
+  `nobs`, `df.residual`, `formula`, `terms`, `model.frame`, `fitted`.
+- Delayed S3 registrations (`.onLoad` / R \>= 3.6 `NAMESPACE`
+  registration) for
+  [`insight::find_formula`](https://easystats.github.io/insight/reference/find_formula.html),
+  [`insight::find_predictors`](https://easystats.github.io/insight/reference/find_predictors.html),
+  [`insight::find_response`](https://easystats.github.io/insight/reference/find_response.html),
+  [`insight::get_data`](https://easystats.github.io/insight/reference/get_data.html),
+  [`insight::get_parameters`](https://easystats.github.io/insight/reference/get_parameters.html),
+  [`insight::get_varcov`](https://easystats.github.io/insight/reference/get_varcov.html),
+  [`insight::model_info`](https://easystats.github.io/insight/reference/model_info.html),
+  and `marginaleffects` helpers.
+
+------------------------------------------------------------------------
+
+## 2. Mathematical Specification
+
+### CDF Sign Convention & Monotone Link
+
+The continuous partial proportional odds model parameterizes the
+conditional cumulative distribution function (CDF) as:
+``` math
+F(y \mid x, z) = P(Y \le y \mid x, z) = \operatorname{expit}\!\big(h(y \mid x, z)\big) = \frac{1}{1 + \exp(-h(y \mid x, z))},
+```
+where the strictly increasing transformation function $`h(y \mid x, z)`$
+is:
+``` math
+h(y \mid x, z) = x_{\text{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y), \qquad w_j(z) = \exp\!\left(\eta_j + \sum_{k=1}^{K_{\text{npo}}} Z_{ik}\, d_{k,j}\right) > 0.
+```
+
+Here: - $`I_1(y), \dots, I_J(y) \in [0, 1]`$ are exact monotone cubic
+I-splines (Ramsay 1988, order $`k = 4`$) with derivative
+$`d I_j(y) / dy = M_j(y) \ge 0`$ (exact cubic M-splines) on
+$`[L_{\text{knot}}, U_{\text{knot}}]`$, satisfying $`I_j(y) = 0`$ for
+$`y \le L_{\text{knot}}`$ and $`I_j(y) = 1`$ for
+$`y \ge U_{\text{knot}}`$. - $`\tilde{I}_j(y) = I_j(y) - I_j(y_0)`$ is
+anchored at $`y_0`$ (default: `cutoff` when supplied inside the knot
+range, else interior reference point) so the intercept $`\beta_0`$
+directly represents the log-odds at $`y_0`$. -
+$`h'(y \mid x, z) = \frac{\partial}{\partial y} h(y \mid x, z) = \sum_{j=1}^J w_j(z)\, M_j(y) > 0`$
+on $`(L_{\text{knot}}, U_{\text{knot}})`$.
+
+### Smooth Covariate Terms in v1 (1D Additive & 2D Tensor-Product Non-PO)
+
+Bare `s(var, k = ..., sp = NULL)` calls are parsed directly from formula
+ASTs **without exporting `s()`**, avoiding masking
+[`mgcv::s()`](https://rdrr.io/pkg/mgcv/man/s.html) or
+[`brms::s()`](https://paulbuerkner.com/brms/reference/s.html). Raw
+covariate columns are preserved in
+[`model.frame()`](https://rdrr.io/r/stats/model.frame.html) for
+[`insight::get_data()`](https://easystats.github.io/insight/reference/get_data.html)
+and `marginaleffects`.
+
+1.  **1D Additive Smooths in Main `formula`**
+    (e.g. `y ~ trt + s(x0, k = 8)`):
+    - Sum-to-zero constrained cubic B-spline basis of $`K_s = k - 1`$
+      columns orthogonal to the intercept, stored with knots and
+      constraint projection for exact zero-refit `predict(newdata)`.
+    - Appended to $`X_{\text{lp}}`$ with a normalized 2nd-difference
+      roughness penalty matrix $`S_x`$ of size $`K_s \times K_s`$ (rank
+      $`r_x`$) acting on its contiguous slice of $`\beta_{\text{lp}}`$
+      with smoothing parameter $`\lambda_s`$.
+2.  **Parametric Non-PO Terms in `non_po`**
+    (e.g. `non_po = ~ trt + stage`):
+    - Continuous columns of $`Z`$ are centered and scaled (stored for
+      `predict(newdata)`) so fixed smoothing parameters
+      (e.g. `non_po_sp = 2.0`) are scale-invariant.
+    - Each non-PO term with $`n_{\text{cols}}`$ columns maps to a
+      contiguous $`n_{\text{cols}} J`$ slice of $`d`$ penalized by
+      $`I_{n_{\text{cols}}} \otimes S_y`$, where $`S_y`$ is the
+      trace-normalized ($`n^{-1}\text{tr}(S_y) = 1`$,
+      i.e. $`\text{tr}(S_y) = J`$) full-rank ridge + 1st-difference
+      penalty
+      $`S_{\text{raw}} = I_J + \text{penalty\_ratio} \cdot D_1^\top D_1`$.
+3.  **2D Tensor-Product Non-PO Smooths in `non_po`**
+    (e.g. `non_po = ~ s(x0, k = 6)`):
+    - Included in v1. The sum-to-zero 1D smooth basis for `x0`
+      contributes $`K`$ columns to $`Z`$ (with covariate roughness
+      penalty $`S_x`$ of size $`K \times K`$).
+    - The corresponding contiguous $`K \cdot J`$ slice of $`d`$
+      (`d[k * J + j]`, $`k = 0 \dots K-1`$, $`j = 0 \dots J-1`$) is
+      governed by **two anisotropic Kronecker penalties acting on the
+      exact same contiguous slice**:
+      - Outcome-direction penalty: $`S^{(y)} = I_K \otimes S_y`$ with
+        smoothing parameter $`\lambda_y = e^{\rho_y}`$, and
+      - Covariate-direction penalty: $`S^{(x)} = S_x \otimes I_J`$ with
+        smoothing parameter $`\lambda_x = e^{\rho_x}`$.
+    - Combined block penalty:
+      $`S_B(\rho_y, \rho_x) = e^{\rho_y} (I_K \otimes S_y) + e^{\rho_x} (S_x \otimes I_J)`$.
+4.  **Gaussian Random Intercepts in Main `formula`**
+    (e.g. `y ~ trt + (1 | site)` or `y ~ trt + re(site)`):
+    - Included in v1 via exact Laplace-REML equivalence (Wood 2011;
+      `mgcv::s(g, bs = "re")`; first-order Laplace counterpart to
+      `rms::orm(..., cluster(g))`).
+    - Supports both `lme4`-style `(1 | g)` (expanding nested `(1 | a/b)`
+      to `(1 | a) + (1 | a:b)`, rejecting random slopes `(x | g)`) and
+      `re(g, sp = NULL)` parsed from the formula AST without exporting
+      `re()`.
+    - Each grouping factor $`g`$ with $`G \ge 2`$ levels appends its
+      $`n \times G`$ one-hot indicator matrix $`Z_{\text{re}}`$ into
+      $`X_{\text{lp}}`$ with penalty $`S_{\text{re}} = I_G`$ (rank
+      $`G`$, $`\log|I_G|_+ = 0`$) and smoothing parameter
+      $`\lambda_{\text{re}} = e^{\rho_{\text{re}}} = \sigma_g^{-2}`$.
+    - The intercept KKT condition combined with the ridge penalty
+      automatically implies $`\sum_{g=1}^G \hat{u}_g = 0`$; the
+      estimated random-effect SD is
+      $`\hat{\sigma}_g = \hat{\lambda}_{\text{re}}^{-1/2}`$. Dense
+      Newton/eigen is intended for moderate cluster counts
+      ($`P \lesssim 250`$); sparse RE / AGQ for large $`G`$ is tracked
+      in `ROADMAP.md`.
+
+------------------------------------------------------------------------
+
+## 3. Unified Parameter Vector, Penalty & Observation Contract (0-based C++)
+
+### Parameter Vector Layout
+
+`theta` has total length $`P = P_{\text{lp}} + J + K_{\text{npo}} J`$:
+
+| Slice (0-based C++) | Length | Symbol | Meaning |
+|----|----|----|----|
+| `[0, P_lp)` | `P_lp` | $`\beta_{\text{lp}}`$ | Intercept (`col 0`), parametric covariates, 1D `s()` smooth bases, and Gaussian random-intercept `Z_re` columns |
+| `[P_lp, P_lp + J)` | `J` | $`\eta`$ | Baseline monotone I-spline log-slopes |
+| `[P_lp + J, P)` | `K_npo * J` | $`d`$ | Non-PO log-slope deviations, row-major `d[k * J + j]` for $`k \in [0, K_{\text{npo}})`$, $`j \in [0, J)`$ |
+
+### Penalty List & Connected-Block Log-Pseudo-Determinant
+
+Penalties are passed to C++ as parallel structures of length $`M`$: -
+`S_list[[m]]`: dense symmetric PSD matrix of size
+`S_dims[m] x S_dims[m]` - `S_starts[m]`: 0-based start index in
+`theta` - `S_dims[m]`: slice dimension $`d_m`$ - `S_ranks[m]`: nominal
+rank of $`S_m`$ - `sp_init[m]`, `sp_is_fixed[m]`: initial $`\lambda_m`$
+and logical indicator whether $`\lambda_m`$ is fixed vs. estimated by
+Laplace-REML.
+
+Each penalty contributes
+$`\frac{1}{2} \lambda_m \theta_{[s_m : s_m + d_m)}^\top S_m \theta_{[s_m : s_m + d_m)}`$
+to the penalized negative log-likelihood.
+
+Because 2D tensor-product `non_po = ~ s(x0)` places two anisotropic
+penalties ($`I_K \otimes S_y`$ and $`S_x \otimes I_J`$) on the **same**
+contiguous slice, the Laplace-REML penalty determinant
+$`\log |S_{\text{total}}(\rho)|_+`$ is computed via **connected
+overlapping blocks**: - Partition penalty indices
+$`\{0, \dots, M - 1\}`$ into connected components (blocks $`B`$) whose
+index intervals $`[s_m, s_m + d_m)`$ overlap. - **Singleton block**
+($`|B| = 1`$, penalty $`m`$):
+``` math
+\log |S_B(\rho)|_+ = r_m \rho_m + \log |S_m|_+,
+```
+where $`\log |S_m|_+`$ is constant in $`\rho`$. - **Overlapping
+multi-penalty block** ($`|B| \ge 2`$, e.g. 2D tensor-product
+$`S_B(\rho) = \sum_{m \in B} e^{\rho_m} S_m`$): Form the dense block sum
+$`S_B(\rho)`$ on the union span of $`B`$, compute its symmetric
+eigenvalues $`\{\mu_i\}`$, and evaluate
+``` math
+\log |S_B(\rho)|_+ = \sum_{\mu_i > \epsilon_{\text{tol}}} \log \mu_i,
+```
+ensuring exact REML likelihoods and derivatives for anisotropic
+tensor-product smooths.
+
+### Observation Encoding & Window Clamping
+
+Each observation $`i \in \{0, \dots, n-1\}`$ has `obs_type[i]`,
+non-negative `weights[i]`, and basis rows `It_a[i, ]`, `M_a[i, ]`,
+`It_b[i, ]` (each $`n \times J`$):
+
+| `obs_type` | Meaning | Log-Likelihood $`\ell_i`$ |
+|----|----|----|
+| `0` | Exact $`Y_i = a_i`$ | $`\log F(a_i) + \log(1 - F(a_i)) + \log h'(a_i)`$ |
+| `1` | Left-censored $`Y_i \le b_i`$ | $`\log F(b_i)`$ |
+| `2` | Right-censored $`Y_i \ge a_i`$ | $`\log(1 - F(a_i))`$ |
+| `3` | Interval-censored $`Y_i \in [a_i, b_i]`$ | $`\log\big(F(b_i) - F(a_i)\big)`$ via sign-stable `log1p(-exp(...))` |
+| `4` | Uninformative $`(-\infty, +\infty)`$ | $`0`$ |
+
+When `window = c(L, U)` is supplied, boundary knots are placed at `L`
+and `U` and every observation interval $`[a_i, b_i]`$ is tail-clamped
+prior to fitting: - If $`b_i \le L \implies (-\infty, L]`$
+(`obs_type = 1`). - If $`a_i \ge U \implies [U, +\infty)`$
+(`obs_type = 2`). - Otherwise clamp $`a'_i = -\infty`$ if $`a_i < L`$
+else $`a_i`$, and $`b'_i = +\infty`$ if $`b_i > U`$ else $`b_i`$: -
+$`(-\infty, +\infty) \implies`$`4` (uninformative) -
+$`(-\infty, b'_i] \implies`$`1` (left) - $`[a'_i, +\infty) \implies`$`2`
+(right) - $`a'_i = b'_i \implies`$`0` (exact) -
+$`a'_i < b'_i \implies`$`3` (interval)
+
+------------------------------------------------------------------------
+
+## 4. C++20 / `cpp11` Solver Contract
+
+### Registered Entrypoints (`[[cpp11::register]]`)
+
+1.  `cppo_eval_cpp(theta, X_lp, Z, It_a, M_a, It_b, obs_type, weights, S_list, S_starts, S_dims, lambdas)`
+    Returns `list(nll, loglik, grad, hess, score_mat)` for direct
+    machine-precision parity checks against `R/oracle.R`.
+2.  `cppo_fit_cpp(theta_init, X_lp, Z, It_a, M_a, It_b, obs_type, weights, S_list, S_starts, S_dims, S_ranks, sp_init, sp_is_fixed, sp_min, sp_max, max_iter, tol, max_reml_iter, reml_tol, n_threads)`
+    Returns
+    `list(theta, loglik, nll_pen, grad_norm, hess_pen, vcov_model, vcov_uncond, score_mat, lambdas, edf, edf_per_term, reml, converged, iter, reml_iter)`.
+
+### Numerical & Memory Safety Guarantees
+
+- **Exact Analytic Derivatives**: Exact gradient and Hessian for all 5
+  `obs_type`s, including second derivatives of $`\log h'(a_i)`$ and
+  numerically stable interval-censored second derivatives.
+- **Curved Separation Valley Retraction**: Uses exact linear-spacing
+  retraction $`u_j + \log(1 + \alpha \delta_j)`$ when
+  $`\alpha \delta_j > -0.5`$ on $`\eta`$ with Armijo step-halving and
+  flat-step guard.
+- **Scale-Invariant Spectral Floor**: Symmetric eigendecomposition with
+  correlation-matrix eigenvalue floor `kCorrEvFloor = 1e-12` (continuous
+  trigger) for $`\log|H_{\text{pen}}|`$ and $`H_{\text{pen}}^{-1}`$;
+  never relies on raw Cholesky pivots `> 0.0`.
+- **Laplace-REML & Wood (2016) Unconditional Covariance**:
+  ``` math
+  V_{\text{REML}}(\rho) = \text{nll}_{\text{pen}}(\hat{\theta}(\rho), \rho) + \tfrac{1}{2} \log |H_{\text{pen}}(\hat{\theta}(\rho), \rho)| - \tfrac{1}{2} \log |S_{\text{total}}(\rho)|_+,
+  ```
+  with outer optimization over free
+  $`\rho_m \in [\log(\text{sp\_min}), \log(\text{sp\_max})]`$ and
+  Wood (2016) unconditional covariance combining
+  $`V_{\text{model}} = H_{\text{pen}}^{-1}`$, implicit mean-shift term
+  $`J_\theta V_\rho J_\theta^\top`$, and matrix-square-root derivative
+  term $`\partial R / \partial \rho`$ so $`V_{\text{uncond}}`$ stays
+  strictly positive-definite even when $`\hat{d} = 0`$.
+- **Strict `cpp11` Rules**: Zero single-element braced scalar
+  constructors (`cpp11::as_sexp(...)` only), all `cpp11::writable::*`
+  objects GC-rooted into the return list while in scope, default
+  `n_threads = 1L`, zero warnings under `-Wall -pedantic`.
+
+------------------------------------------------------------------------
+
+## 5. Package Module Map
+
+| File | Responsibility |
+|----|----|
+| `R/cppo-package.R` | Package documentation, `@useDynLib`, minimal namespace imports |
+| `R/basis.R` | Ramsay (1988) cubic I-/M-splines, knot placement, 1D sum-to-zero smooth bases |
+| `R/censoring.R` | [`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md) S3 class, `Surv`/`Ocens` parsing, window tail-censoring |
+| `R/penalty.R` | Scale-invariant non-PO ridge+diff penalties and 2D Kronecker tensor penalties |
+| `R/oracle.R` | Internal plain-R reference oracle for exact numerical parity testing |
+| `R/formula.R` | [`cppo_control()`](https://scjohannes.github.io/cppo/reference/cppo_control.md), formula AST parser (`s()` in main & `non_po`), design builders |
+| `R/cppo.R` | Main [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) fitting verb and `"cppo"` S3 constructor |
+| `R/methods.R` | S3 methods (`coef`, `set_coef`, `vcov`, `predict`, etc.) & `insight`/`marginaleffects` hooks |
+| `R/ice.R` | [`two_part_responder()`](https://scjohannes.github.io/cppo/reference/two_part_responder.md) for LTFU and dependent-AE intercurrent events |
+| `R/tmle.R` | [`tmle_responder()`](https://scjohannes.github.io/cppo/reference/tmle_responder.md) one-step logistic fluctuation sensitivity check |
+| `src/cppo_solver.cpp` | C++20 analytic NLL/grad/Hessian, Newton solver, Laplace-REML, Wood covariance |
+| `src/cpp11.cpp`, `R/cpp11.R` | `cpp11` C++ registration glue |
