@@ -16,8 +16,7 @@ footer:
     right: notice
   components:
     notice: >
-      Vibe-coded (AI-assisted) software. Validate it before use in regulatory
-      submissions.
+      Vibe-coded (AI-assisted) software.
 
 navbar:
   structure:
@@ -42,6 +41,10 @@ navbar:
       menu:
         - text: cppo for statisticians
           href: articles/statistical-overview.html
+        - text: The parameterization in pictures
+          href: articles/parameterization.html
+        - text: Intercurrent events in pictures
+          href: articles/intercurrent-events.html
         - text: Simulation study
           href: articles/simulation-study.html
     technical:
@@ -73,6 +76,8 @@ articles:
       method fails.
     contents:
       - statistical-overview
+      - parameterization
+      - intercurrent-events
       - simulation-study
 
   - title: Technical documentation
@@ -99,10 +104,9 @@ reference:
       - vcov.cppo
       - cppo_ranef
 
-  - title: Composite endpoints and checks
+  - title: Composite endpoints
     contents:
       - two_part_responder
-      - tmle_responder
 
   - title: Example data
     contents:
@@ -115,5 +119,4 @@ reference:
 redirects:
   - ["articles/getting-started.html", "articles/cppo.html"]
   - ["articles/window-censoring.html", "articles/detection-limits.html"]
-  - ["articles/intercurrent-events.html", "articles/composite-endpoints.html"]
   - ["articles/model-parameterization.html", "articles/model-and-likelihood.html"]

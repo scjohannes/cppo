@@ -1,0 +1,109 @@
+<div class="cppo-viz" id="viz-ladder">
+  <div class="cppo-viz-title">Try to make the rungs cross</div>
+  <p class="cppo-viz-sub">
+    Both models start from the same two ladders. The left slider adds to rung 2 in the drug arm. The right slider multiplies
+    gap 2, the distance between rungs 1 and 2. Schematic example.
+  </p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;">
+    <div>
+      <div class="cppo-panel-head"><strong>Add to rung 2</strong><span class="cppo-mono" id="vl-add-val"></span></div>
+      <input type="range" id="vl-add" min="-2" max="1.2" step="0.05" value="-0.5" aria-label="Deviation added to rung 2" style="width:100%;accent-color:var(--cv-primary);">
+      <svg id="vl-add-lad" viewBox="0 0 300 230" class="cppo-svg" role="img" aria-label="Ladders, deviation added to rung 2"></svg>
+      <svg id="vl-add-bar" viewBox="0 0 300 140" class="cppo-svg" style="margin-top:8px;" role="img" aria-label="Category probabilities, deviation added to rung 2"></svg>
+      <div class="cppo-note" id="vl-add-note" aria-live="polite"></div>
+    </div>
+    <div>
+      <div class="cppo-panel-head"><strong>Multiply gap 2 (cppo)</strong><span class="cppo-mono" id="vl-mul-val"></span></div>
+      <input type="range" id="vl-mul" min="-5" max="1" step="0.05" value="-1" aria-label="Deviation d2 of gap 2" style="width:100%;accent-color:var(--cv-primary);">
+      <svg id="vl-mul-lad" viewBox="0 0 300 230" class="cppo-svg" role="img" aria-label="Ladders, gap 2 multiplied"></svg>
+      <svg id="vl-mul-bar" viewBox="0 0 300 140" class="cppo-svg" style="margin-top:8px;" role="img" aria-label="Category probabilities, gap 2 multiplied"></svg>
+      <div class="cppo-note" id="vl-mul-note" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+<script>
+(function() {
+  const alpha = [-1.2, -0.4, 0.9, 2.0], beta = 0.8;
+  const gaps = [0.8, 1.3, 1.1];
+  const sig = x => 1 / (1 + Math.exp(-x));
+  const el = id => document.getElementById(id);
+  const num = (v, d) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(d);
+  const probs = eta => {
+    const F = [0].concat(eta.map(sig), [1]);
+    return F.slice(1).map((v, i) => v - F[i]);
+  };
+
+  function ladders(svg, eta) {
+    const lo = -2.2, hi = 4.6, T = 22, B = 212;
+    const Y = v => T + (hi - v) / (hi - lo) * (B - T);
+    const x0 = 95, x1 = 215, w = 30;
+    const crossed = eta[1] <= eta[0] || eta[2] <= eta[1];
+    let m = "";
+    [-2, 0, 2, 4].forEach(v => {
+      m += `<line x1="30" x2="292" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--cv-border)" stroke-opacity="0.5"/>`;
+      m += `<text x="25" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">${num(v, 0)}</text>`;
+    });
+    const rails = (x, e, col) => [x - w, x + w].forEach(u => {
+      m += `<line x1="${u}" x2="${u}" y1="${Y(Math.max(...e) + 0.3)}" y2="${Y(Math.min(...e) - 0.3)}" stroke="${col}" stroke-opacity="0.4" stroke-width="2"/>`;
+    });
+    rails(x0, alpha, "var(--cv-muted)");
+    rails(x1, eta, "var(--cv-c1)");
+    eta.forEach((v, k) => {
+      const bad = crossed && k === 1;
+      m += `<line x1="${x0 + w}" x2="${x1 - w}" y1="${Y(alpha[k])}" y2="${Y(v)}" stroke="${bad ? "var(--cv-err)" : "var(--cv-muted)"}" stroke-dasharray="4 3" stroke-opacity="0.8"/>`;
+      m += `<line x1="${x0 - w}" x2="${x0 + w}" y1="${Y(alpha[k])}" y2="${Y(alpha[k])}" stroke="var(--cv-muted)" stroke-width="4"/>`;
+      m += `<line x1="${x1 - w}" x2="${x1 + w}" y1="${Y(v)}" y2="${Y(v)}" stroke="${bad ? "var(--cv-err)" : "var(--cv-c1)"}" stroke-width="4"/>`;
+      m += `<text x="${x0 - w - 8}" y="${Y(alpha[k]) + 4}" text-anchor="end" font-size="12" fill="var(--cv-fg)">${k + 1}</text>`;
+      // two label columns, so that labels of close rungs do not overlap
+      m += `<text x="${x1 + w + (k === 1 ? 22 : 8)}" y="${Y(v) + 4}" font-size="12" font-weight="${bad ? 700 : 400}" fill="${bad ? "var(--cv-err)" : "var(--cv-fg)"}">${k + 1}</text>`;
+    });
+    m += `<text x="${x0}" y="226" text-anchor="middle" font-size="11" fill="var(--cv-muted)">Control</text>`;
+    m += `<text x="${x1}" y="226" text-anchor="middle" font-size="11" fill="var(--cv-muted)">Drug</text>`;
+    m += `<text x="8" y="14" font-size="11" fill="var(--cv-muted)">Linear predictor</text>`;
+    svg.innerHTML = m;
+  }
+
+  function bars(svg, p) {
+    const hi = 0.8, lo = -0.25, T = 20, B = 122;
+    const Y = v => T + (hi - v) / (hi - lo) * (B - T);
+    let m = `<text x="8" y="14" font-size="11" fill="var(--cv-muted)">Probability of each category, drug arm</text>`;
+    p.forEach((v, k) => {
+      const x = 40 + k * 50, neg = v < 0;
+      m += `<rect x="${x}" y="${neg ? Y(0) : Y(v)}" width="34" height="${Math.max(0.8, Math.abs(Y(v) - Y(0)))}" fill="${neg ? "var(--cv-err)" : "var(--cv-c1)"}"/>`;
+      const digits = Math.abs(v) < 0.01 ? 1 : 0;
+      m += `<text x="${x + 17}" y="${neg ? Y(v) + 12 : Y(v) - 4}" text-anchor="middle" font-size="11" font-weight="${neg ? 700 : 400}" fill="${neg ? "var(--cv-err)" : "var(--cv-fg)"}">${num(100 * v, digits)}%</text>`;
+      m += `<text x="${x + 17}" y="136" text-anchor="middle" font-size="11" fill="var(--cv-muted)">${k + 1}</text>`;
+    });
+    m += `<line x1="30" x2="290" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--cv-muted)"/>`;
+    svg.innerHTML = m;
+  }
+
+  function render() {
+    const g = +el("vl-add").value, d = +el("vl-mul").value;
+    const eAdd = alpha.map((a, k) => a + beta + (k === 1 ? g : 0));
+    const g2 = gaps[0] * Math.exp(d);
+    const eMul = [alpha[0] + beta];
+    [g2, gaps[1], gaps[2]].forEach((v, i) => eMul.push(eMul[i] + v));
+    const pAdd = probs(eAdd), pMul = probs(eMul);
+    el("vl-add-val").innerHTML = `&gamma;<sub>2</sub> = ${num(g, 2)}`;
+    el("vl-mul-val").innerHTML = `d<sub>2</sub> = ${num(d, 2)}`;
+    ladders(el("vl-add-lad"), eAdd); bars(el("vl-add-bar"), pAdd);
+    ladders(el("vl-mul-lad"), eMul); bars(el("vl-mul-bar"), pMul);
+    const gap = gaps[0] + g;
+    const sum = `Gap 2 is 0.80 ${g < 0 ? "\u2212" : "+"} ${Math.abs(g).toFixed(2)} = ${num(gap, 2)}.`;
+    if (Math.abs(gap) < 1e-9) {
+      el("vl-add-note").innerHTML = `${sum} <strong>The rungs meet.</strong> Category 2 has probability zero.`;
+    } else if (gap < 0) {
+      el("vl-add-note").innerHTML = `${sum} <strong>Rung 2 has passed rung 1.</strong> Category 2 has a negative probability.`;
+    } else {
+      el("vl-add-note").innerHTML = `${sum} <strong>Still in order.</strong> Move the slider below \u22120.80.`;
+    }
+    const digits = g2 < 0.1 ? 3 : 2;
+    el("vl-mul-note").innerHTML = `Gap 2 is 0.80 &times; ${Math.exp(d).toFixed(digits)} = ${g2.toFixed(digits)}. <strong>${
+      d < -2.5 ? "Tiny, but still positive." : "Always positive."}</strong> Rungs 3 and 4 move with rung 2.`;
+  }
+  el("vl-add").addEventListener("input", render);
+  el("vl-mul").addEventListener("input", render);
+  render();
+})();
+</script>

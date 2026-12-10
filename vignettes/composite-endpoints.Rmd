@@ -194,6 +194,8 @@ avg_comparisons(
 a_hyp2 <- avg_comparisons(success_2, variables = "arm")
 a_hyp_glm <- avg_comparisons(
   glm(safe_success ~ arm + baseline, family = binomial, data = diabetes_trial), variables = "arm")
+hyp_gap <- a_hyp_glm$estimate - a_hyp$estimate
+hyp_yard <- sqrt(a_hyp_glm$std.error^2 - a_hyp$std.error^2)
 ```
 
 The estimates are `r pp(a_hyp$estimate)`, `r pp(a_hyp2$estimate)` and `r pp(a_hyp_glm$estimate)` points. The first
@@ -202,46 +204,38 @@ all three. Which one is the main result, including the exact event model, has to
 
 ## Check against the observed successes
 
-Both approaches rely on models. The observed yes/no successes do not, so they make a
-useful cross-check. `tmle_responder()` takes the model-based estimate and corrects it
-until it agrees with the observed success rate in each arm:
+Both approaches rely on models. The logistic regression on the yes/no endpoint relies on much less: in a
+randomized trial, its estimate is right on average in large samples even if its model is not. That makes it a good check.
 
-```{r tmle}
-check <- tmle_responder(success, trt = "arm")
-check
-```
-
-```{r tmle-numbers, include = FALSE}
-yard <- sqrt(check$se_tmle^2 - a_hyp$std.error^2)
-```
-
-The first row is the corrected estimate and the second the model-based one from before. `RD` is the risk
-difference, and `A=1` stands for the drug. You can ignore the rest of the output.
-
-The corrected estimate is about as imprecise as logistic regression, so it is not a
-replacement. What matters is the gap between the two: `r pp(check$diff_vs_plugin)`
-points here. Is that a lot? As a rough yardstick, the gap has a standard error of
+For hypoglycemia, the two-part model gave `r pp(a_hyp$estimate)` points and the logistic regression
+`r pp(a_hyp_glm$estimate)`, a gap of `r pp(abs(hyp_gap))` points. Is that a lot? As a rough yardstick, the gap
+has a standard error of
 
 ```{r yardstick}
-main <- avg_comparisons(success, variables = "arm")
-sqrt(check$se_tmle^2 - main$std.error^2)
+two_part <- avg_comparisons(success, variables = "arm")
+logistic <- avg_comparisons(
+  glm(safe_success ~ arm + baseline, family = binomial, data = diabetes_trial),
+  variables = "arm"
+)
+sqrt(logistic$std.error^2 - two_part$std.error^2)
 ```
 
-So this gap is about `r sprintf("%.1f", abs(check$diff_vs_plugin) / yard)` times its
-standard error, which chance can easily produce. Twice or more would be a reason to go
-back to the models. In these simulated data, the true difference is 6.3 points, between
-the two estimates and closer to the model-based one.
+So this gap is about `r sprintf("%.1f", abs(hyp_gap) / hyp_yard)` times its standard error, which chance can easily
+produce. Twice or more would be a reason to go back to the models. In these simulated data, the true
+difference is 6.3 points, between the two estimates and closer to the two-part model.
 
-```{r tmle-glucose, include = FALSE}
-glu <- cppo(glucose ~ arm + baseline, data = diabetes_trial, cutoff = 7)
-glu_check <- tmle_responder(glu, trt = "arm")
-glu_ratio <- abs(glu_check$diff_vs_plugin) /
-  sqrt(glu_check$se_tmle^2 - avg_comparisons(glu, variables = "arm")$std.error^2)
+```{r glucose-gap, include = FALSE}
+glu <- avg_comparisons(
+  cppo(glucose ~ arm + baseline, data = diabetes_trial, cutoff = 7), variables = "arm")
+glu_glm <- avg_comparisons(
+  glm(I(glucose <= 7) ~ arm + baseline, family = binomial, data = diabetes_trial), variables = "arm")
+glu_gap <- abs(glu_glm$estimate - glu$estimate)
+glu_ratio <- glu_gap / sqrt(glu_glm$std.error^2 - glu$std.error^2)
 ```
 
-**A smaller gap does not prove the models right.** With a few hundred patients, the check can miss errors
+**A small gap does not prove the models right.** With a few hundred patients, the check can miss errors
 of several points. For [glucose](varying-odds-ratios.html), where we know that the default model is wrong,
-the gap is `r pp(abs(glu_check$diff_vs_plugin))` points but only `r sprintf("%.1f", glu_ratio)` standard errors. So
+the gap is `r pp(glu_gap)` points but only `r sprintf("%.1f", glu_ratio)` standard errors. So
 also ask whether the gap would matter clinically.
 
 ## Choosing the analysis
@@ -268,4 +262,5 @@ also ask whether the gap would matter clinically.
 - To allow for patients being clustered within hospitals, use
   `avg_comparisons(success, variables = "arm", vcov = ~site)`, as for a single model. The event model has to be
   a `glm()`, and the hospital has to be a column in the data of both models.
+- [Intercurrent events in pictures](intercurrent-events.html) shows how the two models are combined and why the result is unbiased.
 - Derivations are in [Composite endpoints: theory](composite-theory.html).

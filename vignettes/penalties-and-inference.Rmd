@@ -140,7 +140,7 @@ differentiation. The bounds are
 `cppo_control(sp_min = )` ($10^{-4}$) below and `sp_max` above, where `Inf` means
 $10^8$.
 
-**Estimates at the upper bound are common and not a failure.** When the data show no more
+**Estimates at the upper bound are common and harmless.** When the data show no more
 departure from proportional odds than chance would produce, the criterion decreases all the
 way to $\lambda = \infty$. For HbA1c in the example trial this happens, and for glucose it
 does not:
@@ -214,8 +214,8 @@ $\rho$. $V_\rho$ is the inverse Hessian of $\mathcal V$, with its
 eigenvalues kept from exceeding 25, since the criterion is flat near the upper bound.
 
 At the bound itself the corrections vanish and the standard errors equal those of the
-proportional odds model. They then describe the precision *if proportional odds is true*,
-not the uncertainty about whether it is. The
+proportional odds model. They then describe the precision *if proportional odds is true* and
+leave out the uncertainty about that assumption. The
 [simulation study](simulation-study.html) shows what this means for coverage.
 
 **Sandwich.** With per-observation scores $s_i$,
@@ -227,7 +227,7 @@ $$
 
 Here $g$ runs over the $G$ clusters, or over single observations without clustering. The
 subtraction is needed because at a penalized maximum the scores sum to
-$S_\lambda\hat\theta$ and not to zero. HC1 multiplies by $n / (n - \mathrm{edf})$. Clustered
+$S_\lambda\hat\theta$. HC1 multiplies by $n / (n - \mathrm{edf})$. Clustered
 versions multiply by $G / (G - 1)$ unless `cadjust = FALSE`.
 
 With two or more clustering variables, `cluster = ~ site + physician`, the matrices for each
@@ -241,8 +241,7 @@ estimate. If proportional odds fails, the estimate at the cutoff stays biased.
 
 `avg_comparisons()` passes the chosen matrix through the delta method. It treats the observed
 covariates as fixed, so the interval refers to the average effect *among patients like those
-in the study*. Adding the sampling variation of the covariates usually changes little. The
-standard error of `tmle_responder()` includes it.
+in the study*. Adding the sampling variation of the covariates usually changes little.
 
 ## Random intercepts
 

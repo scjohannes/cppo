@@ -98,5 +98,6 @@ if (requireNamespace("marginaleffects", quietly = TRUE)) {
 }
 \seealso{
 \code{vignette("composite-endpoints")} for a worked example,
-\code{vignette("composite-theory")} for derivations, \code{\link[=tmle_responder]{tmle_responder()}} for a check.
+\code{vignette("intercurrent-events")} for an illustrated explanation,
+\code{vignette("composite-theory")} for derivations.
 }

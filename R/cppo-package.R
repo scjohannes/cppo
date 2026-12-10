@@ -4,9 +4,8 @@
 #' HbA1c of 7.0 or lower: estimate it without throwing away the measured values.
 #'
 #' The main function is [cppo()]. [cens_y()] describes outcomes with detection
-#' limits, [two_part_responder()] handles composite endpoints, and
-#' [tmle_responder()] checks a model against the observed responders. All
-#' examples use [diabetes_trial].
+#' limits, and [two_part_responder()] handles composite endpoints. All examples use
+#' [diabetes_trial].
 #'
 #' Start with `vignette("cppo")`. `browseVignettes("cppo")` lists the other
 #' articles, which are also at <https://scjohannes.github.io/cppo/>.

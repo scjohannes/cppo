@@ -10,9 +10,8 @@ HbA1c of 7.0 or lower: estimate it without throwing away the measured values.
 }
 \details{
 The main function is \code{\link[=cppo]{cppo()}}. \code{\link[=cens_y]{cens_y()}} describes outcomes with detection
-limits, \code{\link[=two_part_responder]{two_part_responder()}} handles composite endpoints, and
-\code{\link[=tmle_responder]{tmle_responder()}} checks a model against the observed responders. All
-examples use \link{diabetes_trial}.
+limits, and \code{\link[=two_part_responder]{two_part_responder()}} handles composite endpoints. All examples use
+\link{diabetes_trial}.
 
 Start with \code{vignette("cppo")}. \code{browseVignettes("cppo")} lists the other
 articles, which are also at \url{https://scjohannes.github.io/cppo/}.

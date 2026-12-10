@@ -1,0 +1,86 @@
+<div class="cppo-viz" id="viz-link">
+  <div class="cppo-viz-title">How strongly does the event depend on the outcome?</div>
+  <p class="cppo-viz-sub">
+    Overall, 20% of patients have the event, wherever the slider is. It only changes <em>who</em> has it: at the left end, the event
+    strikes at random, and at the right end, it mostly strikes patients with low outcomes. Schematic example.
+  </p>
+  <div class="cppo-controls-bar">
+    <label class="cppo-slider-lbl" style="flex:1 1 220px;">Strength of the link
+      <input type="range" id="vk-b" min="0" max="4" step="0.1" value="1.5" style="flex:1;width:auto;min-width:80px;"></label>
+    <label class="cppo-slider-lbl" style="flex:1 1 220px;">Patients on target
+      <input type="range" id="vk-t" min="0.1" max="0.9" step="0.05" value="0.35" style="flex:1;width:auto;min-width:80px;">
+      <span class="cppo-mono" id="vk-tv"></span></label>
+  </div>
+  <div class="cppo-grid-2-wide">
+    <svg id="vk-sq" viewBox="0 0 420 300" class="cppo-svg" role="img" aria-label="Chance of no event by outcome rank"></svg>
+    <svg id="vk-bar" viewBox="0 0 300 300" class="cppo-svg" role="img" aria-label="Success rate with and without the link"></svg>
+  </div>
+  <div class="cppo-note" id="vk-note" aria-live="polite"></div>
+</div>
+<script>
+(function() {
+  const el = id => document.getElementById(id);
+  const sig = x => 1 / (1 + Math.exp(-x));
+  const N = 400, rate = 0.2;
+  // outcome with a logistic distribution, so that rank u has outcome log(u / (1 - u))
+  const us = Array.from({ length: N }, (_, i) => (i + 0.5) / N);
+  const zs = us.map(u => Math.log(u / (1 - u)) / 1.8);
+
+  // intercept that keeps the overall event rate fixed
+  function intercept(b) {
+    let lo = -30, hi = 30;
+    for (let k = 0; k < 60; k++) {
+      const a = (lo + hi) / 2;
+      const m = zs.reduce((s, z) => s + sig(a - b * z), 0) / N;
+      if (m > rate) hi = a; else lo = a;
+    }
+    return (lo + hi) / 2;
+  }
+
+  function render() {
+    const b = +el("vk-b").value, t = +el("vk-t").value, a = intercept(b);
+    el("vk-tv").textContent = Math.round(100 * t) + "%";
+    const p = zs.map(z => 1 - sig(a - b * z));
+    const idx = us.map((_, i) => i).filter(i => us[i] <= t);
+    const exact = idx.reduce((s, i) => s + p[i], 0) / N;
+    const naive = idx.length / N * (1 - rate);
+    const X = u => 46 + u * 356, Y = v => 258 - v * 232;
+    const xy = i => `${X(us[i]).toFixed(1)},${Y(p[i]).toFixed(1)}`;
+    const last = p[idx[idx.length - 1]];
+    let m = `<rect x="${X(0)}" y="${Y(1)}" width="${X(1) - X(0)}" height="${Y(0) - Y(1)}" fill="none" stroke="var(--cv-border)"/>`;
+    m += `<polygon points="${X(0)},${Y(0)} ${X(0)},${Y(p[0])} ${idx.map(xy).join(" ")} ${X(t)},${Y(last)} ${X(t)},${Y(0)}" fill="var(--cv-c1)"/>`;
+    const under = idx.filter(i => p[i] < 1 - rate);
+    if (under.length > 1 && b > 0) {
+      const end = X(us[under[under.length - 1]]);
+      m += `<polygon points="${X(0)},${Y(1 - rate)} ${X(0)},${Y(p[0])} ${under.map(xy).join(" ")} ${end},${Y(1 - rate)}" fill="var(--cv-err)" fill-opacity="0.5"/>`;
+    }
+    m += `<polyline points="${us.map((_, i) => xy(i)).join(" ")}" fill="none" stroke="var(--cv-fg)" stroke-width="2.2"/>`;
+    m += `<line x1="${X(0)}" x2="${X(1)}" y1="${Y(1 - rate)}" y2="${Y(1 - rate)}" stroke="var(--cv-muted)" stroke-dasharray="5 3"/>`;
+    m += `<line x1="${X(t)}" x2="${X(t)}" y1="${Y(0)}" y2="${Y(1)}" stroke="var(--cv-muted)" stroke-dasharray="5 3"/>`;
+    [0, 0.5, 1].forEach(v => {
+      m += `<text x="40" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">${100 * v}%</text>`;
+    });
+    m += `<text x="${X(0)}" y="16" font-size="11" fill="var(--cv-muted)">Chance of no event (dashed: average)</text>`;
+    m += `<text x="${X(0)}" y="276" font-size="11" fill="var(--cv-muted)">lowest outcome</text>`;
+    m += `<text x="${X(1)}" y="276" text-anchor="end" font-size="11" fill="var(--cv-muted)">highest outcome</text>`;
+    m += `<text x="${X(t)}" y="292" text-anchor="middle" font-size="11" fill="var(--cv-fg)">target</text>`;
+    el("vk-sq").innerHTML = m;
+
+    const hi = 0.8, B = 250, H = v => v / hi * 205;
+    let q = `<text x="12" y="16" font-size="11" fill="var(--cv-muted)">Success rate</text>`;
+    [["With the link", exact, "var(--cv-c1)", 50], ["Link ignored", naive, "var(--cv-muted)", 170]].forEach(([l, v, c, x]) => {
+      q += `<rect x="${x}" y="${B - H(v)}" width="80" height="${H(v)}" fill="${c}"/>`;
+      q += `<text x="${x + 40}" y="${B - H(v) - 6}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--cv-fg)">${(100 * v).toFixed(1)}%</text>`;
+      q += `<text x="${x + 40}" y="${B + 18}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">${l}</text>`;
+    });
+    q += `<line x1="25" x2="280" y1="${B}" y2="${B}" stroke="var(--cv-muted)"/>`;
+    el("vk-bar").innerHTML = q;
+    el("vk-note").innerHTML = b === 0
+      ? "<strong>No link.</strong> The curve is flat and the area is a rectangle. Both calculations agree."
+      : `<strong>Ignoring the link overestimates success by ${(100 * (naive - exact)).toFixed(1)} points.</strong> Patients on target have the event more often than the average patient.`;
+  }
+  el("vk-b").addEventListener("input", render);
+  el("vk-t").addEventListener("input", render);
+  render();
+})();
+</script>

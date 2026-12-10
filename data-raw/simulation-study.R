@@ -1,13 +1,16 @@
 # Simulation study behind vignette("simulation-study").
 #
 # Writes vignettes/simulation-results.rds, a list of three small summary tables:
-#   $main        bias, precision, coverage and rejection rates, five scenarios
+#   $main        bias, precision, mean squared error, coverage and rejection rates,
+#                six scenarios
 #   $efficiency  empirical vs. theoretical efficiency gain, by cutoff position
 #   $composite   composite endpoints with rescue medication / hypoglycaemia
 #
 # Run from the package root with cppo installed:
 #   Rscript data-raw/simulation-study.R [replicates] [cores]
-# With 2000 replicates this takes about 45 minutes on 18 cores.
+# The two scenarios without an effect at the cutoff use five times as many replicates,
+# because their rejection rate is the type I error rate.
+# With 2000 replicates this takes about 2 hours on 18 cores.
 
 args <- commandArgs(trailingOnly = TRUE)
 B <- if (length(args) >= 1) as.integer(args[1]) else 2000L
@@ -44,6 +47,8 @@ potential <- function(x, e, drug, scenario) {
     },
     # spread shrinks around the cutoff: P(Y <= 7) is identical in both arms
     null_spread = cutoff + 0.65 * (y0 - cutoff),
+    # sharp null: no effect on anyone
+    sharp_null = y0,
     # odds ratio of exp(0.7) up to the cutoff, fading to 1 between 7 and 8.5
     fading = {
       a <- 0.55 * 0.7
@@ -89,24 +94,17 @@ rd_row <- function(method, m) {
   data.frame(method = method, est = a$estimate, se = a$std.error, warned = was_warned(m))
 }
 
-tmle_row <- function(m) {
-  t <- tmle_responder(m, trt = "arm")
-  data.frame(method = "tmle", est = t$rd_tmle, se = t$se_tmle, warned = was_warned(m))
-}
-
 one_main <- function(seed, n, scenario) {
   set.seed(seed)
   d <- gen_trial(n, scenario)
   d$resp <- as.integer(d$y <= cutoff)
-  po <- fit_cppo(y ~ arm + x, data = d, cutoff = cutoff)
   rbind(
     rd_row("glm", glm(resp ~ arm + x, family = binomial, data = d)),
-    rd_row("po", po),
+    rd_row("po", fit_cppo(y ~ arm + x, data = d, cutoff = cutoff)),
     rd_row("po_window", fit_cppo(y ~ arm + x, data = d, cutoff = cutoff, window = win)),
     rd_row("npo_reml", fit_cppo(y ~ arm + x, non_po = ~arm, data = d, cutoff = cutoff)),
     rd_row("npo_fixed", fit_cppo(y ~ arm + x, non_po = ~arm, data = d, cutoff = cutoff, non_po_sp = 2)),
-    rd_row("npo_window", fit_cppo(y ~ arm + x, non_po = ~arm, data = d, cutoff = cutoff, window = win)),
-    tmle_row(po)
+    rd_row("npo_window", fit_cppo(y ~ arm + x, non_po = ~arm, data = d, cutoff = cutoff, window = win))
   )
 }
 
@@ -161,7 +159,6 @@ one_comp <- function(seed, n) {
     cbind(event = "rescue", rbind(
       rd_row("glm", glm(ok_r ~ arm + x, family = binomial, data = d)),
       rd_row("two_part", tp_r),
-      tmle_row(tp_r),
       rd_row("drop_events", c_r)
     )),
     cbind(event = "hypo", rbind(
@@ -170,7 +167,6 @@ one_comp <- function(seed, n) {
       rd_row("two_part_ltfu", two_part_responder(g_h0, c_h0)),
       # wrong on purpose, hence the warning
       rd_row("multiply_rates", suppressWarnings(two_part_responder(g_h0, c_h))),
-      tmle_row(tp_h),
       rd_row("drop_events", c_h0)
     ))
   )
@@ -224,11 +220,12 @@ grid <- expand.grid(
   stringsAsFactors = FALSE
 )
 # appended, so that the seeds of the first eight rows stay the same
-grid <- rbind(grid, data.frame(scenario = "fading", n = c(200L, 500L)))
+grid <- rbind(grid, data.frame(scenario = rep(c("fading", "sharp_null"), each = 2), n = c(200L, 500L)))
+reps_of <- ifelse(grid$scenario %in% c("null_spread", "sharp_null"), 5L * B, B)
 main <- do.call(rbind, lapply(seq_len(nrow(grid)), function(i) {
   g <- grid[i, ]
   reps <- do.call(rbind, parallel::parLapplyLB(
-    cl, i * 1e5 + seq_len(B), one_main, n = g$n, scenario = g$scenario, chunk.size = 10
+    cl, i * 1e5 + seq_len(reps_of[i]), one_main, n = g$n, scenario = g$scenario, chunk.size = 10
   ))
   tr <- true_rd(g$scenario)
   res <- do.call(rbind, lapply(unique(reps$method), function(m) {

@@ -1,0 +1,486 @@
+---
+title: "Intercurrent events in pictures"
+description: >
+  How two models are combined into one success rate, how the integral is computed,
+  and why the result is unbiased.
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Intercurrent events in pictures}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+source("_common.R")
+if (has_pkgs) library(ggplot2)
+sim <- readRDS("simulation-results.rds")
+blue <- "#257de0"
+light <- "#bcd7f7"
+red <- "#c81e1e"
+gray <- "#e4e4e4"
+minus <- function(x) sub("-", "−", x)
+```
+
+```{r widget-style, echo = FALSE, results = "asis"}
+widget("style")
+```
+
+An intercurrent event is something that happens after randomization and changes what the outcome means, such as rescue
+medication, dropout or a serious side effect. In a composite endpoint, the event counts as failure. A patient succeeds by
+reaching the target *without* the event.
+
+This article shows how `two_part_responder()` estimates the success rate. For a worked analysis, see
+[Composite endpoints](composite-endpoints.html). For the formulas, see [Composite endpoints: theory](composite-theory.html).
+
+**In short:**
+
+- A success rate is an **area** in a square. One side is the chance of avoiding the event, the other the chance of
+  reaching the target.
+- If the outcome is only used in patients without the event (`"ltfu"`), the area is a rectangle: **multiply** two
+  probabilities.
+- If the event depends on the outcome itself (`"dependent_ae"`), the area has a curved top: cut it into thin slices and
+  **add them up**.
+- Both calculations are exact rules of probability. If the two models are right, the estimate is unbiased in large
+  samples.
+
+## The estimand
+
+Let $A$ be the randomized treatment, $L$ the baseline covariates, $Y$ the continuous outcome and $D$ the event (1 if it
+occurs). $Y^a$ and $D^a$ are what would happen to a patient under treatment $a$. With the target $c$, the estimand is
+
+$$
+\psi = \Pr[Y^{a=1} \le c,\ D^{a=1} = 0] - \Pr[Y^{a=0} \le c,\ D^{a=0} = 0],
+$$
+
+the difference in the percentage of *all* randomized patients who reach the target without the event. A patient with the
+event has failed whatever the outcome would have been, so nobody has to guess the outcomes of patients who dropped out.
+
+A logistic regression can estimate $\psi$ from the yes/no successes. `two_part_responder()` estimates the same quantity from
+two models and uses the measured values of $Y$.
+
+## Method 1: multiply
+
+Take rescue medication in the example trial. After rescue medication, HbA1c reflects a second drug, so it is only used in
+patients without the event. To succeed, a patient has to pass two gates:
+
+1. avoid rescue medication, and
+2. having avoided it, reach an HbA1c of 7.0 or lower.
+
+Draw all patients of one arm as a square. The width of the left column is the share without the event. Its dark part is the
+share of *those* patients who reach the target:
+
+```{r mosaic, echo = FALSE, message = FALSE, fig.height = 4.2, fig.alt = "One square per arm. The left column is the share of patients without rescue medication, 85 percent on control and 90 percent on the drug. Its dark lower part is the share of these patients on target, 26 percent on control and 36 percent on the drug. The dark area is the success rate, 22 percent on control and 32 percent on the drug."}
+library(cppo)
+d <- diabetes_trial
+w <- tapply(d$rescue == 0, d$arm, mean)
+h <- with(subset(d, rescue == 0), tapply(hba1c <= 7, arm, mean))
+arms <- c("Control", "Drug")
+sq <- do.call(rbind, lapply(1:2, function(i) {
+  data.frame(
+    arm = arms[i], x0 = c(0, 0, w[i]), x1 = c(w[i], w[i], 1), y0 = c(0, h[i], 0), y1 = c(h[i], 1, 1),
+    part = c("Success", "No event, above target", "Event"),
+    lab = c(sprintf("success: %.0f%%", 100 * w[i] * h[i]), "no event,\nabove target", "event"),
+    col = c("white", "#333333", "#333333"), ang = c(0, 0, 90)
+  )
+}))
+sq$part <- factor(sq$part, c("Success", "No event, above target", "Event"))
+side <- data.frame(arm = arms, w = as.numeric(w), h = as.numeric(h))
+ggplot(sq) +
+  geom_rect(aes(xmin = x0, xmax = x1, ymin = y0, ymax = y1, fill = part), color = "white", linewidth = 0.8) +
+  geom_text(aes((x0 + x1) / 2, (y0 + y1) / 2, label = lab, color = col, angle = ang), size = 3.6) +
+  geom_text(data = side, aes(w / 2, -0.05, label = sprintf("%.0f%% without the event", 100 * w)), size = 3.5,
+    color = "#333333") +
+  geom_text(data = side, aes(-0.04, h / 2, label = sprintf("%.0f%%", 100 * h)), size = 3.5, color = "#333333",
+    angle = 90) +
+  scale_fill_manual(values = c(blue, light, gray), guide = "none") +
+  scale_color_identity() +
+  facet_wrap(~arm) +
+  coord_equal(xlim = c(-0.06, 1), ylim = c(-0.07, 1)) +
+  labs(x = NULL, y = NULL, subtitle = "Each square is one arm. Dark area: success, width times height.") +
+  theme(axis.text = element_blank(), panel.grid.major = element_blank())
+```
+
+The success rate is the dark area, **width times height**:
+
+$$
+\underbrace{\Pr[Y \le c,\ D = 0 \mid A, L]}_{\text{success}} =
+\underbrace{\Pr[D = 0 \mid A, L]}_{\text{width: event model}} \times
+\underbrace{\Pr[Y \le c \mid D = 0, A, L]}_{\text{height: cppo model}} .
+$$
+
+This is the multiplication rule of probability, and it always holds. The height refers to patients without the event, so
+the `cppo` model has to be fitted to exactly these patients.
+
+### Every patient has a rectangle
+
+The models give each patient an individual width and height, depending on baseline. Here are three patients, under both
+treatments:
+
+```{r patients, echo = FALSE, fig.height = 5.2, fig.alt = "Six unit squares: three patients with a baseline HbA1c of 7.2, 8.2 and 10, each under control and drug. Each contains a rectangle. Its width is the modeled chance of no event and its height the chance of reaching the target. The rectangles get narrower and lower with a higher baseline, and are larger on the drug."}
+g_r <- glm(rescue ~ arm + baseline, family = binomial, data = d)
+c_r <- cppo(hba1c ~ arm + baseline, data = subset(d, rescue == 0), cutoff = 7)
+tp_r <- two_part_responder(g_r, c_r, type = "ltfu")
+nd <- expand.grid(arm = levels(d$arm), baseline = c(7.2, 8.2, 10))
+nd$w <- 1 - predict(g_r, nd, type = "response")
+nd$h <- as.vector(predict(c_r, newdata = nd, cutoff = 7))
+nd$s <- as.vector(predict(tp_r, newdata = nd))
+nd$Arm <- ifelse(nd$arm == "drug", "Drug", "Control")
+nd$p <- factor(paste("Baseline", nd$baseline), paste("Baseline", c(7.2, 8.2, 10)))
+ggplot(nd) +
+  geom_rect(xmin = 0, xmax = 1, ymin = 0, ymax = 1, fill = "#f3f3f3", color = "#cccccc") +
+  geom_rect(aes(xmin = 0, xmax = w, ymin = 0, ymax = h), fill = blue) +
+  geom_text(aes(0.5, h + 0.09, label = sprintf("%.2f × %.2f = %.1f%%", w, h, 100 * s)), size = 3.4,
+    color = "#222222") +
+  facet_grid(Arm ~ p) +
+  coord_equal() +
+  scale_x_continuous(breaks = c(0, 0.5, 1)) +
+  scale_y_continuous(breaks = c(0, 0.5, 1)) +
+  labs(x = "Chance of no event", y = "Chance of reaching the target without the event") +
+  theme(panel.grid.major = element_blank())
+```
+
+```{r patients-numbers, include = FALSE}
+both <- lapply(levels(d$arm), function(a) {
+  z <- d
+  z$arm <- factor(a, levels(d$arm))
+  list(w = 1 - predict(g_r, z, type = "response"), h = as.vector(predict(c_r, newdata = z, cutoff = 7)))
+})
+avg_prod <- sapply(both, function(z) mean(z$w * z$h))
+prod_avg <- sapply(both, function(z) mean(z$w) * mean(z$h))
+```
+
+Then the function averages the areas of all `r nrow(d)` patients, once with everybody on the drug and once with everybody on
+control, and takes the difference. The result is `r pp(avg_prod[2])`% on the drug, `r pp(avg_prod[1])`% on control, and a
+difference of `r pp(avg_prod[2] - avg_prod[1])` points.
+
+**The order matters: multiply first, then average.** Patients with a high baseline have both a narrow and a low rectangle.
+Multiplying the *average* width by the *average* height misses this link. On control, it would give `r pp(prod_avg[1])`%
+where the correct value is `r pp(avg_prod[1])`%.
+
+### Does it matter that patients without the event are a selected group?
+
+They are selected, and the selection differs between the arms. If the drug keeps sicker patients off rescue medication, these
+patients stay in the drug column and lower its height. Comparing only the heights would then be unfair to the drug, because
+the two columns contain different kinds of patients.
+
+The area repairs this. The same patients who lower the height also make the column wider. Within one arm, width times height
+equals the success rate *whoever* is in the column. The arms are then compared by their areas, which refer to everyone
+who was randomized.
+
+## Method 2: add up slices
+
+Hypoglycemia is different. It becomes more likely the lower HbA1c is, HbA1c is measured in everyone, and it means the same
+with or without the event. Here we can use the outcomes of all patients, and let the event depend on the outcome:
+
+$$
+\Pr[Y \le c,\ D = 0 \mid A, L] = \int_{-\infty}^{c} \underbrace{\Pr[D = 0 \mid Y = y, A, L]}_{\text{event model}}\;
+\underbrace{f(y \mid A, L)}_{\text{cppo model}}\, dy .
+$$
+
+In words: for each possible outcome up to the target, take how likely it is, multiply by the chance of no event at that
+outcome, and add everything up. For a patient with a baseline of 8:
+
+```{r pieces, echo = FALSE, fig.height = 6.4, fig.alt = "Three rows of panels for a patient with baseline 8, under control and drug. Top: the density of HbA1c from the cppo model, with the area up to 7 shaded. Middle: the chance of no hypoglycemia, which rises with HbA1c and is lower on the drug. Bottom: the density up to 7 divided into a large blue part without the event and a smaller red part with the event."}
+g_h <- glm(hypo ~ arm + baseline + hba1c, family = binomial, data = d)
+c_h <- cppo(hba1c ~ arm + baseline, data = d, cutoff = 7)
+tp_h <- two_part_responder(g_h, c_h, type = "dependent_ae")
+ks <- c_h$knot_spec
+low <- ks$boundary[1]
+# density and chance of no event for one patient
+dens <- function(y, arm, baseline = 8) {
+  x <- data.frame(arm = factor(arm, levels(d$arm)), baseline = baseline)
+  des <- cppo:::cppo_predict_design(c_h, x)
+  e <- cppo:::cppo_eval_lp_W(c_h, des$X_lp, des$Z)
+  b <- cppo:::cppo_eval_ispline(y, ks)
+  H <- as.vector(e$lp) + as.vector(b$It %*% t(e$W))
+  plogis(H) * plogis(-H) * as.vector(b$M %*% t(e$W))
+}
+noev <- function(y, arm, baseline = 8) {
+  1 - predict(g_h, data.frame(arm = arm, baseline = baseline, hba1c = y), type = "response")
+}
+y <- seq(low, 10, length.out = 500)
+rows <- c("1. Density", "2. Chance of no event", "3. Combined")
+fr <- function(r) factor(r, rows)
+pc <- do.call(rbind, lapply(levels(d$arm), function(a) {
+  data.frame(y = y, f = dens(y, a), p = noev(y, a), arm = ifelse(a == "drug", "Drug", "Control"))
+}))
+x2 <- data.frame(arm = levels(d$arm), baseline = 8)
+on <- as.vector(predict(c_h, newdata = x2, cutoff = 7))
+ok <- as.vector(predict(tp_h, newdata = x2))
+txt <- rbind(
+  data.frame(arm = arms, row = rows[1], x = 8.9, v = 0.6, lab = sprintf("on target: %.1f%%", 100 * on)),
+  data.frame(arm = arms, row = rows[3], x = 8.9, v = 0.6,
+    lab = sprintf("success: %.1f%%\nwith event: %.1f%%", 100 * ok, 100 * (on - ok)))
+)
+txt$row <- fr(txt$row)
+t7 <- pc[pc$y <= 7, ]
+ggplot() +
+  geom_area(data = transform(t7, row = fr(rows[1])), aes(y, f), fill = light) +
+  geom_line(data = transform(pc, row = fr(rows[1])), aes(y, f), linewidth = 0.8, color = "#333333") +
+  geom_line(data = transform(pc, row = fr(rows[2])), aes(y, p), linewidth = 0.9, color = "#333333") +
+  geom_blank(data = data.frame(y = 7, p = c(0, 1), row = fr(rows[2])), aes(y, p)) +
+  geom_ribbon(data = transform(t7, row = fr(rows[3])), aes(y, ymin = f * p, ymax = f), fill = red, alpha = 0.75) +
+  geom_area(data = transform(t7, row = fr(rows[3])), aes(y, f * p), fill = blue) +
+  geom_line(data = transform(pc, row = fr(rows[3])), aes(y, f), linewidth = 0.5, color = "#888888") +
+  geom_vline(xintercept = 7, linetype = 2, color = "#555555") +
+  geom_text(data = txt, aes(x, v, label = lab), size = 3.5, color = "#222222", lineheight = 1) +
+  facet_grid(row ~ arm, scales = "free_y") +
+  labs(x = "HbA1c (%)", y = NULL,
+    subtitle = "Dashed line: the target. Blue: success. Red: on target with the event.")
+```
+
+The drug brings more probability below the target, and more of it is lost to the event.
+
+### The same square, with a curved top
+
+We can draw this in the square from method 1. Line up the patients from the lowest to the highest outcome along the bottom. The
+height is the chance of no event, which now changes from left to right:
+
+```{r square, echo = FALSE, fig.height = 4.4, fig.alt = "One square per arm. Patients are ordered by outcome from left to right, and the curve shows their chance of no event, which is lowest at the left and rises to nearly 1 at the right. The area under the curve up to the share of patients on target is the success rate. A dashed horizontal line marks the average chance of no event. The region between this line and the curve, left of the target, is shaded red. It is the error made if the average is used."}
+Fv <- function(a, yy) as.vector(predict(c_h, newdata = data.frame(arm = a, baseline = 8), cutoff = yy))
+yy <- seq(low, ks$boundary[2], length.out = 1500)
+cu <- do.call(rbind, lapply(levels(d$arm), function(a) {
+  data.frame(u = Fv(a, yy), p = noev(yy, a), y = yy, arm = ifelse(a == "drug", "Drug", "Control"))
+}))
+pbar <- sapply(split(cu, cu$arm), function(z) {
+  sum(diff(z$u) * (head(z$p, -1) + tail(z$p, -1)) / 2) / (max(z$u) - min(z$u))
+})
+lv <- data.frame(arm = arms, pbar = as.numeric(pbar[arms]), on = on, ok = ok)
+cu <- merge(cu, lv, by = "arm")
+cu <- cu[order(cu$arm, cu$u), ]
+left <- cu[cu$y <= 7, ]
+ggplot(cu) +
+  geom_rect(data = lv, xmin = 0, xmax = 1, ymin = 0, ymax = 1, fill = "#f6f6f6", color = "#cccccc") +
+  geom_ribbon(data = left, aes(u, ymin = 0, ymax = p), fill = blue) +
+  geom_ribbon(data = left, aes(u, ymin = pmin(p, pbar), ymax = pbar), fill = red, alpha = 0.55) +
+  geom_line(aes(u, p), linewidth = 1, color = "#222222") +
+  geom_segment(data = lv, aes(x = 0, xend = 1, y = pbar, yend = pbar), linetype = 2, color = "#444444") +
+  geom_segment(data = lv, aes(x = on, xend = on, y = 0, yend = 1), linetype = 2, color = "#444444") +
+  geom_text(data = lv, aes(on / 2, 0.3, label = sprintf("%.1f%%", 100 * ok)), color = "white", size = 4) +
+  geom_text(data = lv, aes(0.98, pbar - 0.05, label = "average chance of no event"), hjust = 1, size = 3.2,
+    color = "#444444") +
+  geom_text(data = lv, aes(on + 0.02, 0.06, label = "target"), hjust = 0, size = 3.2, color = "#444444") +
+  facet_wrap(~arm) +
+  coord_equal() +
+  labs(x = "Patients, ordered from lowest to highest outcome", y = "Chance of no event",
+    subtitle = "Baseline of 8. Blue: success. Red: added by mistake if the average is used.")
+```
+
+Success is the area under the curve to the left of the target. If the event had nothing to do with the outcome, the curve
+would be flat, the area would be a rectangle, and both methods would coincide.
+
+### What goes wrong if the link is ignored
+
+Multiplying the share on target by the *average* chance of no event replaces the curve by the dashed line. That adds the red
+region. Success is overestimated, because the patients on target have the event more often than the others. The region is larger on
+the drug, so the error remains in the difference between the arms. Change the strength of the link to see it grow:
+
+```{r widget-link, echo = FALSE, results = "asis"}
+widget("link")
+```
+
+## The quadrature: which slices?
+
+The area under a curved top has no simple formula, so it has to be computed numerically. The idea is to cut it into slices,
+treat each as a rectangle, and add them up. A rule of this kind is called a *quadrature*. Each rule has **nodes** $y_q$, where
+the curve is evaluated, and **weights** $w_q$, the widths of the slices:
+
+$$
+\int_{\ell}^{c} \Pr[D = 0 \mid y]\, f(y)\, dy \approx \sum_{q} w_q \Pr[D = 0 \mid y_q]\, f(y_q) .
+$$
+
+The obvious rule uses slices of equal width. `cppo` uses the *Gauss-Legendre* rule, which chooses the positions of the nodes and
+the widths of the slices together, so that errors cancel as well as possible. With $m$ nodes, it is exact for every polynomial of
+degree up to $2m - 1$. Here are both with eight slices, for the patient above on the drug:
+
+```{r quadrature, echo = FALSE, fig.height = 4, fig.alt = "The curve of density times chance of no event between the lowest outcome and the target of 7, covered by eight bars. Left: bars of equal width. Right: Gauss-Legendre bars, narrow near the ends of each of the two intervals between knots and wide in the middle. A dot marks the node of each bar. The Gauss-Legendre error is about a hundred times smaller."}
+integrand <- function(y) dens(y, "drug") * noev(y, "drug")
+cuts <- c(low, ks$interior[ks$interior > low & ks$interior < 7], 7)
+n_int <- length(cuts) - 1
+gauss <- function(m, br) {
+  g <- cppo:::cppo_gauss_legendre(m)
+  do.call(rbind, lapply(seq_len(length(br) - 1), function(i) {
+    half <- (br[i + 1] - br[i]) / 2
+    data.frame(node = br[i] + half * (1 + g$nodes), w = half * g$weights,
+      left = br[i] + half * (cumsum(g$weights) - g$weights))
+  }))
+}
+equal <- function(n) {
+  step <- (7 - low) / n
+  data.frame(node = low + step * (seq_len(n) - 0.5), w = step, left = low + step * (seq_len(n) - 1))
+}
+area <- function(r) sum(r$w * integrand(r$node))
+truth <- area(gauss(40, cuts))
+err <- c(area(equal(8)), area(gauss(8 / n_int, cuts))) - truth
+pq <- c(sprintf("Equal slices: error of %.3f points", 100 * abs(err[1])),
+  sprintf("Gauss-Legendre: error of %.4f points", 100 * abs(err[2])))
+br <- rbind(cbind(equal(8), p = pq[1]), cbind(gauss(8 / n_int, cuts), p = pq[2]))
+br$v <- integrand(br$node)
+br$p <- factor(br$p, pq)
+yl <- seq(low, 7, length.out = 300)
+ggplot(br) +
+  geom_rect(aes(xmin = left, xmax = left + w, ymin = 0, ymax = v), fill = light, color = "white", linewidth = 0.5) +
+  geom_line(data = data.frame(y = yl, v = integrand(yl)), aes(y, v), linewidth = 0.9, color = "#222222") +
+  geom_vline(data = data.frame(p = factor(pq[2], pq), x = cuts[-c(1, length(cuts))]), aes(xintercept = x),
+    linetype = 3, color = "#555555") +
+  geom_point(aes(node, v), color = blue, size = 2.4) +
+  facet_wrap(~p) +
+  labs(x = "HbA1c (%)", y = "Density × chance of no event",
+    subtitle = "Dots: nodes. Widths of the bars: weights. Dotted line: a knot of the spline.")
+```
+
+**Each interval between knots gets its own rule.** The spline is a different polynomial on each side of a knot, so the curve
+has a hidden seam there. A Gauss-Legendre rule laid across the seam loses much of its advantage. Laid between the seams, it only
+meets smooth pieces, and the error drops extremely fast:
+
+```{r convergence, echo = FALSE, fig.height = 4.2, fig.alt = "Error of three rules against the number of nodes, on a logarithmic scale. With equal slices, the error falls slowly and is still about 0.01 percentage points at 24 nodes. One Gauss-Legendre rule over the whole range does somewhat better. With Gauss-Legendre between knots, the error falls in a nearly straight line and reaches the limit of computer arithmetic at about 24 nodes."}
+nn <- seq(2, 32, by = 2)
+nk <- nn[nn %% n_int == 0]
+rl <- c("Equal slices", "One Gauss-Legendre rule", "Gauss-Legendre between knots (cppo)")
+cv <- rbind(
+  data.frame(n = nn, e = sapply(nn, function(n) area(equal(n))), r = rl[1]),
+  data.frame(n = nn, e = sapply(nn, function(n) area(gauss(n, c(low, 7)))), r = rl[2]),
+  data.frame(n = nk, e = sapply(nk, function(n) area(gauss(n / n_int, cuts))), r = rl[3])
+)
+cv$e <- pmax(100 * abs(cv$e - truth), 1e-13)
+cv$r <- factor(cv$r, rl)
+ggplot(cv, aes(n, e, color = r)) +
+  geom_vline(xintercept = 24, linetype = 2, color = "#777777") +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 1.8) +
+  scale_y_log10(breaks = 10^seq(0, -12, by = -3), labels = c("1", "0.001", "1e-06", "1e-09", "1e-12")) +
+  scale_color_manual(values = setNames(c("#999999", "#f47230", blue), rl)) +
+  labs(x = "Number of nodes", y = "Error (percentage points)", subtitle = "Dashed line: 24 nodes, the default.") +
+  guides(color = guide_legend(nrow = 2))
+```
+
+With the default `n_quad = 24`, the error here is at the limit of computer arithmetic, so there is rarely a reason to change
+it. The function always uses at least six nodes between two knots.
+
+With very few nodes, either rule can come out ahead, depending on where the target cuts the curve. With more nodes, Gauss-Legendre
+pulls away quickly. Try it with a schematic curve:
+
+```{r widget-quad, echo = FALSE, results = "asis"}
+widget("quadrature")
+```
+
+**Below the smallest observation**, the spline says nothing about where outcomes lie. The model assigns a small probability to
+that region, here `r sprintf("%.1f%%", 100 * Fv("drug", low))`, and the function gives it the event risk at the smallest
+observation. With a `window`, or with many values below a detection limit, this probability can be large, and the event risk of all
+these patients is then only a guess. Avoid combining them with `"dependent_ae"`.
+
+**For the whole trial**, the calculation is repeated for each patient and treatment. With 24 nodes and `r nrow(d)` patients, that
+makes `r format(24 * nrow(d), big.mark = ",")` evaluations per arm, which takes a fraction of a second.
+
+## Why the result is unbiased
+
+The argument has four steps:
+
+| Step | Statement | What it needs |
+|:--|:----|:---|
+| 1. From the estimand to the data | $\Pr[Y^a \le c, D^a = 0] = E\{\Pr[Y \le c, D = 0 \mid A = a, L]\}$ | Randomization, and knowing for every patient whether they succeeded |
+| 2. Split the success probability | Width times height, or the sum of the slices | Nothing. These are rules of probability |
+| 3. Estimate the parts | Event model and `cppo` model | Both models are right, each for the patients it describes |
+| 4. Put the parts together | Multiply or integrate, then average over all patients | A negligible quadrature error |
+
+Step 2 is the key. Splitting a probability involves no approximation, so no bias can enter there. Steps 1 and 4 hold by
+design. **Everything depends on step 3.** If both models are right, their estimates approach the true parts as the trial
+grows, and so does anything computed from them. In small trials, a little bias can remain, as with any logistic regression.
+
+Simulated trials confirm this. Each row summarizes `r format(sim$B, big.mark = ",")` trials with 500 patients, in which the true
+difference is known:
+
+```{r unbiased, echo = FALSE, fig.height = 4.6, fig.alt = "Average error and range of 95 percent of trials by method. For rescue medication, logistic regression and the two-part model are centered on zero, and the two-part model has a shorter bar. For hypoglycemia, logistic regression and the two-part model with matching type are centered on zero, the ltfu type is slightly off, ignoring the link is off by about 3 points, and dropping patients with the event by more than 6 points."}
+cm <- c(glm = "Logistic regression on success", two_part = "Two-part model, matching type",
+  two_part_ltfu = 'Two-part model, "ltfu"', multiply_rates = "Ignore the link",
+  drop_events = "Drop patients with the event")
+co <- sim$composite
+co$m <- factor(cm[co$method], rev(cm))
+co$ev <- factor(ifelse(co$event == "rescue", "Rescue", "Hypoglycemia"), c("Rescue", "Hypoglycemia"))
+ggplot(co, aes(100 * bias, m, color = method == "two_part")) +
+  geom_vline(xintercept = 0, color = "#888888") +
+  geom_linerange(aes(xmin = 100 * (bias - 1.96 * emp_sd), xmax = 100 * (bias + 1.96 * emp_sd)), linewidth = 1) +
+  geom_point(size = 2.6) +
+  facet_grid(ev ~ ., scales = "free_y", space = "free_y") +
+  scale_color_manual(values = c("FALSE" = "#777777", "TRUE" = blue), guide = "none") +
+  labs(x = "Error of the estimated difference (percentage points)", y = NULL,
+    subtitle = "Point: average error (bias). Bar: range of 95% of trials.")
+```
+
+```{r unbiased-numbers, include = FALSE}
+cs <- function(event, method, what) {
+  sim$composite[sim$composite$event == event & sim$composite$method == method, what]
+}
+```
+
+With the matching type, the average error is `r minus(sprintf("%.2f", 100 * cs("rescue", "two_part", "bias")))` points for rescue
+medication and `r minus(sprintf("%.2f", 100 * cs("hypo", "two_part", "bias")))` points for hypoglycemia. Ignoring the link is off by
+`r sprintf("%.1f", 100 * cs("hypo", "multiply_rates", "bias"))` points. Dropping patients with the event is off by
+`r sprintf("%.1f", 100 * cs("hypo", "drop_events", "bias"))` points for hypoglycemia, because it compares only the heights of the
+columns.
+
+The row `"ltfu"` for hypoglycemia shows what step 3 means. Multiplying is still a valid way to split the probability. But
+hypoglycemia removes mostly patients with low HbA1c, and more of them on the drug. Among the remaining patients, one odds ratio no
+longer fits every cutoff, and the average error is `r sprintf("%.1f", 100 * cs("hypo", "two_part_ltfu", "bias"))` points.
+
+### What can still go wrong
+
+- **The outcome model is wrong.** If the effect of treatment varies across cutoffs, use `non_po`, as for any `cppo` model
+  ([When the effect differs across cutoffs](varying-odds-ratios.html)).
+- **The event model is wrong.** With `"dependent_ae"`, the shape of the curve matters. If the link with the outcome differs
+  between the arms, include an interaction.
+- **The type does not match the models.** With `"ltfu"`, the `cppo` model must be fitted to patients without the event. With
+  `"dependent_ae"`, it needs everyone.
+- **Success is unknown for some patients.** If the outcome of a patient without the event is missing, so is their success. This is a
+  missing data problem, which splitting the probability cannot solve.
+
+In a randomized trial, the logistic regression on the yes/no successes avoids the first three problems. Compare the two results, as
+described under [Check against the observed successes](composite-endpoints.html#check-against-the-observed-successes).
+
+## Where the uncertainty comes from
+
+```{r variance, include = FALSE, eval = has_pkgs && requireNamespace("numDeriv", quietly = TRUE)}
+share <- function(tp) {
+  rd <- function(th) {
+    m <- marginaleffects::set_coef(tp, th)
+    z <- tp$data
+    p <- sapply(levels(d$arm), function(a) {
+      z$arm <- factor(a, levels(d$arm))
+      mean(predict(m, newdata = z))
+    })
+    p[[2]] - p[[1]]
+  }
+  g <- numDeriv::grad(rd, coef(tp))
+  V <- vcov(tp)
+  i <- seq_along(coef(tp$ice_fit))
+  v <- c(sum(g[i] * (V[i, i] %*% g[i])), sum(g[-i] * (V[-i, -i] %*% g[-i])))
+  v[1] / sum(v)
+}
+sh_r <- share(tp_r)
+sh_h <- share(tp_h)
+```
+
+Both models are estimated, and both contribute to the standard error. The likelihood of the data splits in the same way as the
+success probability: one factor contains only the parameters of the event model, the other only those of the outcome model. The two
+sets of estimates are therefore uncorrelated in large samples, and their contributions to the variance add up:
+
+$$
+\operatorname{Var}(\hat\psi) \approx \text{part from the event model} + \text{part from the outcome model} .
+$$
+
+`r if (exists("sh_r")) sprintf("In the example trial, the event model contributes %.0f%% of the variance for rescue medication and %.0f%% for hypoglycemia, where it also has to describe the link with the outcome.", 100 * sh_r, 100 * sh_h)`
+If patients are grouped in hospitals, events and outcomes in the same hospital are related. `vcov = ~site` then also accounts for
+the correlation between the two models.
+
+**The gain in precision** over the logistic regression comes from the outcome model, which uses the measured values.
+
+## Summary
+
+| | `"ltfu"` | `"dependent_ae"` |
+|:--|:--|:--|
+| Typical event | Rescue medication, dropout, death | Side effect related to the outcome |
+| Event model | Event given treatment and baseline | Event given treatment, baseline *and outcome* |
+| `cppo` model fitted to | Patients without the event | All patients |
+| Combination | Multiply | Integrate up to the cutoff |
+| Picture | Rectangle | Area under a curve |
+| Computation | Exact | Gauss-Legendre quadrature between knots |

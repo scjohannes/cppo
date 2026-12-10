@@ -41,7 +41,7 @@ avg_comparisons(fit, variables = "arm")
 | Logistic regression | 12.2 percentage points | 4.5 to 20.0 |
 | `cppo` | 14.0 percentage points | 8.1 to 19.9 |
 
-**The extra precision is not free.** It comes from assuming that the drug has the same odds
+**The extra precision has a price.** It comes from assuming that the drug has the same odds
 ratio at every cutoff (*proportional odds*). If that is wrong, the estimate can be
 biased. The documentation shows how to check the assumption and how to relax it.
 
@@ -69,7 +69,11 @@ line tools.
 | Writing the protocol or the paper | | [Planning and reporting](https://scjohannes.github.io/cppo/articles/planning-and-reporting.html) |
 
 **For statisticians:** [cppo for statisticians](https://scjohannes.github.io/cppo/articles/statistical-overview.html)
-covers the estimand, efficiency, assumptions and related methods. A
+covers the estimand, the model, efficiency, assumptions and related methods.
+[The parameterization in pictures](https://scjohannes.github.io/cppo/articles/parameterization.html) shows
+how effects can vary without predictors that cross.
+[Intercurrent events in pictures](https://scjohannes.github.io/cppo/articles/intercurrent-events.html) shows
+how composite endpoints are estimated from two models. A
 [simulation study](https://scjohannes.github.io/cppo/articles/simulation-study.html) shows how
 much there is to gain and when the method fails.
 
@@ -81,9 +85,7 @@ much there is to gain and when the method fails.
 ## Status
 
 `cppo` is new and was vibe-coded, that is, written with extensive help from AI. Its numerical
-core is tested against a separate implementation in plain R and against `rms::orm()`. Review
-and validate it yourself before you use it where mistakes are costly, above all in regulatory
-submissions.
+core is tested against a separate implementation in plain R and against `rms::orm()`.
 
 Please report problems at <https://github.com/scjohannes/cppo/issues>.
 

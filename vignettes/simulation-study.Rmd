@@ -1,8 +1,8 @@
 ---
 title: "How much does cppo gain, and when does it fail?"
 description: >
-  A simulation study with a known truth: precision, bias, coverage and false positive
-  rates of cppo and logistic regression.
+  A simulation study with a known truth: bias, precision, mean squared error, type I
+  error and coverage of cppo and logistic regression.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{How much does cppo gain, and when does it fail?}
@@ -21,11 +21,11 @@ scen <- c(
   increasing = "B. Odds ratio grows",
   tail = "C. Harm in severe cases",
   null_spread = "D. No effect at the target",
-  fading = "E. Effect fades above the target"
+  fading = "E. Effect fades above the target",
+  sharp_null = "F. No effect at all"
 )
 meth <- c(
   glm = "Logistic regression",
-  tmle = "TMLE",
   po = "cppo, one odds ratio",
   po_window = "cppo, one odds ratio, window",
   npo_reml = "cppo, non_po",
@@ -35,6 +35,8 @@ meth <- c(
 g <- function(scenario, method, what, n = 500) {
   main[main$scenario == scenario & main$method == method & main$n == n, what]
 }
+# mean squared error relative to logistic regression
+mse <- function(scenario, method, n = 500) (g(scenario, method, "rmse", n) / g(scenario, "glm", "rmse", n))^2
 signed <- function(x) sub("^[+-]0\\.0$", "0.0", sprintf("%+.1f", 100 * x))
 pc <- function(x, d = 0) sprintf(paste0("%.", d, "f"), 100 * x)
 ```
@@ -45,33 +47,75 @@ counted how often and by how much they missed.
 
 **In short**, with 500 patients:
 
-- **When one odds ratio applies at every cutoff**, the default `cppo` model was worth
-  `r pc(g("po", "po", "rel_eff") - 1)`% more patients than logistic regression. Its estimates were
-  unbiased.
-- **When that is wrong, the default model can fail badly.** In the worst scenario, the drug had no effect
-  at the target, and the model found a significant one in `r pc(g("null_spread", "po", "reject"))`% of
+- **When one odds ratio applies at every cutoff**, the default `cppo` model had a mean squared error
+  `r pc(1 - mse("po", "po"))`% lower than logistic regression. That is worth
+  `r pc(1 / mse("po", "po") - 1)`% more patients.
+- **When that is wrong, the default model can fail badly.** In scenario D, the drug moves nobody across the
+  target, and the model found a significant effect in `r pc(g("null_spread", "po", "reject"))`% of
   trials. It should be 5%.
-- **`non_po = ~arm` is much safer, but not always safe enough.** Confidence intervals were reliable in four of
-  five scenarios. In the fifth, where the effect fades just above the target, they contained the truth in
-  `r pc(g("fading", "npo_reml", "coverage"))`% of trials instead of 95%.
-- **With a fixed, weak penalty (`non_po_sp = 2`), intervals were reliable in all five scenarios.** That model
-  was still worth `r pc(min(sapply(names(scen), g, "npo_fixed", "rel_eff")) - 1)`% to
-  `r pc(max(sapply(names(scen), g, "npo_fixed", "rel_eff")) - 1)`% more patients.
-- **A window helps when the trouble is in the tails**, and not when it is near the target.
+- **`non_po = ~arm` is much safer and can still fail.** Its type I error rate was close to 5%. But when
+  the effect fades just above the target (E), its mean squared error was
+  `r pc(mse("fading", "npo_reml") - 1)`% *higher* than that of logistic regression, and confidence intervals
+  contained the truth in `r pc(g("fading", "npo_reml", "coverage"))`% of trials instead of 95%.
+- **With a fixed, weak penalty (`non_po_sp = 2`), results were reliable in all six scenarios.** The mean squared
+  error was `r pc(1 - max(sapply(names(scen), mse, "npo_fixed")))`% to
+  `r pc(1 - min(sapply(names(scen), mse, "npo_fixed")))`% lower than with logistic regression.
+- **A window helps when the trouble is in the tails.** Near the target, it makes little difference.
+
+## The estimand
+
+Let $A$ be the randomized treatment (1 for the drug, 0 for control), $L$ the baseline covariate and $Y$ the
+continuous outcome, where lower is better. $Y^{a}$ is the outcome a patient would have under treatment $a$
+(Hernán and Robins 2020). With the target $c = 7$, the estimand is the causal risk difference
+
+$$
+\psi = \Pr[Y^{a=1} \le c] - \Pr[Y^{a=0} \le c].
+$$
+
+In words: the percentage of patients who would reach the target if everyone got the drug, minus the percentage if
+everyone got control. The probabilities refer to the population from which the patients in each trial are drawn. The
+estimand is marginal over $L$ and free of any model.
+
+**Identification.** Treatment is randomized, so the arms are exchangeable, overall and for patients with the same
+baseline: $Y^{a} \perp\!\!\!\perp A$ and $Y^{a} \perp\!\!\!\perp A \mid L$. Positivity holds as well. With consistency ($Y = Y^{a}$ for patients with $A = a$), standardization gives
+
+$$
+\Pr[Y^{a} \le c] = \int \Pr[Y \le c \mid A = a, L = l] \, dF_L(l).
+$$
+
+**Estimation.** Every method here estimates this same quantity. Each fits a model for
+$\Pr[Y \le c \mid A, L]$ and averages its predictions over the $n$ patients in the trial:
+
+$$
+\hat\psi = \frac{1}{n} \sum_{i=1}^{n} \left\{ \widehat{\Pr}[Y \le c \mid A = 1, L = L_i] -
+\widehat{\Pr}[Y \le c \mid A = 0, L = L_i] \right\}.
+$$
+
+Only the model differs. Logistic regression uses $I(Y \le c)$, and `cppo` uses $Y$.
+
+**The null hypothesis** tested is $\psi = 0$. Two sharp null hypotheses, which are about every patient $i$, imply it:
+
+- **At the target:** $I(Y_i^{a=1} \le c) = I(Y_i^{a=0} \le c)$. The drug may change the outcome, but it moves nobody
+  across the target.
+- **For the whole outcome:** $Y_i^{a=1} = Y_i^{a=0}$. The drug does nothing to anyone.
+
+The second implies the first. The difference matters for a
+method that uses the whole outcome.
 
 ## The simulated trials
 
 Each trial has two arms, one baseline covariate that predicts the outcome, and a target of 7. About
-28% of control patients reach it. There are five scenarios, which differ in what the drug does:
+28% of control patients reach it. There are six scenarios, which differ in what the drug does:
 
-```{r scenarios, echo = FALSE, fig.height = 6, fig.alt = "True odds ratio of drug versus control at every cutoff, in five panels. A: constant at about 2. B: rising from 1 below 6.2 to high values. C: constant up to 8.2, then falling below 1. D: below 1 to the left of the target, exactly 1 at the target and above 1 to the right. E: constant at 2 up to the target, then falling to 1 at 8.5."}
+```{r scenarios, echo = FALSE, fig.height = 6, fig.alt = "True odds ratio of drug versus control at every cutoff, in six panels. A: constant at about 2. B: rising from 1 below 6.2 to high values. C: constant up to 8.2, then falling below 1. D: below 1 to the left of the target, exactly 1 at the target and above 1 to the right. E: constant at 2 up to the target, then falling to 1 at 8.5. F: 1 everywhere."}
 H0 <- function(y) (y - 7.6) / 0.55
 inv <- list(
   po = function(y) y + 0.55 * 0.7,
   increasing = function(y) ifelse(y > 6.2, 6.2 + (y - 6.2) / 0.72, y),
   tail = function(y) ifelse(y > 8.2, 8.2 + (y - 8.2) / 2.5, y) + 0.55 * 0.7,
   null_spread = function(y) 7 + (y - 7) / 0.65,
-  fading = function(y) y + 0.55 * 0.7 * pmin(1, pmax(0, (8.5 - y) / 1.5))
+  fading = function(y) y + 0.55 * 0.7 * pmin(1, pmax(0, (8.5 - y) / 1.5)),
+  sharp_null = function(y) y
 )
 gr <- seq(5.5, 10, by = 0.02)
 or <- do.call(rbind, lapply(names(inv), function(s) {
@@ -92,10 +136,11 @@ ggplot(or, aes(y, or)) +
   [When the effect differs across cutoffs](varying-odds-ratios.html).
 - **C. Harm in severe cases.** A constant odds ratio for most patients, but those with high values get
   worse.
-- **D. No effect at the target.** The drug makes outcomes less variable around 7. Equally many patients
-  reach the target in both arms, so any claim of an effect there is false.
+- **D. No effect at the target.** The drug pulls all outcomes toward 7, from both sides, but moves nobody
+  across. The sharp null hypothesis holds at the target only.
 - **E. Effect fades above the target.** The drug helps patients who are close to the target and does nothing
   for those far above it.
+- **F. No effect at all.** The sharp null hypothesis holds for the whole outcome.
 
 The methods:
 
@@ -103,16 +148,23 @@ The methods:
 - **cppo, one odds ratio:** the default.
 - **cppo, non_po:** `non_po = ~arm`, with the penalty estimated.
 - **cppo, non_po, fixed penalty:** the same with `non_po_sp = 2`.
-- The first two also with a **window** from 6.5 to 8, which keeps the exact values of 50% to 60% of
+- The models with one odds ratio and with an estimated penalty also with a **window** from 6.5 to 8, which keeps the exact values of 50% to 60% of
   patients.
-- **TMLE:** the corrected estimate from `tmle_responder()`.
 
-All adjust for baseline and estimate the same difference in response rates. There were
-`r format(sim$B, big.mark = ",")` trials per scenario and sample size.
+All adjust for baseline. There were `r format(sim$B, big.mark = ",")` trials per scenario and sample size, and
+`r format(max(main$reps), big.mark = ",")` in D and F, where we estimate the type I error rate. The true
+$\psi$ comes from both potential outcomes of 4 million simulated patients.
 
-## Precision and bias
+We judge the methods by
 
-```{r main-figure, echo = FALSE, fig.height = 7.4, fig.alt = "Estimates of each method in five scenarios, shown as average error with a bar covering the middle 95 percent of trials. Logistic regression and TMLE are centered on zero with the widest bars. cppo with one odds ratio has the shortest bars but is shifted in scenarios B, C, D and E. cppo with non_po is close to zero except in E, where it is shifted to the left unless the penalty is fixed."}
+- **bias**, $E[\hat\psi] - \psi$, and the **standard deviation** of $\hat\psi$,
+- **mean squared error**, $E[(\hat\psi - \psi)^2]$, which combines the two,
+- the **type I error rate**, the probability of $p < 0.05$ when $\psi = 0$,
+- the **coverage** of 95% confidence intervals.
+
+## Bias and precision
+
+```{r main-figure, echo = FALSE, fig.height = 7.4, fig.alt = "Estimates of each method in six scenarios, shown as average error with a bar covering the middle 95 percent of trials. Logistic regression is centered on zero with the widest bars. cppo with one odds ratio has the shortest bars but is shifted in scenarios B, C, D and E. cppo with non_po is close to zero except in E, where it is shifted to the left unless the penalty is fixed."}
 d <- main[main$n == 500, ]
 d$scenario <- factor(scen[d$scenario], scen)
 d$method <- factor(meth[d$method], rev(meth))
@@ -127,9 +179,9 @@ ggplot(d, aes(100 * bias, method, color = cp)) +
     subtitle = "500 patients. Point: average error (bias). Bar: range of 95% of trials.")
 ```
 
-**When the assumption holds (A)**, all methods are right on average, and every `cppo` model is more precise
-than logistic regression. Allowing the odds ratio to vary costs little: the gain is
-`r pc(g("po", "npo_reml", "rel_eff") - 1)`% instead of `r pc(g("po", "po", "rel_eff") - 1)`%.
+**When the assumption holds (A and F)**, all methods are right on average, and every `cppo` model is more precise
+than logistic regression. Allowing the odds ratio to vary costs little: in A, the gain in precision is worth
+`r pc(g("po", "npo_reml", "rel_eff") - 1)`% more patients instead of `r pc(g("po", "po", "rel_eff") - 1)`%.
 
 **When it does not (B and D)**, the model with one odds ratio is precise and wrong. It is off by
 `r pc(g("increasing", "po", "bias"), 1)` points in B and by `r pc(g("null_spread", "po", "bias"), 1)` points in D,
@@ -152,10 +204,48 @@ detected reliably, so the penalty stays strong and pulls toward a single odds ra
 
 **With the penalty fixed at 2**, the pull is always weak. The bias is at most
 `r pc(max(abs(main$bias[main$method == "npo_fixed"])), 1)` points anywhere, including E. The price is a smaller gain
-when one odds ratio does apply: `r pc(g("po", "npo_fixed", "rel_eff") - 1)`%.
+when one odds ratio does apply, worth `r pc(g("po", "npo_fixed", "rel_eff") - 1)`% more patients in A.
 
-**TMLE** gives nearly the same results as logistic regression. It is a check on the model and not a way to
-gain precision.
+## Mean squared error
+
+A biased but precise estimate can be closer to the truth than an unbiased and noisy one. The mean squared error
+(MSE) weighs the two: it is the squared bias plus the variance.
+
+```{r mse-figure, echo = FALSE, fig.height = 7.6, fig.alt = "Mean squared error of each method in six scenarios with 500 patients, split into variance and squared bias. cppo with one odds ratio has the lowest error in A and F but a much larger one than logistic regression in B, D and E, most of it squared bias. cppo with non_po and a fixed penalty is below logistic regression in every scenario."}
+d <- main[main$n == 500, ]
+d$rel <- (d$rmse / d$rmse[d$method == "glm"][match(d$scenario, d$scenario[d$method == "glm"])])^2
+d$scenario <- factor(scen[d$scenario], scen)
+d$method <- factor(meth[d$method], rev(meth))
+parts <- rbind(
+  data.frame(d[c("scenario", "method")], part = "Variance", v = 1e4 * d$emp_sd^2),
+  data.frame(d[c("scenario", "method")], part = "Squared bias", v = 1e4 * d$bias^2)
+)
+parts$part <- factor(parts$part, c("Squared bias", "Variance"))
+ggplot(parts, aes(v, method)) +
+  geom_col(aes(fill = part), width = 0.62) +
+  geom_text(data = d, aes(1e4 * rmse^2, method, label = sprintf("%.2f", rel)), hjust = -0.2, size = 3.2,
+    color = "#444444") +
+  facet_wrap(~scenario, ncol = 2) +
+  scale_fill_manual(values = c(Variance = "#257de0", "Squared bias" = "#f47230"),
+    breaks = c("Variance", "Squared bias"), name = NULL) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(x = "Mean squared error (squared percentage points)", y = NULL,
+    subtitle = "500 patients. Numbers: relative to logistic regression. Below 1 is better.")
+```
+
+- **One odds ratio** has the smallest MSE when its assumption holds: `r sprintf("%.2f", mse("po", "po"))` times that of
+  logistic regression in A and `r sprintf("%.2f", mse("sharp_null", "po"))` times in F. When the assumption fails near
+  the target, bias dominates, and the MSE is up to
+  `r sprintf("%.1f", max(sapply(names(scen), mse, "po")))` times as large.
+- **`non_po` with an estimated penalty** has a lower MSE than logistic regression in every scenario except E. There it
+  is `r sprintf("%.2f", mse("fading", "npo_reml"))` times as large.
+- **`non_po` with the fixed penalty** has a lower MSE than logistic regression in every scenario, at
+  `r sprintf("%.2f", min(sapply(names(scen), mse, "npo_fixed")))` to
+  `r sprintf("%.2f", max(sapply(names(scen), mse, "npo_fixed")))` times.
+
+**Bias counts for more as trials get larger**, because the variance shrinks and the bias need not. In E, the
+relative MSE of `non_po` with an estimated penalty is `r sprintf("%.2f", mse("fading", "npo_reml", 200))` with 200
+patients and `r sprintf("%.2f", mse("fading", "npo_reml"))` with 500.
 
 ```{r main-table, echo = FALSE}
 tab <- function(n) {
@@ -176,12 +266,44 @@ tab <- function(n) {
 }
 ```
 
-## Confidence intervals and false positives
+## Type I error
 
-A 95% confidence interval should contain the truth in 95% of trials. And in scenario D, where the drug
-does nothing at the target, only 5% of trials should come out significant.
+When $\psi = 0$, only 5% of trials should come out significant. The table shows how many did:
 
-```{r coverage-figure, echo = FALSE, fig.height = 6.4, fig.alt = "Coverage of 95 percent confidence intervals by method and scenario, for 200 and 500 patients. Logistic regression and TMLE are near 95 percent everywhere. cppo with one odds ratio falls far below in scenarios B, D and E. cppo with non_po is near 95 percent except in E."}
+```{r type1-table, echo = FALSE}
+t1 <- function(s, n) {
+  sprintf("%.1f%%", 100 * sapply(names(meth), function(m) g(s, m, "reject", n)))
+}
+knitr::kable(
+  data.frame(meth, t1("null_spread", 200), t1("null_spread", 500), t1("sharp_null", 200), t1("sharp_null", 500)),
+  row.names = FALSE, align = "lrrrr",
+  col.names = c("Method", "D, 200 patients", "D, 500 patients", "F, 200 patients", "F, 500 patients")
+)
+```
+
+With `r format(max(main$reps), big.mark = ",")` trials, a rate of 5% is estimated to within about
+±`r sprintf("%.1f", 196 * sqrt(0.05 * 0.95 / max(main$reps)))` points.
+
+**When the drug does nothing at all (F)**, one odds ratio of 1 applies at every cutoff, so the assumption of the
+default model holds. All methods keep the type I error rate close to 5%, between
+`r pc(min(main$reject[main$scenario == "sharp_null"]), 1)`% and
+`r pc(max(main$reject[main$scenario == "sharp_null"]), 1)`%.
+
+**When the drug only does nothing at the target (D)**, the model with one odds ratio is no longer a valid test of
+$\psi = 0$. It picks up the effects at other cutoffs and reports them at the target, more often the larger the
+trial. With a window, the same happens. Models with
+`non_po` adapt. With the fixed penalty, the rate is `r pc(g("null_spread", "npo_fixed", "reject", 200), 1)`% with 200 patients and
+`r pc(g("null_spread", "npo_fixed", "reject"), 1)`% with 500. With an estimated penalty, it is slightly too high with 200
+patients (`r pc(g("null_spread", "npo_reml", "reject", 200), 1)`%) and `r pc(g("null_spread", "npo_reml", "reject"), 1)`% with 500.
+
+So if you want to test for an effect *at the target*, use a model that lets the odds ratio vary. A significant result from the model
+with one odds ratio only shows that the drug does something somewhere in the outcome range.
+
+## Confidence intervals
+
+A 95% confidence interval should contain the truth in 95% of trials.
+
+```{r coverage-figure, echo = FALSE, fig.height = 6.4, fig.alt = "Coverage of 95 percent confidence intervals by method and scenario, for 200 and 500 patients. Logistic regression is near 95 percent everywhere. cppo with one odds ratio falls far below in scenarios B, D and E. cppo with non_po is near 95 percent except in E."}
 d <- main
 d$scenario <- factor(scen[d$scenario], scen)
 d$method <- factor(meth[d$method], rev(meth))
@@ -194,19 +316,17 @@ ggplot(d, aes(100 * coverage, method, color = n)) +
   labs(x = "Intervals that contain the truth (%)", y = NULL)
 ```
 
-With one odds ratio, intervals are reliable in A. In B they contain the truth in only
+With one odds ratio, intervals are reliable in A and F. In B they contain the truth in only
 `r pc(g("increasing", "po", "coverage"))`% of trials with 500 patients, in D in
 `r pc(g("null_spread", "po", "coverage"))`%, and in E in `r pc(g("fading", "po", "coverage"))`%. **More patients make it worse:** the interval gets narrower around
 the wrong value.
 
 With `non_po`, coverage is between
 `r pc(min(main$coverage[main$method == "npo_reml" & main$scenario != "fading"]), 1)`% and
-`r pc(max(main$coverage[main$method == "npo_reml" & main$scenario != "fading"]), 1)`% in A to D. In E it is
+`r pc(max(main$coverage[main$method == "npo_reml" & main$scenario != "fading"]), 1)`% in all scenarios but E. In E it is
 `r pc(g("fading", "npo_reml", "coverage", n = 200))`% with 200 patients and
 `r pc(g("fading", "npo_reml", "coverage"))`% with 500. With the fixed penalty, it is never below
-`r pc(min(main$coverage[main$method == "npo_fixed"]), 1)`%. In D, `non_po` gives
-`r pc(g("null_spread", "npo_reml", "reject"), 1)`% false positives with 500 patients and
-`r pc(g("null_spread", "npo_reml", "reject", n = 200), 1)`% with 200.
+`r pc(min(main$coverage[main$method == "npo_fixed"]), 1)`%.
 
 ### All numbers
 
@@ -226,10 +346,9 @@ tab(200)
 
 </details>
 
-Bias, SD (the standard deviation of the estimates), mean SE and RMSE are in percentage points. The true
+Bias, SD (the standard deviation of the estimates), mean SE and RMSE (the square root of the MSE) are in percentage points. The true
 differences are `r pc(g("po", "glm", "truth"), 1)` (A), `r pc(g("increasing", "glm", "truth"), 1)` (B),
-`r pc(g("tail", "glm", "truth"), 1)` (C), `r pc(abs(g("null_spread", "glm", "truth")), 1)` (D) and
-`r pc(g("fading", "glm", "truth"), 1)` (E) points. With
+`r pc(g("tail", "glm", "truth"), 1)` (C), `r pc(g("fading", "glm", "truth"), 1)` (E) and 0 (D and F) points. With
 `r format(sim$B, big.mark = ",")` trials, a true coverage of 95% is estimated to within about
 ±`r sprintf("%.0f", 196 * sqrt(0.05 * 0.95 / sim$B))` point.
 
@@ -273,7 +392,7 @@ Hypoglycemia depends on treatment and on the outcome itself. One odds ratio hold
 
 ```{r composite-table, echo = FALSE}
 cm <- c(
-  glm = "Logistic regression on success", tmle = "TMLE", two_part = "Two-part model, matching type",
+  glm = "Logistic regression on success", two_part = "Two-part model, matching type",
   two_part_ltfu = 'Two-part model, `"ltfu"`', multiply_rates = "Multiply overall rates",
   drop_events = "Drop patients with the event"
 )
@@ -311,8 +430,12 @@ documentation recommends, and used that result. For the default model this happe
 
 - Outcomes were continuous, with logistic errors and one covariate with a constant odds ratio. Covariates
   that violate proportional odds were not studied.
-- The five scenarios were chosen to show strengths and weaknesses and not because they are equally likely.
+- The six scenarios were chosen to show strengths and weaknesses. In practice, some are more likely than others.
   There will be others in which the fixed penalty does worse than here.
 - The authors of the package ran the study. The code is in
   [`data-raw/simulation-study.R`](https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-study.R).
   You can change the scenarios and run it yourself.
+
+## Reference
+
+Hernán MA, Robins JM (2020). *Causal Inference: What If*. Boca Raton: Chapman & Hall/CRC.

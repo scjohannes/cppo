@@ -4,7 +4,13 @@ First version.
 
 * Rewritten documentation, organized by reader: guides for applied researchers, an overview
   and a simulation study for statisticians, and separate technical articles.
+* New article, "The parameterization in pictures", on how `cppo` lets effects vary without linear predictors
+  that cross.
+* New article, "Intercurrent events in pictures", on how `two_part_responder()` combines two models, how the
+  integral is computed, and why the result is unbiased.
 * New example data, `diabetes_trial`, used throughout.
+* Removed `tmle_responder()`. In a randomized trial, a logistic regression standardized with
+  `avg_comparisons()` is an equally robust check and gave practically the same results.
 
 Fixes for results that were wrong without a warning:
 

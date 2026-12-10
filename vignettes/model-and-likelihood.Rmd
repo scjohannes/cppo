@@ -87,7 +87,8 @@ fitting. Simulated parameter draws and finite-difference steps, as used by
 `marginaleffects`, are always valid too. The price is that the log odds ratio is no longer
 linear in a continuous $z$.
 
-The illustration shows what the $d_j$ do.
+[The parameterization in pictures](parameterization.html) compares the two approaches step by step. The illustration
+below shows what the $d_j$ do.
 
 ```{r widget-slopes, echo = FALSE, results = "asis"}
 widget("slopes")
@@ -177,8 +178,7 @@ knitr::kable(
 )
 ```
 
-Smoothing is not what makes `cppo` more precise than a logistic regression. The
-proportional odds structure is. What the spline adds is a density, and with it a natural
+Both owe their advantage over a logistic regression to the proportional odds structure. The spline adds a density, and with it a natural
 way to penalize departures from proportional odds.
 
 ## The likelihood

@@ -327,7 +327,8 @@ cppo_set_submodel_coef <- function(fit, coefs) {
 #' @return An object of class `two_part_responder`, with methods for `predict()`,
 #'   `coef()`, `vcov()` and `summary()`.
 #' @seealso `vignette("composite-endpoints")` for a worked example,
-#'   `vignette("composite-theory")` for derivations, [tmle_responder()] for a check.
+#'   `vignette("intercurrent-events")` for an illustrated explanation,
+#'   `vignette("composite-theory")` for derivations.
 #' @examples
 #' # Success: HbA1c of 7.0 or lower without rescue medication
 #' event <- glm(rescue ~ arm + baseline, family = binomial, data = diabetes_trial)

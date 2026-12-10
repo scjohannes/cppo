@@ -17,7 +17,7 @@ Laboratory results are not always numbers. An analyzer that cannot measure below
 reports "<5". A questionnaire offers "10 to 20". A device rounds to the nearest whole
 number.
 
-Such results are not missing. "<5" tells you a good deal, especially if your target is
+Such results contain information. "<5" tells you a good deal, especially if your target is
 30. Statisticians call them *censored*. This page shows how to pass them to `cppo`
 exactly as they are. It assumes you have read [Get started with cppo](cppo.html).
 
@@ -104,16 +104,15 @@ target, so the estimated response rate falls by 3 to 4 points in both arms. If a
 moved many patients below the detection limit, dropping them would hide its best results.
 
 **Plugging in a number does little harm here**, because the target is far from either
-limit and the model cares mostly about the *order* of the values. It is not harmless in
-general. The closer the target is to the limit, and the more patients are beyond it,
+limit and the model cares mostly about the *order* of the values. In general, it can do more. The closer the target is to the limit, and the more patients are beyond it,
 the more the invented value matters. It matters most for means, where 600 and 1200 are
 very different guesses. Since the proper analysis takes two extra lines, there is little
 reason to take the risk.
 
 ## What you can and cannot ask
 
-Below 5 and above 300 the data only say how many patients there are, not where they lie.
-So the model cannot say either.
+Below 5 and above 300 the data only say how many patients there are. The model cannot say where
+they lie either.
 
 - **Response rates** are fine for any cutoff from 5 to 300. Beyond the limits the curve
   is flat: if you ask for the chance of being below 4, you get the answer for 5 and a
@@ -201,8 +200,7 @@ would for any other analysis.
 If dropout counts as treatment failure in your study, it is part of the endpoint. See
 [Composite endpoints](composite-endpoints.html).
 
-There is also one assumption. The limits must belong to the measurement, not to the
-patient. A fixed detection limit satisfies this. So do limits that differ between
+There is also one assumption. The limits must belong to the measurement. A fixed detection limit satisfies this. So do limits that differ between
 laboratories. A measurement that was *stopped early because the patient was doing badly*
 does not.
 
