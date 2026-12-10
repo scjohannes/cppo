@@ -1,0 +1,5 @@
+CXX_STD = CXX20
+# Portable OpenMP support; runtime defaults to 1 thread via cppo_control(n_threads = 1L).
+# Strict warning checks (-Wall -pedantic) are run via R_MAKEVARS_USER to keep Makevars.win CRAN-portable.
+PKG_CXXFLAGS = $(SHLIB_OPENMP_CXXFLAGS)
+PKG_LIBS = $(SHLIB_OPENMP_CXXFLAGS)

@@ -1,0 +1,17 @@
+# Compiled C/C++ objects
+src/*.o
+src/*.so
+src/*.dll
+src/symbols.rds
+
+# R session & build artifacts
+.Rhistory
+.RData
+.Rproj.user
+.Ruserdata
+*.Rcheck/
+*.tar.gz
+.DS_Store
+
+# Generated pkgdown site (deployed to gh-pages branch)
+docs/

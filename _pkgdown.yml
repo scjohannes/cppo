@@ -1,0 +1,71 @@
+url: https://scjohannes.github.io/cppo/
+template:
+  bootstrap: 5
+
+home:
+  title: cppo — Continuous Partial Proportional Odds Models
+  description: >
+    Monotone cubic I-spline continuous partial proportional odds models with
+    Laplace-REML smoothing, censoring windows, random intercepts, and native
+    marginaleffects integration. Note: vibe-coded (AI-assisted) package.
+
+footer:
+  structure:
+    left: developed_by
+    right: vibe_coded
+  components:
+    vibe_coded: >
+      <strong>Vibe-coded (AI-assisted) software:</strong> independently review
+      and validate before use in regulated clinical submissions.
+
+navbar:
+  structure:
+    left: [intro, reference, articles]
+    right: [search]
+  components:
+    articles:
+      text: Articles
+      menu:
+        - text: Getting Started with cppo
+          href: articles/getting-started.html
+        - text: Model Parameterization, Penalties & 2D Tensor Splines
+          href: articles/model-parameterization.html
+        - text: Censoring & Local Borrowing Windows
+          href: articles/window-censoring.html
+        - text: Intercurrent Events, Augmented Binary & TMLE
+          href: articles/intercurrent-events.html
+
+articles:
+  - title: Guides & Interactive Visuals
+    navbar: ~
+    contents:
+      - getting-started
+      - model-parameterization
+      - window-censoring
+      - intercurrent-events
+
+reference:
+  - title: Model Fitting
+    desc: Fit continuous partial proportional odds models and control optimization.
+    contents:
+      - cppo
+      - cppo_control
+
+  - title: Censoring
+    desc: Construct censored continuous outcomes (exact, left, right, interval).
+    contents:
+      - cens_y
+
+  - title: Methods & Inference
+    desc: Predictions, covariance matrices, random effects, and S3 summaries.
+    contents:
+      - predict.cppo
+      - vcov.cppo
+      - coef.cppo
+      - cppo_ranef
+
+  - title: Intercurrent Events & Sensitivity
+    desc: Composite responder estimators and TMLE sensitivity checks.
+    contents:
+      - two_part_responder
+      - tmle_responder

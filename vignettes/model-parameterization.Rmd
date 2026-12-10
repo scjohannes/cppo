@@ -1,0 +1,1156 @@
+---
+title: "Model Parameterization, Penalties, and 2D Tensor Splines"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Model Parameterization, Penalties, and 2D Tensor Splines}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+has_me <- requireNamespace("marginaleffects", quietly = TRUE)
+```
+
+```{=html}
+<style>
+.cppo-viz {
+  --cv-bg: #ffffff;
+  --cv-card: #f8fafc;
+  --cv-fg: #0f172a;
+  --cv-muted: #475569;
+  --cv-border: #cbd5e1;
+  --cv-primary: #2563eb;
+  --cv-primary-fg: #ffffff;
+  --cv-accent-bg: #eff6ff;
+  --cv-accent-fg: #1d4ed8;
+  --cv-c1: #2563eb;
+  --cv-c2: #059669;
+  --cv-c3: #7c3aed;
+  --cv-warn: #d97706;
+  --cv-err: #dc2626;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--cv-fg);
+  background: var(--cv-card);
+  border: 1px solid var(--cv-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin: 18px 0 24px 0;
+  box-sizing: border-box;
+}
+@media (prefers-color-scheme: dark) {
+  .cppo-viz {
+    --cv-bg: #0f172a;
+    --cv-card: #1e293b;
+    --cv-fg: #f1f5f9;
+    --cv-muted: #94a3b8;
+    --cv-border: #334155;
+    --cv-primary: #3b82f6;
+    --cv-primary-fg: #ffffff;
+    --cv-accent-bg: #1e3a5f;
+    --cv-accent-fg: #93c5fd;
+    --cv-c1: #60a5fa;
+    --cv-c2: #34d399;
+    --cv-c3: #a78bfa;
+    --cv-warn: #fbbf24;
+    --cv-err: #f87171;
+  }
+}
+.cppo-viz *, .cppo-viz *::before, .cppo-viz *::after { box-sizing: border-box; }
+.cppo-viz-kicker {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cv-primary);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.cppo-viz-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 6px 0;
+  color: var(--cv-fg);
+}
+.cppo-viz-sub {
+  font-size: 13px;
+  color: var(--cv-muted);
+  margin: 0 0 12px 0;
+  line-height: 1.45;
+}
+.cppo-viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+.cppo-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cppo-btn {
+  font-size: 12px;
+  line-height: 1.25;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  color: var(--cv-fg);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+.cppo-btn:hover { border-color: var(--cv-primary); }
+.cppo-btn.active {
+  border-color: var(--cv-primary);
+  background: var(--cv-accent-bg);
+  color: var(--cv-accent-fg);
+  font-weight: 600;
+}
+.cppo-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.cppo-grid-2-wide {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 12px;
+}
+.cppo-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 780px) {
+  .cppo-grid-3, .cppo-grid-2-wide { grid-template-columns: 1fr; }
+  .cppo-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.cppo-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.cppo-panel-head strong { color: var(--cv-fg); }
+.cppo-panel-head span { color: var(--cv-muted); }
+.cppo-svg, .cppo-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+}
+.cppo-svg { user-select: none; touch-action: none; }
+.cppo-canvas { cursor: grab; touch-action: none; }
+.cppo-canvas:active { cursor: grabbing; }
+.cppo-note {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cv-muted);
+}
+.cppo-note strong { color: var(--cv-fg); }
+.cppo-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.cppo-slider-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cv-muted);
+}
+.cppo-slider-lbl input[type="range"] {
+  width: 112px;
+  accent-color: var(--cv-primary);
+}
+.cppo-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--cv-fg);
+}
+.cppo-bead { cursor: ns-resize; }
+.cppo-bead:hover { filter: brightness(1.18); }
+.cppo-mode-card {
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 12px;
+}
+.cppo-mode-bar-bg {
+  width: 100%;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--cv-card);
+  overflow: hidden;
+  margin-top: 4px;
+}
+.cppo-mod-card {
+  text-align: left;
+  border-radius: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg);
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--cv-fg);
+  transition: border-color 0.15s;
+}
+.cppo-mod-card:hover { border-color: var(--cv-primary); }
+.cppo-mod-card.active {
+  border: 2px solid var(--cv-primary);
+  background: var(--cv-accent-bg);
+}
+</style>
+```
+
+The [Get started](getting-started.html) article shows how to fit `cppo` models
+and compute marginal responder contrasts. This article opens the hood: how the
+conditional CDF is guaranteed never to cross backward, why non-proportional
+odds deviations combine a Ridge and a Roughness penalty, how Laplace-REML and
+Wood (2016) unconditional standard errors work, and how 2D tensor-product
+smooths bend across both outcome $y$ and covariate $x_0$.
+
+## Monotone I-Splines and Guaranteed Non-Crossing CDFs
+
+`cppo` models the conditional cumulative distribution function directly on the
+logit scale:
+$$F(y \mid x, z) = P(Y \le y \mid x, z) = \operatorname{expit}\!\big(h(y \mid x, z)\big) = \frac{1}{1 + \exp(-h(y \mid x, z))}.$$
+
+For $F(y \mid x, z)$ to be a valid probability distribution for **every**
+covariate vector $(x, z)$, the transformation $h(y \mid x, z)$ must be strictly
+increasing in $y$. Traditional partial proportional odds models add linear
+terms $z^\top \gamma_y$ across thresholds, which can invert ordering ($F(y_2) < F(y_1)$
+for $y_2 > y_1$) and break delta-method or simulation inference.
+
+`cppo` eliminates crossing structurally by parameterizing the **positive local
+slopes** of Ramsay (1988) monotone cubic I-splines $I_1(y), \dots, I_J(y) \in [0, 1]$
+(whose exact derivatives are the non-negative cubic M-splines $M_j(y) = d I_j / dy \ge 0$):
+$$h(y \mid x, z) = x_{\mathrm{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\,\tilde{I}_j(y), \qquad w_j(z) = \exp\!\left(\eta_j + \sum_{k=1}^{K_{\mathrm{npo}}} Z_{ik}\, d_{k,j}\right) > 0.$$
+
+Three design details make this parameterization both interpretable and
+numerically safe:
+
+1. **Cutoff anchoring**: $\tilde{I}_j(y) = I_j(y) - I_j(y_0)$ subtracts the
+   basis evaluated at the clinical anchor $y_0 = \texttt{cutoff}$ (with an
+   interior knot pinned at `cutoff`). Because $\tilde{I}_j(y_0) = 0$, the linear
+   predictor $x_{\mathrm{lp}}^\top \beta$ equals the exact log-odds at `cutoff`.
+2. **Unconstrained parameter space**: All coefficients
+   $\theta = (\beta_{\mathrm{lp}}, \eta, d) \in \mathbb{R}^P$ are completely
+   unconstrained. Because $w_j(z) = \exp(\eta_j + \sum_k Z_{ik} d_{k,j}) > 0$,
+   $h'(y \mid x, z) = \sum_j w_j(z) M_j(y) > 0$ for *any* $\theta \in \mathbb{R}^P$—including
+   finite-difference Jacobian steps and multivariate normal simulation draws in
+   `marginaleffects`.
+3. **Strict PO as the exact zero point**: Setting $d_{k,j} = 0$ for all $j$
+   makes $w_j(z)$ independent of $z$, collapsing the model exactly to strict
+   proportional odds with constant $\log \mathrm{OR}(y) \equiv \beta_k$.
+
+### Interactive Geometry: How $d_1, \dots, d_8$ Warp the CDF and $\log \mathrm{OR}(y)$
+
+**Drag any bead vertically** below (or pick a preset) to see how local log-slope
+stretches $d_1, \dots, d_8$ reshape the treatment CDF and bend $\log \mathrm{OR}(y)$
+while keeping both CDFs strictly monotone.
+
+```{=html}
+<div class="cppo-viz" id="viz-act1">
+  <div class="cppo-viz-kicker">Interactive Geometry &middot; Local Non-PO Slopes</div>
+  <div class="cppo-viz-title">Each <code>d<sub>j</sub></code> stretches the treatment slope in one local SBP band</div>
+  <p class="cppo-viz-sub">
+    Control climbs along <code>h<sub>0</sub>(y)</code> with slope <code>e<sup>&eta;<sub>j</sub></sup></code>; treatment climbs with slope <code>e<sup>&eta;<sub>j</sub> + d<sub>j</sub></sup> &gt; 0</code>.
+    Because exponentials are always positive, the treatment CDF can bend freely—or even cross the control CDF—without ever losing monotonicity.
+  </p>
+  <div class="cppo-viz-row">
+    <div class="cppo-btn-group">
+      <button type="button" class="cppo-btn" data-a1="po">Exact PO (all 0)</button>
+      <button type="button" class="cppo-btn active" data-a1="scale">Variance Shift (flat)</button>
+      <button type="button" class="cppo-btn" data-a1="kink">High-BP Tail Kink</button>
+      <button type="button" class="cppo-btn" data-a1="wiggle">Noisy Zigzag</button>
+    </div>
+  </div>
+  <div class="cppo-grid-3">
+    <div>
+      <div class="cppo-panel-head"><strong>1. Drag d<sub>1</sub>&hellip;d<sub>8</sub></strong><span>vertical drag</span></div>
+      <svg id="v1-d" viewBox="0 0 300 220" class="cppo-svg"></svg>
+    </div>
+    <div>
+      <div class="cppo-panel-head"><strong>2. Resulting CDFs F(y)</strong><span>always monotone</span></div>
+      <svg id="v1-cdf" viewBox="0 0 300 220" class="cppo-svg"></svg>
+    </div>
+    <div>
+      <div class="cppo-panel-head"><strong>3. Log-odds gap log OR(y)</strong><span>flat = PO</span></div>
+      <svg id="v1-lor" viewBox="0 0 300 220" class="cppo-svg"></svg>
+    </div>
+  </div>
+  <div id="v1-note" class="cppo-note"></div>
+</div>
+<script>
+(function() {
+  const J = 8, yMin = 100, yMax = 180, cCut = 130;
+  const centers = Array.from({ length: J }, (_, j) => yMin + ((j + 0.5) / J) * (yMax - yMin));
+  const width = (yMax - yMin) / (J * 0.68);
+  const sig = x => 1 / (1 + Math.exp(-x));
+  const Ibasis = (y, j) => sig((y - centers[j]) / (width * 0.42));
+  const IatC = Array.from({ length: J }, (_, j) => Ibasis(cCut, j));
+  const alpha0 = -0.35, betaAtC = 0.55;
+
+  function hVal(y, dVec, isTrt) {
+    let s = alpha0 + (isTrt ? betaAtC : 0);
+    for (let j = 0; j < J; j++) {
+      s += Math.exp(isTrt ? dVec[j] : 0) * (Ibasis(y, j) - IatC[j]) * 0.95;
+    }
+    return s;
+  }
+
+  const PRESETS = {
+    po:     [0, 0, 0, 0, 0, 0, 0, 0],
+    scale:  [0.52, 0.52, 0.52, 0.52, 0.52, 0.52, 0.52, 0.52],
+    kink:   [0.0, 0.0, 0.0, 0.0, -0.1, -0.45, -0.75, -0.85],
+    wiggle: [0.62, -0.52, 0.58, -0.48, 0.54, -0.58, 0.48, -0.54]
+  };
+  let dVec = PRESETS.scale.slice();
+  let dragIdx = -1;
+
+  const root = document.getElementById("viz-act1");
+  const svgD = document.getElementById("v1-d");
+  const svgC = document.getElementById("v1-cdf");
+  const svgL = document.getElementById("v1-lor");
+  const note = document.getElementById("v1-note");
+
+  function render() {
+    const W = 300, H = 220, pL = 36, pR = 14, pT = 24, pB = 30;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const xJ = j => pL + ((j + 0.5) / J) * pw;
+    const yD = d => pT + ((1.0 - d) / 2.0) * ph;
+    const y0 = yD(0);
+
+    let mD = `<line x1="${pL}" y1="${y0}" x2="${W - pR}" y2="${y0}" stroke="var(--cv-border)" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+    mD += `<text x="${pL - 5}" y="${yD(0.8) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">+0.8</text>`;
+    mD += `<text x="${pL - 5}" y="${y0 + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0</text>`;
+    mD += `<text x="${pL - 5}" y="${yD(-0.8) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">-0.8</text>`;
+    const dPts = dVec.map((d, j) => `${xJ(j).toFixed(1)},${yD(d).toFixed(1)}`).join(" ");
+    mD += `<polyline points="${dPts}" fill="none" stroke="var(--cv-c1)" stroke-width="2.2"/>`;
+    dVec.forEach((d, j) => {
+      const cx = xJ(j), cy = yD(d);
+      mD += `<line x1="${cx.toFixed(1)}" y1="${y0}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="var(--cv-c1)" stroke-opacity="0.28" stroke-width="7" stroke-linecap="round"/>`;
+      mD += `<circle data-idx="${j}" class="cppo-bead" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6.5" fill="var(--cv-c1)" stroke="var(--cv-bg)" stroke-width="2"/>`;
+      mD += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--cv-muted)">d${j + 1}</text>`;
+    });
+    svgD.innerHTML = mD;
+
+    const ys = Array.from({ length: 81 }, (_, k) => yMin + (k / 80) * (yMax - yMin));
+    const xY = y => pL + ((y - yMin) / (yMax - yMin)) * pw;
+    const yP = p => pT + (1 - p) * ph;
+    const p0Pts = ys.map(y => `${xY(y).toFixed(1)},${yP(sig(hVal(y, dVec, false))).toFixed(1)}`).join(" ");
+    const p1Pts = ys.map(y => `${xY(y).toFixed(1)},${yP(sig(hVal(y, dVec, true))).toFixed(1)}`).join(" ");
+    let mC = `
+      <line x1="${xY(cCut).toFixed(1)}" y1="${pT}" x2="${xY(cCut).toFixed(1)}" y2="${H - pB}" stroke="var(--cv-border)" stroke-dasharray="3 3"/>
+      <text x="${pL - 5}" y="${yP(1) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">1.0</text>
+      <text x="${pL - 5}" y="${yP(0.5) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0.5</text>
+      <text x="${pL - 5}" y="${yP(0) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0.0</text>
+      <polyline points="${p0Pts}" fill="none" stroke="var(--cv-muted)" stroke-width="2.2" stroke-dasharray="5 3"/>
+      <polyline points="${p1Pts}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
+      <line x1="${pL + 4}" y1="13" x2="${pL + 20}" y2="13" stroke="var(--cv-muted)" stroke-width="2" stroke-dasharray="4 2"/>
+      <text x="${pL + 24}" y="17" font-size="12" fill="var(--cv-muted)">Control</text>
+      <line x1="${pL + 84}" y1="13" x2="${pL + 100}" y2="13" stroke="var(--cv-c2)" stroke-width="2.6"/>
+      <text x="${pL + 104}" y="17" font-size="12" fill="var(--cv-fg)">Treatment</text>
+    `;
+    [100, 130, 160, 180].forEach(yt => {
+      mC += `<text x="${xY(yt).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
+    });
+    svgC.innerHTML = mC;
+
+    const lorMin = -1.6, lorMax = 2.6;
+    const yL = v => pT + ((lorMax - Math.max(lorMin, Math.min(lorMax, v))) / (lorMax - lorMin)) * ph;
+    const lPts = ys.map(y => `${xY(y).toFixed(1)},${yL(hVal(y, dVec, true) - hVal(y, dVec, false)).toFixed(1)}`).join(" ");
+    let mL = `
+      <line x1="${xY(cCut).toFixed(1)}" y1="${pT}" x2="${xY(cCut).toFixed(1)}" y2="${H - pB}" stroke="var(--cv-border)" stroke-dasharray="3 3"/>
+      <line x1="${pL}" y1="${yL(betaAtC).toFixed(1)}" x2="${W - pR}" y2="${yL(betaAtC).toFixed(1)}" stroke="var(--cv-c3)" stroke-opacity="0.75" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <line x1="${pL}" y1="${yL(0).toFixed(1)}" x2="${W - pR}" y2="${yL(0).toFixed(1)}" stroke="var(--cv-border)" stroke-width="1"/>
+      <text x="${pL - 5}" y="${yL(2.0) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">+2</text>
+      <text x="${pL - 5}" y="${yL(0.0) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0</text>
+      <text x="${pL - 5}" y="${yL(-1.0) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">-1</text>
+      <polyline points="${lPts}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
+      <circle cx="${xY(cCut).toFixed(1)}" cy="${yL(betaAtC).toFixed(1)}" r="4.5" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.5"/>
+      <line x1="${pL + 4}" y1="13" x2="${pL + 20}" y2="13" stroke="var(--cv-c3)" stroke-width="1.6" stroke-dasharray="4 2"/>
+      <text x="${pL + 24}" y="17" font-size="12" fill="var(--cv-muted)">Exact PO (&beta;)</text>
+    `;
+    [100, 130, 160, 180].forEach(yt => {
+      mL += `<text x="${xY(yt).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
+    });
+    svgL.innerHTML = mL;
+
+    const meanD = dVec.reduce((a, b) => a + b, 0) / J;
+    const maxAbs = Math.max(...dVec.map(Math.abs));
+    const rough = dVec.slice(1).reduce((s, v, i) => s + (v - dVec[i]) ** 2, 0);
+    if (maxAbs < 0.03) {
+      note.innerHTML = "<strong>Exact Proportional Odds:</strong> All d<sub>j</sub> = 0 gives identical slopes everywhere, so log OR(y) is a perfectly flat horizontal line at &beta; = +0.55.";
+    } else if (rough < 0.04 && Math.abs(meanD) > 0.1) {
+      note.innerHTML = `<strong>Pure Variance / Scale Shift (d<sub>j</sub> &approx; ${meanD.toFixed(2)}):</strong> Treatment CDF is ${meanD > 0 ? "steeper (tighter spread)" : "flatter (wider spread)"} than control, so the CDFs cross smoothly and log OR(y) tilts linearly—yet adjacent differences d<sub>j+1</sub> &minus; d<sub>j</sub> = 0!`;
+    } else if (rough > 1.4) {
+      note.innerHTML = "<strong>High Roughness (jagged wiggles):</strong> Adjacent slopes fight each other, creating bumpy CDF steps and an undulating log OR(y)—exactly what the roughness penalty suppresses.";
+    } else {
+      note.innerHTML = "<strong>Localized Non-PO Shape:</strong> Non-zero d<sub>j</sub> in only one SBP region bends the treatment curve locally (e.g., a refractory high-BP tail) while leaving the rest of the curve PO-like.";
+    }
+  }
+
+  function svgY(el, clientY) {
+    const pt = el.createSVGPoint();
+    pt.x = 0; pt.y = clientY;
+    return pt.matrixTransform(el.getScreenCTM().inverse()).y;
+  }
+
+  svgD.addEventListener("pointerdown", e => {
+    if (e.target.dataset && e.target.dataset.idx !== undefined) {
+      dragIdx = +e.target.dataset.idx;
+      svgD.setPointerCapture(e.pointerId);
+    }
+  });
+  svgD.addEventListener("pointermove", e => {
+    if (dragIdx < 0) return;
+    const sy = svgY(svgD, e.clientY);
+    dVec[dragIdx] = Math.max(-0.95, Math.min(0.95, 1.0 - ((sy - 24) / (220 - 24 - 30)) * 2.0));
+    root.querySelectorAll(".cppo-btn").forEach(b => b.classList.remove("active"));
+    render();
+  });
+  window.addEventListener("pointerup", () => { dragIdx = -1; });
+
+  root.querySelectorAll(".cppo-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      dVec = PRESETS[btn.dataset.a1].slice();
+      root.querySelectorAll(".cppo-btn").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
+  });
+  render();
+})();
+</script>
+```
+
+---
+
+## Ridge + Roughness Penalties, Laplace-REML, and Wood (2016) SEs
+
+Allowing $J$ unconstrained non-PO parameters per covariate would overfit local
+tail noise. Instead, `cppo` adds a trace-normalized full-rank quadratic penalty
+$\frac{1}{2}\lambda\, d^\top S(\kappa)\, d$ to the negative log-likelihood:
+$$S_{\mathrm{raw}}(\kappa) = I_J + \kappa\, D_1^\top D_1, \qquad S(\kappa) = \frac{J}{\operatorname{tr}(S_{\mathrm{raw}})}\, S_{\mathrm{raw}}(\kappa),$$
+where $\kappa = \texttt{control\$penalty\_ratio}$ (default `1.0`) and $D_1$ is
+the $(J - 1) \times J$ first-difference matrix. Normalizing $\frac{1}{J}\operatorname{tr}(S) = 1$
+keeps the interpretation of a fixed smoothing parameter (such as `non_po_sp = 2.0`)
+consistent across different spline degrees of freedom `df` and values of $\kappa$.
+
+Why combine **both** $I_J$ (Ridge) and $D_1^\top D_1$ (Roughness)?
+
+- **Blue Ridge springs ($I_J$)** pull every $d_j$ toward $0$ (strict PO).
+  Without them, a constant variance shift ($d_1 = \dots = d_J = c$) lies in the
+  nullspace of $D_1$ and would escape penalization completely.
+- **Orange Roughness springs ($\kappa D_1^\top D_1$)** pull neighboring slopes
+  together. Without them, pure Ridge penalizes a smooth monotone tilt just as
+  heavily as an erratic alternating zigzag.
+
+### Interactive Physics & Wave Eigenmodes
+
+Drag the hollow raw data targets, slide $\lambda$ and $\kappa$, and inspect how
+the spring equilibrium and the 8 orthogonal wave eigenmodes of $S(\kappa)$
+($\mu_m = 1 + \kappa \cdot 4\sin^2(\pi(m-1)/(2J))$) respond.
+
+```{=html}
+<div class="cppo-viz" id="viz-act2">
+  <div class="cppo-viz-kicker">Interactive Physics &amp; Eigenmodes &middot; Penalty Matrix S(&kappa;)</div>
+  <div class="cppo-viz-title">Penalized non-PO is a physical spring equilibrium over 8 wave modes</div>
+  <p class="cppo-viz-sub">
+    Hollow rings show unpenalized data pulls; solid beads show the penalized equilibrium <code>d&#770;</code>.
+    <strong style="color:var(--cv-c1);">Blue Ridge springs</strong> pull every bead to 0 (PO);
+    <strong style="color:var(--cv-warn);">Orange Roughness springs</strong> pull neighbors together.
+  </p>
+
+  <div class="cppo-viz-row">
+    <div class="cppo-btn-group">
+      <button type="button" class="cppo-btn" data-a2="flat">Flat Shift</button>
+      <button type="button" class="cppo-btn" data-a2="zigzag">Pure Zigzag</button>
+      <button type="button" class="cppo-btn active" data-a2="trend">Smooth Trend + Noise</button>
+    </div>
+    <div class="cppo-btn-group">
+      <button type="button" class="cppo-btn" id="v2-ridge">&kappa; = 0 (Ridge)</button>
+      <button type="button" class="cppo-btn" id="v2-bal">&kappa; = 1 (Balanced)</button>
+      <button type="button" class="cppo-btn" id="v2-rough">&kappa; = 50 (Roughness)</button>
+    </div>
+  </div>
+
+  <div class="cppo-controls-bar">
+    <label class="cppo-slider-lbl">
+      <span>Overall stiffness <strong class="cppo-mono">&lambda;</strong></span>
+      <input id="v2-lam" type="range" min="0" max="100" value="48" />
+      <span id="v2-lam-v" class="cppo-mono" style="min-width:34px;">2.0</span>
+    </label>
+    <label class="cppo-slider-lbl">
+      <span><code>penalty_ratio</code> <strong class="cppo-mono">&kappa;</strong></span>
+      <input id="v2-kap" type="range" min="0" max="100" value="47" />
+      <span id="v2-kap-v" class="cppo-mono" style="min-width:34px;">1.0</span>
+    </label>
+  </div>
+
+  <div class="cppo-grid-2-wide">
+    <div>
+      <div class="cppo-panel-head"><strong>Spring equilibrium (drag hollow rings!)</strong><span>Blue = Ridge, Orange = Diff</span></div>
+      <svg id="v2-springs" viewBox="0 0 460 245" class="cppo-svg"></svg>
+    </div>
+    <div>
+      <div class="cppo-panel-head"><strong>Implied log OR(y)</strong><span>dashed = unpenalized</span></div>
+      <svg id="v2-lor" viewBox="0 0 320 245" class="cppo-svg"></svg>
+    </div>
+  </div>
+
+  <div style="margin-top:14px;">
+    <div class="cppo-panel-head">
+      <strong>Eigenmode stiffness spectrum: &mu;<sub>m</sub> = 1 + &kappa;&middot;4 sin&sup2;(&pi;(m&minus;1) / 2J)</strong>
+      <span>smooth modes cheap, zigzags expensive</span>
+    </div>
+    <div id="v2-modes" class="cppo-grid-4"></div>
+    <div id="v2-insight" class="cppo-note"></div>
+  </div>
+</div>
+<script>
+(function() {
+  const J = 8, yMin = 100, yMax = 180, cCut = 130;
+  const centers = Array.from({ length: J }, (_, j) => yMin + ((j + 0.5) / J) * (yMax - yMin));
+  const width = (yMax - yMin) / (J * 0.68);
+  const sig = x => 1 / (1 + Math.exp(-x));
+  const Ibasis = (y, j) => sig((y - centers[j]) / (width * 0.42));
+  const IatC = Array.from({ length: J }, (_, j) => Ibasis(cCut, j));
+  const alpha0 = -0.35, betaAtC = 0.55;
+
+  function hVal(y, dVec, isTrt) {
+    let s = alpha0 + (isTrt ? betaAtC : 0);
+    for (let j = 0; j < J; j++) {
+      s += Math.exp(isTrt ? dVec[j] : 0) * (Ibasis(y, j) - IatC[j]) * 0.95;
+    }
+    return s;
+  }
+
+  function solveLin(A, b) {
+    const n = b.length;
+    const M = A.map((r, i) => [...r, b[i]]);
+    for (let i = 0; i < n; i++) {
+      let piv = i;
+      for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[piv][i])) piv = r;
+      [M[i], M[piv]] = [M[piv], M[i]];
+      const div = M[i][i];
+      for (let c = i; c <= n; c++) M[i][c] /= div;
+      for (let r = 0; r < n; r++) {
+        if (r === i) continue;
+        const f = M[r][i];
+        for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c];
+      }
+    }
+    return M.map(r => r[n]);
+  }
+
+  function solvePen(raw, lam, kap) {
+    if (lam <= 1e-6) return raw.slice();
+    const S = Array.from({ length: J }, () => Array(J).fill(0));
+    let tr = 0;
+    for (let i = 0; i < J; i++) {
+      let dg = 1.0;
+      if (i > 0) { dg += kap; S[i][i - 1] -= kap; }
+      if (i < J - 1) { dg += kap; S[i][i + 1] -= kap; }
+      S[i][i] = dg; tr += dg;
+    }
+    const sc = J / tr;
+    const A = Array.from({ length: J }, (_, i) =>
+      Array.from({ length: J }, (_, j) => (i === j ? 1.0 : 0.0) + lam * S[i][j] * sc)
+    );
+    return solveLin(A, raw);
+  }
+
+  function springPath(x1, y1, x2, y2, coils, amp) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+    if (len < 6) return `M${x1.toFixed(1)},${y1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}`;
+    const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    const lead = Math.min(7, len * 0.18), body = len - 2 * lead;
+    const pts = [`M${x1.toFixed(1)},${y1.toFixed(1)}`, `L${(x1 + ux * lead).toFixed(1)},${(y1 + uy * lead).toFixed(1)}`];
+    const steps = coils * 2;
+    for (let k = 1; k <= steps; k++) {
+      const t = lead + (k - 0.5) / steps * body;
+      const side = (k % 2 === 1 ? 1 : -1) * amp;
+      pts.push(`L${(x1 + ux * t + nx * side).toFixed(1)},${(y1 + uy * t + ny * side).toFixed(1)}`);
+    }
+    pts.push(`L${(x2 - ux * lead).toFixed(1)},${(y2 - uy * lead).toFixed(1)}`, `L${x2.toFixed(1)},${y2.toFixed(1)}`);
+    return pts.join(" ");
+  }
+
+  const PRESETS = {
+    flat:   [0.60, 0.60, 0.60, 0.60, 0.60, 0.60, 0.60, 0.60],
+    zigzag: [0.58, -0.58, 0.58, -0.58, 0.58, -0.58, 0.58, -0.58],
+    trend:  [0.70, 0.14, 0.54, -0.05, 0.24, -0.34, -0.04, -0.56]
+  };
+  const MODE_NAMES = ["Flat shift", "Gentle tilt", "U-shape", "S-curve", "Med wave", "Fast wave", "Jagged", "Zigzag"];
+
+  let raw = PRESETS.trend.slice(), dragIdx = -1;
+  const root = document.getElementById("viz-act2");
+  const slLam = document.getElementById("v2-lam");
+  const slKap = document.getElementById("v2-kap");
+  const lamV = document.getElementById("v2-lam-v");
+  const kapV = document.getElementById("v2-kap-v");
+  const svgS = document.getElementById("v2-springs");
+  const svgL = document.getElementById("v2-lor");
+  const modesEl = document.getElementById("v2-modes");
+  const insightEl = document.getElementById("v2-insight");
+
+  const sToLam = v => v <= 0 ? 0 : Math.pow(10, (v / 100) * 2.8 - 1.0);
+  const sToKap = v => v <= 0 ? 0 : Math.pow(10, (v / 100) * 3.2 - 1.5);
+  const fmt = x => x === 0 ? "0" : x < 0.1 ? x.toFixed(2) : x < 10 ? x.toFixed(1) : Math.round(x).toString();
+
+  function render() {
+    const lam = sToLam(+slLam.value);
+    const kap = sToKap(+slKap.value);
+    lamV.textContent = fmt(lam);
+    kapV.textContent = fmt(kap);
+
+    const uHat = solvePen(raw, lam, kap);
+    const W = 460, H = 245, pL = 44, pR = 20, pT = 32, pB = 28;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const xOf = j => pL + ((j + 0.5) / J) * pw;
+    const yOf = v => pT + ((0.9 - v) / 1.8) * ph;
+    const y0 = yOf(0);
+    const tr = J + 2 * (J - 1) * kap;
+    const effRidge = lam * (J / tr), effRough = lam * kap * (J / tr);
+
+    let out = `<line x1="${pL - 6}" y1="${y0}" x2="${W - pR + 6}" y2="${y0}" stroke="var(--cv-fg)" stroke-opacity="0.3" stroke-width="1.3" stroke-dasharray="5 4"/>`;
+    out += `<text x="${pL - 8}" y="${y0 + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0</text>`;
+    out += `<text x="${pL - 8}" y="${yOf(0.7) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">+0.7</text>`;
+    out += `<text x="${pL - 8}" y="${yOf(-0.7) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">-0.7</text>`;
+
+    if (effRidge > 0.01) {
+      const op = Math.min(0.95, 0.25 + Math.log10(1 + effRidge * 3) * 0.65);
+      const sw = Math.min(3.0, 1.1 + Math.log10(1 + effRidge * 2) * 1.4);
+      for (let j = 0; j < J; j++) {
+        out += `<path d="${springPath(xOf(j), y0, xOf(j), yOf(uHat[j]), 5, 4.5)}" fill="none" stroke="var(--cv-c1)" stroke-opacity="${op.toFixed(2)}" stroke-width="${sw.toFixed(2)}"/>`;
+      }
+    }
+    if (effRough > 0.01) {
+      const op = Math.min(0.95, 0.25 + Math.log10(1 + effRough * 3) * 0.65);
+      const sw = Math.min(3.2, 1.1 + Math.log10(1 + effRough * 2) * 1.5);
+      for (let j = 0; j < J - 1; j++) {
+        out += `<path d="${springPath(xOf(j), yOf(uHat[j]), xOf(j + 1), yOf(uHat[j + 1]), 5, 4.5)}" fill="none" stroke="var(--cv-warn)" stroke-opacity="${op.toFixed(2)}" stroke-width="${sw.toFixed(2)}"/>`;
+      }
+    }
+    for (let j = 0; j < J; j++) {
+      const x = xOf(j), yr = yOf(raw[j]), yb = yOf(uHat[j]);
+      out += `<line x1="${x.toFixed(1)}" y1="${yr.toFixed(1)}" x2="${x.toFixed(1)}" y2="${yb.toFixed(1)}" stroke="var(--cv-muted)" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="2 2"/>`;
+      out += `<circle data-rawidx="${j}" class="cppo-bead" cx="${x.toFixed(1)}" cy="${yr.toFixed(1)}" r="6" fill="var(--cv-bg)" stroke="var(--cv-muted)" stroke-width="1.8" stroke-dasharray="3 2"/>`;
+      out += `<circle cx="${x.toFixed(1)}" cy="${yb.toFixed(1)}" r="5.5" fill="var(--cv-fg)" stroke="var(--cv-bg)" stroke-width="1.8"/>`;
+      out += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--cv-muted)">d${j + 1}</text>`;
+    }
+    out += `
+      <circle cx="48" cy="14" r="4" fill="var(--cv-bg)" stroke="var(--cv-muted)" stroke-width="1.5" stroke-dasharray="2 2"/>
+      <text x="57" y="18" font-size="12" fill="var(--cv-muted)">Raw</text>
+      <line x1="98" y1="14" x2="114" y2="14" stroke="var(--cv-c1)" stroke-width="2.4"/>
+      <text x="119" y="18" font-size="12" fill="var(--cv-muted)">Ridge</text>
+      <line x1="168" y1="14" x2="184" y2="14" stroke="var(--cv-warn)" stroke-width="2.4"/>
+      <text x="189" y="18" font-size="12" fill="var(--cv-muted)">Roughness</text>
+      <circle cx="272" cy="14" r="4.5" fill="var(--cv-fg)"/>
+      <text x="281" y="18" font-size="12" fill="var(--cv-fg)">Fitted d&#770;</text>
+    `;
+    svgS.innerHTML = out;
+
+    const WL = 320, HL = 245, pl = 38, pr = 14, pt = 32, pb = 28;
+    const pwl = WL - pl - pr, phl = HL - pt - pb;
+    const xY = y => pl + ((y - yMin) / (yMax - yMin)) * pwl;
+    const yL = v => pt + ((2.2 - Math.max(-1.2, Math.min(2.2, v))) / 3.4) * phl;
+    const ys = Array.from({ length: 75 }, (_, k) => yMin + (k / 74) * (yMax - yMin));
+    const rawPts = ys.map(y => `${xY(y).toFixed(1)},${yL(hVal(y, raw, true) - hVal(y, raw, false)).toFixed(1)}`).join(" ");
+    const fitPts = ys.map(y => `${xY(y).toFixed(1)},${yL(hVal(y, uHat, true) - hVal(y, uHat, false)).toFixed(1)}`).join(" ");
+    let ml = `
+      <line x1="${xY(cCut).toFixed(1)}" y1="${pt}" x2="${xY(cCut).toFixed(1)}" y2="${HL - pb}" stroke="var(--cv-border)" stroke-dasharray="3 3"/>
+      <line x1="${pl}" y1="${yL(betaAtC).toFixed(1)}" x2="${WL - pr}" y2="${yL(betaAtC).toFixed(1)}" stroke="var(--cv-c3)" stroke-opacity="0.7" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="${pl - 5}" y="${yL(1.5) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">1.5</text>
+      <text x="${pl - 5}" y="${yL(0.5) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0.5</text>
+      <text x="${pl - 5}" y="${yL(-0.5) + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">-0.5</text>
+      <polyline points="${rawPts}" fill="none" stroke="var(--cv-muted)" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <polyline points="${fitPts}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
+      <circle cx="${xY(cCut).toFixed(1)}" cy="${yL(betaAtC).toFixed(1)}" r="4.2" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.5"/>
+      <text x="${pl + 4}" y="18" font-size="12" fill="var(--cv-fg)">log OR(y)</text>
+    `;
+    [100, 130, 160, 180].forEach(yt => {
+      ml += `<text x="${xY(yt).toFixed(1)}" y="${HL - 8}" text-anchor="middle" font-size="12" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
+    });
+    svgL.innerHTML = ml;
+
+    const eigs = Array.from({ length: J }, (_, m) => 1 + kap * 4 * Math.sin(Math.PI * m / (2 * J)) ** 2);
+    const maxE = Math.max(...eigs, 1.0);
+    let mHtml = "";
+    for (let m = 0; m < J; m++) {
+      const vec = Array.from({ length: J }, (_, j) => Math.cos(Math.PI * m * (j + 0.5) / J));
+      const maxV = Math.max(...vec.map(Math.abs), 1e-6);
+      const norm = vec.map(v => v / maxV);
+      const mu = eigs[m], ratio = mu / eigs[0], pct = Math.max(5, (mu / maxE) * 100);
+      const col = m === 0 ? "var(--cv-c1)" : (m <= 2 ? "var(--cv-c2)" : "var(--cv-warn)");
+      const pts = norm.map((v, j) => `${(10 + (j / (J - 1)) * 120).toFixed(1)},${(26 - v * 16).toFixed(1)}`).join(" ");
+      const dots = norm.map((v, j) => `<circle cx="${(10 + (j / (J - 1)) * 120).toFixed(1)}" cy="${(26 - v * 16).toFixed(1)}" r="2.4" fill="${col}"/>`).join("");
+      mHtml += `
+        <div class="cppo-mode-card">
+          <div style="display:flex;justify-content:space-between;font-weight:600;">
+            <span>Mode ${m + 1}</span>
+            <span class="cppo-mono" style="color:var(--cv-muted);">${ratio.toFixed(1)}&times;</span>
+          </div>
+          <div style="color:var(--cv-muted);font-size:12px;">${MODE_NAMES[m]}</div>
+          <svg viewBox="0 0 140 52" style="width:100%;height:46px;display:block;">
+            <line x1="6" y1="26" x2="134" y2="26" stroke="var(--cv-border)" stroke-dasharray="3 2"/>
+            <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2"/>
+            ${dots}
+          </svg>
+          <div class="cppo-mode-bar-bg"><div style="width:${pct.toFixed(1)}%;height:100%;background:${col};border-radius:99px;"></div></div>
+        </div>
+      `;
+    }
+    modesEl.innerHTML = mHtml;
+
+    const zigRatio = (eigs[J - 1] / eigs[0]).toFixed(1);
+    if (kap < 0.05) {
+      insightEl.innerHTML = "<strong>At &kappa; = 0 (Pure Ridge):</strong> All 8 modes cost 1.0&times;. The penalty cannot tell a smooth variance shift (Mode 1) apart from a noisy zigzag (Mode 8).";
+    } else {
+      insightEl.innerHTML = `<strong>At &kappa; = ${fmt(kap)}:</strong> Mode 1 (flat variance shift) still has positive Ridge cost <strong>1.00</strong> (keeping S full-rank so strict PO is reachable), while Mode 8 (zigzag) is penalized <strong>${zigRatio}&times; harder</strong>.`;
+    }
+  }
+
+  function svgY(el, clientY) {
+    const pt = el.createSVGPoint();
+    pt.x = 0; pt.y = clientY;
+    return pt.matrixTransform(el.getScreenCTM().inverse()).y;
+  }
+  svgS.addEventListener("pointerdown", e => {
+    if (e.target.dataset && e.target.dataset.rawidx !== undefined) {
+      dragIdx = +e.target.dataset.rawidx;
+      svgS.setPointerCapture(e.pointerId);
+    }
+  });
+  svgS.addEventListener("pointermove", e => {
+    if (dragIdx < 0) return;
+    const sy = svgY(svgS, e.clientY);
+    raw[dragIdx] = Math.max(-0.85, Math.min(0.85, 0.9 - ((sy - 32) / (245 - 32 - 28)) * 1.8));
+    render();
+  });
+  window.addEventListener("pointerup", () => { dragIdx = -1; });
+
+  root.querySelectorAll("[data-a2]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      raw = PRESETS[btn.dataset.a2].slice();
+      root.querySelectorAll("[data-a2]").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
+  });
+  slLam.addEventListener("input", render);
+  slKap.addEventListener("input", render);
+  document.getElementById("v2-ridge").addEventListener("click", () => { slKap.value = 0; render(); });
+  document.getElementById("v2-bal").addEventListener("click", () => { slKap.value = 47; render(); });
+  document.getElementById("v2-rough").addEventListener("click", () => { slKap.value = 100; render(); });
+  render();
+})();
+</script>
+```
+
+### Laplace-REML & Wood (2016) Unconditional Covariance in Practice
+
+When smoothing parameters $\lambda = e^\rho$ are estimated rather than fixed,
+`cppo` optimizes the Laplace-approximated restricted marginal likelihood:
+$$V_{\mathrm{REML}}(\rho) = \mathrm{nll}_{\mathrm{pen}}\big(\hat{\theta}(\rho), \rho\big) + \tfrac{1}{2}\log\big|H_{\mathrm{pen}}\big(\hat{\theta}(\rho), \rho\big)\big| - \tfrac{1}{2}\log\big|S_{\mathrm{total}}(\rho)\big|_+.$$
+
+Treating $\hat{\rho}$ as fixed underestimates variance. `cppo` therefore
+computes Wood's (2016) unconditional covariance matrix by combining the
+penalized inverse Hessian $V_{\mathrm{model}} = H_{\mathrm{pen}}^{-1}$, the
+implicit parameter-shift term $J_\theta V_\rho J_\theta^\top$, and the
+symmetric matrix-square-root derivative term $\partial R / \partial \rho$ (so
+unconditional variance stays strictly positive-definite even when $\hat{d} = 0$).
+
+```{r reml-vs-sap}
+library(cppo)
+
+set.seed(2026)
+n <- 320
+df <- data.frame(
+  trt = rbinom(n, 1, 0.5),
+  x0  = rnorm(n),
+  age = runif(n, 35, 80)
+)
+age_s <- (df$age - 55) / 15
+df$y  <- 135 - 5.5 * df$trt + 5.0 * df$x0 + 4.5 * plogis(2.2 * age_s) +
+  rnorm(n, 0, ifelse(df$trt == 1, 9.5, 13.0) + 2.2 * pmax(0, age_s))
+
+fit_reml <- cppo(y ~ trt + x0, non_po = ~ trt, data = df, cutoff = 130)
+fit_sap  <- cppo(y ~ trt + x0, non_po = ~ trt, data = df, cutoff = 130, non_po_sp = 2.0)
+
+# Compare model-based, Wood (2016) unconditional, and HC1 SEs on trt at cutoff=130
+round(c(
+  reml_model  = sqrt(vcov(fit_reml, type = "model")["trt", "trt"]),
+  reml_uncond = sqrt(vcov(fit_reml, type = "unconditional")["trt", "trt"]),
+  reml_HC1    = sqrt(vcov(fit_reml, type = "HC1")["trt", "trt"]),
+  sap_model   = sqrt(vcov(fit_sap,  type = "model")["trt", "trt"])
+), 4)
+```
+
+---
+
+## 2D Tensor-Product Non-PO Smooths (`non_po = ~ s(age)`)
+
+When a continuous covariate `age` appears inside `non_po = ~ s(age, k = 6)`,
+`cppo` builds a sum-to-zero constrained cubic B-spline basis $B_x(\text{age})$
+with $K = k - 1$ columns and places it into $Z$. The corresponding $K \cdot J$
+deviation block $d_{k,j}$ spans the 2D grid $(\text{outcome } y) \times (\text{covariate age})$
+and is governed by **two overlapping anisotropic Kronecker penalties** on the
+same parameter slice:
+$$S_B(\rho_y, \rho_x) = e^{\rho_y}\big(I_K \otimes S_y\big) + e^{\rho_x}\big(S_x \otimes I_J\big).$$
+
+Because both penalties act on the same contiguous slice of $\theta$, `cppo`'s
+Laplace-REML engine groups overlapping penalty slices into connected blocks and
+computes $\log |S_B(\rho_y, \rho_x)|_+$ directly from the positive eigenvalues
+of the combined block matrix—allowing smoothness along outcome $y$ and along
+covariate `age` to adapt independently.
+
+```{r tensor-2d}
+fit_1d  <- cppo(y ~ trt + x0 + s(age, k = 6), data = df, cutoff = 130, df = 6L)
+fit_lin <- cppo(y ~ trt + x0 + age, non_po = ~ age, data = df, cutoff = 130, df = 6L)
+fit_2d  <- cppo(
+  y ~ trt + x0 + s(age, k = 5),
+  non_po = ~ trt + s(age, k = 5),
+  data = df,
+  cutoff = 130,
+  df = 6L
+)
+
+# Estimated anisotropic smoothing parameters (main smooth + non-PO y & x penalties)
+round(fit_2d$lambdas, 3)
+
+data.frame(
+  Model  = c("1D s(age)", "Linear non_po = ~ age", "2D non_po = ~ trt + s(age)"),
+  EDF    = round(c(fit_1d$edf, fit_lin$edf, fit_2d$edf), 2),
+  LogLik = round(c(fit_1d$loglik, fit_lin$loglik, fit_2d$loglik), 2)
+)
+```
+
+### Interactive 3D Surface: 1D `s(age)` vs. `non_po = ~ age` vs. 2D `non_po = ~ s(age)`
+
+Switch between the three model families below, **drag the 3D surface to orbit**,
+and move the two cutting planes to inspect which slices are flat, linear, or
+curved.
+
+```{=html}
+<div class="cppo-viz" id="viz-act3">
+  <div class="cppo-viz-kicker">Interactive 3D Geometry &middot; 1D Smooth vs. 2D Tensor Product</div>
+  <div class="cppo-viz-title">What are the two dimensions in <code>non_po = ~ s(age)</code>?</div>
+  <p class="cppo-viz-sub">
+    Compare a bent ribbon (<code>y ~ trt + s(age)</code>), a twisted ruled fan (<code>non_po = ~ age</code>),
+    and a full 2D rubber landscape (<code>non_po = ~ s(age)</code>) with separate anisotropic penalties &lambda;<sub>y</sub> and &lambda;<sub>age</sub>.
+  </p>
+
+  <div class="cppo-grid-3" style="margin-bottom:12px;">
+    <button type="button" class="cppo-mod-card" data-mod="po_s">
+      <div style="font-size:12px;font-weight:700;color:var(--cv-c1);">CASE 1 &middot; 1D SMOOTH</div>
+      <div class="cppo-mono" style="font-size:13px;font-weight:700;margin:2px 0;">y ~ trt + s(age)</div>
+      <div style="font-size:12px;color:var(--cv-muted);">Curves along Age; dead flat along SBP (y).</div>
+    </button>
+    <button type="button" class="cppo-mod-card" data-mod="npo_lin">
+      <div style="font-size:12px;font-weight:700;color:var(--cv-c2);">CASE 2 &middot; 1D NON-PO</div>
+      <div class="cppo-mono" style="font-size:13px;font-weight:700;margin:2px 0;">non_po = ~ age</div>
+      <div style="font-size:12px;color:var(--cv-muted);">Curves along SBP (y); straight ruler along Age.</div>
+    </button>
+    <button type="button" class="cppo-mod-card active" data-mod="npo_2d">
+      <div style="font-size:12px;font-weight:700;color:var(--cv-warn);">CASE 3 &middot; 2D TENSOR</div>
+      <div class="cppo-mono" style="font-size:13px;font-weight:700;margin:2px 0;">non_po = ~ s(age)</div>
+      <div style="font-size:12px;color:var(--cv-muted);">Curves along BOTH SBP (y) and Age!</div>
+    </button>
+  </div>
+
+  <div class="cppo-grid-2-wide">
+    <div>
+      <div class="cppo-panel-head">
+        <strong>3D Effect Surface: &Delta;h(y, age)</strong>
+        <span>Drag to orbit &middot; <button type="button" id="v3-reset" class="cppo-btn" style="padding:2px 7px;">Reset</button></span>
+      </div>
+      <canvas id="v3-canvas" class="cppo-canvas" style="height:310px;"></canvas>
+      <div id="v3-story" class="cppo-note"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <div class="cppo-panel-head">
+          <strong style="color:var(--cv-c2);">Slice 1: along SBP (y)</strong>
+          <label class="cppo-slider-lbl" style="gap:5px;">
+            <span>Age=</span>
+            <input id="v3-age" type="range" min="30" max="85" value="68" style="width:76px;" />
+            <span id="v3-age-v" class="cppo-mono">68</span>
+          </label>
+        </div>
+        <svg id="v3-sy" viewBox="0 0 320 112" class="cppo-svg"></svg>
+      </div>
+      <div>
+        <div class="cppo-panel-head">
+          <strong style="color:var(--cv-c1);">Slice 2: along Age (x<sub>0</sub>)</strong>
+          <label class="cppo-slider-lbl" style="gap:5px;">
+            <span>SBP=</span>
+            <input id="v3-y" type="range" min="100" max="180" value="150" style="width:76px;" />
+            <span id="v3-y-v" class="cppo-mono">150</span>
+          </label>
+        </div>
+        <svg id="v3-sa" viewBox="0 0 320 112" class="cppo-svg"></svg>
+      </div>
+      <div>
+        <div class="cppo-panel-head">
+          <strong>Penalty Spring Mesh</strong>
+          <span id="v3-tag" class="cppo-mono">2 penalties (&lambda;<sub>y</sub>, &lambda;<sub>age</sub>)</span>
+        </div>
+        <svg id="v3-net" viewBox="0 0 320 98" class="cppo-svg"></svg>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function() {
+  let model = "npo_2d", yaw = -0.62, pitch = 0.46, dragging = false, lx = 0, ly = 0;
+  const root = document.getElementById("viz-act3");
+  const canvas = document.getElementById("v3-canvas");
+  const ctx = canvas.getContext("2d");
+  const slAge = document.getElementById("v3-age");
+  const slY = document.getElementById("v3-y");
+  const valAge = document.getElementById("v3-age-v");
+  const valY = document.getElementById("v3-y-v");
+  const svgSY = document.getElementById("v3-sy");
+  const svgSA = document.getElementById("v3-sa");
+  const svgNet = document.getElementById("v3-net");
+  const story = document.getElementById("v3-story");
+  const tag = document.getElementById("v3-tag");
+
+  function surfZ(u, v, mod) {
+    if (mod === "po_s") {
+      return -0.55 + 1.35 / (1 + Math.exp(-7 * (v - 0.55))) - 0.15 * Math.sin(Math.PI * v);
+    }
+    if (mod === "npo_lin") {
+      const slopeY = 0.25 + 1.15 / (1 + Math.exp(-8 * (u - 0.52)));
+      return (v - 0.5) * 1.45 * slopeY;
+    }
+    const base = -0.40 + 0.85 / (1 + Math.exp(-6.5 * (v - 0.5)));
+    const bulge = 0.95 * Math.exp(-((u - 0.72) ** 2) / 0.055) * Math.exp(-((v - 0.65) ** 2) / 0.075);
+    const dip = -0.45 * Math.exp(-((u - 0.25) ** 2) / 0.06) * Math.exp(-((v - 0.85) ** 2) / 0.08);
+    return base + bulge + dip;
+  }
+
+  function colors() {
+    const s = getComputedStyle(root);
+    const g = (k, fb) => s.getPropertyValue(k).trim() || fb;
+    return {
+      fg: g("--cv-fg", "#0f172a"),
+      muted: g("--cv-muted", "#475569"),
+      border: g("--cv-border", "#cbd5e1"),
+      c1: g("--cv-c1", "#2563eb"),
+      c2: g("--cv-c2", "#059669"),
+      warn: g("--cv-warn", "#d97706"),
+      bg: g("--cv-bg", "#ffffff")
+    };
+  }
+
+  function proj(x, y, z, cx, cy, sc) {
+    const cyw = Math.cos(yaw), syw = Math.sin(yaw);
+    const x1 = x * cyw - y * syw, y1 = x * syw + y * cyw;
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    return { px: cx + x1 * sc, py: cy - (y1 * sp + z * cp) * sc, depth: y1 * cp - z * sp };
+  }
+
+  function draw3D() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const W = Math.max(280, rect.width || 420), H = 310;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const C = colors();
+    const cx = W * 0.50, cy = H * 0.56, sc = Math.min(W, H) * 0.43;
+    const uS = (+slY.value - 100) / 80, vS = (+slAge.value - 30) / 55;
+    const zF = -0.85;
+
+    ctx.strokeStyle = C.border; ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
+    for (let i = 0; i <= 4; i++) {
+      const t = -1 + (i / 4) * 2;
+      let a = proj(t, -1, zF, cx, cy, sc), b = proj(t, 1, zF, cx, cy, sc);
+      ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
+      a = proj(-1, t, zF, cx, cy, sc); b = proj(1, t, zF, cx, cy, sc);
+      ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = C.muted; ctx.textAlign = "center";
+    const lY = proj(0, -1.24, zF, cx, cy, sc);
+    ctx.fillText("Outcome y: SBP (100 -> 180)", lY.px, lY.py);
+    const lA = proj(1.28, 0, zF, cx, cy, sc);
+    ctx.fillText("Age (30 -> 85)", lA.px, lA.py);
+
+    const N = 16, quads = [];
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        const u0 = i / N, u1 = (i + 1) / N, v0 = j / N, v1 = (j + 1) / N;
+        const pts = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) =>
+          proj(u * 2 - 1, v * 2 - 1, surfZ(u, v, model) * 0.72, cx, cy, sc)
+        );
+        const depth = (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) / 4;
+        quads.push({ pts, depth, zm: surfZ((u0 + u1) / 2, (v0 + v1) / 2, model) });
+      }
+    }
+    quads.sort((a, b) => a.depth - b.depth);
+    const sCol = model === "po_s" ? C.c1 : (model === "npo_lin" ? C.c2 : C.warn);
+    for (const q of quads) {
+      ctx.beginPath();
+      ctx.moveTo(q.pts[0].px, q.pts[0].py);
+      ctx.lineTo(q.pts[1].px, q.pts[1].py);
+      ctx.lineTo(q.pts[2].px, q.pts[2].py);
+      ctx.lineTo(q.pts[3].px, q.pts[3].py);
+      ctx.closePath();
+      ctx.fillStyle = sCol;
+      ctx.globalAlpha = Math.max(0.14, Math.min(0.46, 0.24 + q.zm * 0.16));
+      ctx.fill();
+      ctx.globalAlpha = 0.55; ctx.strokeStyle = sCol; ctx.lineWidth = 0.8; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.beginPath();
+    for (let k = 0; k <= 40; k++) {
+      const u = k / 40, p = proj(u * 2 - 1, vS * 2 - 1, surfZ(u, vS, model) * 0.72, cx, cy, sc);
+      if (k === 0) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py);
+    }
+    ctx.strokeStyle = C.c2; ctx.lineWidth = 3.2; ctx.stroke();
+
+    ctx.beginPath();
+    for (let k = 0; k <= 40; k++) {
+      const v = k / 40, p = proj(uS * 2 - 1, v * 2 - 1, surfZ(uS, v, model) * 0.72, cx, cy, sc);
+      if (k === 0) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py);
+    }
+    ctx.strokeStyle = C.c1; ctx.lineWidth = 3.2; ctx.stroke();
+
+    const pi = proj(uS * 2 - 1, vS * 2 - 1, surfZ(uS, vS, model) * 0.72, cx, cy, sc);
+    ctx.beginPath(); ctx.arc(pi.px, pi.py, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = C.fg; ctx.fill();
+    ctx.strokeStyle = C.bg; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  function drawSlices() {
+    valAge.textContent = slAge.value;
+    valY.textContent = slY.value;
+    const uS = (+slY.value - 100) / 80, vS = (+slAge.value - 30) / 55;
+    const W = 320, H = 112, pL = 32, pR = 14, pT = 16, pB = 22;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const yZ = z => pT + ((1.45 - Math.max(-0.95, Math.min(1.45, z))) / 2.4) * ph;
+    const y0 = yZ(0);
+
+    const ptsY = Array.from({ length: 49 }, (_, k) => `${(pL + (k / 48) * pw).toFixed(1)},${yZ(surfZ(k / 48, vS, model)).toFixed(1)}`).join(" ");
+    const dYx = (pL + uS * pw).toFixed(1), dYy = yZ(surfZ(uS, vS, model)).toFixed(1);
+    svgSY.innerHTML = `
+      <line x1="${pL}" y1="${y0.toFixed(1)}" x2="${W - pR}" y2="${y0.toFixed(1)}" stroke="var(--cv-border)" stroke-dasharray="4 3"/>
+      <text x="${pL - 5}" y="${y0 + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0</text>
+      <polyline points="${ptsY}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
+      <circle cx="${dYx}" cy="${dYy}" r="4.5" fill="var(--cv-fg)" stroke="var(--cv-bg)" stroke-width="1.5"/>
+      <text x="${pL + 4}" y="14" font-size="12" font-weight="600" fill="var(--cv-c2)">${model === "po_s" ? "FLAT (constant PO)" : "CURVED along SBP"}</text>
+      <text x="${pL}" y="${H - 5}" font-size="12" fill="var(--cv-muted)">100</text>
+      <text x="${pL + pw / 2}" y="${H - 5}" text-anchor="middle" font-size="12" fill="var(--cv-muted)">140</text>
+      <text x="${W - pR}" y="${H - 5}" text-anchor="end" font-size="12" fill="var(--cv-muted)">180</text>
+    `;
+
+    const ptsA = Array.from({ length: 49 }, (_, k) => `${(pL + (k / 48) * pw).toFixed(1)},${yZ(surfZ(uS, k / 48, model)).toFixed(1)}`).join(" ");
+    const dAx = (pL + vS * pw).toFixed(1), dAy = yZ(surfZ(uS, vS, model)).toFixed(1);
+    svgSA.innerHTML = `
+      <line x1="${pL}" y1="${y0.toFixed(1)}" x2="${W - pR}" y2="${y0.toFixed(1)}" stroke="var(--cv-border)" stroke-dasharray="4 3"/>
+      <text x="${pL - 5}" y="${y0 + 4}" text-anchor="end" font-size="12" fill="var(--cv-muted)">0</text>
+      <polyline points="${ptsA}" fill="none" stroke="var(--cv-c1)" stroke-width="2.6"/>
+      <circle cx="${dAx}" cy="${dAy}" r="4.5" fill="var(--cv-fg)" stroke="var(--cv-bg)" stroke-width="1.5"/>
+      <text x="${pL + 4}" y="14" font-size="12" font-weight="600" fill="var(--cv-c1)">${model === "npo_lin" ? "STRAIGHT (linear age)" : "CURVED along age"}</text>
+      <text x="${pL}" y="${H - 5}" font-size="12" fill="var(--cv-muted)">30</text>
+      <text x="${pL + pw / 2}" y="${H - 5}" text-anchor="middle" font-size="12" fill="var(--cv-muted)">58</text>
+      <text x="${W - pR}" y="${H - 5}" text-anchor="end" font-size="12" fill="var(--cv-muted)">85 yrs</text>
+    `;
+  }
+
+  function drawNet() {
+    let out = "";
+    if (model === "po_s") {
+      tag.innerHTML = "1 penalty (&lambda;<sub>age</sub>)";
+      const xs = Array.from({ length: 7 }, (_, i) => 36 + (i / 6) * 248);
+      for (let i = 0; i < 6; i++) out += `<line x1="${xs[i]}" y1="48" x2="${xs[i + 1]}" y2="48" stroke="var(--cv-c1)" stroke-width="2.4"/>`;
+      xs.forEach(x => out += `<circle cx="${x}" cy="48" r="5" fill="var(--cv-c1)" stroke="var(--cv-bg)" stroke-width="1.5"/>`);
+      out += `<text x="160" y="22" text-anchor="middle" font-size="12" fill="var(--cv-muted)">1D spline chain along Age (reused for every y)</text>`;
+      out += `<text x="160" y="84" text-anchor="middle" font-size="12" fill="var(--cv-c1)">Baseline Age (x0)</text>`;
+      story.innerHTML = "<strong>Case 1 — 1D Smooth (<code>y ~ trt + s(age)</code>):</strong> Age shifts the distribution nonlinearly, but Slice 1 (green) stays dead flat along SBP—strict PO for age.";
+    } else if (model === "npo_lin") {
+      tag.innerHTML = "1 penalty (&lambda;<sub>y</sub>)";
+      const xs = Array.from({ length: 8 }, (_, i) => 34 + (i / 7) * 252);
+      for (let i = 0; i < 7; i++) out += `<line x1="${xs[i]}" y1="48" x2="${xs[i + 1]}" y2="48" stroke="var(--cv-c2)" stroke-width="2.4"/>`;
+      xs.forEach(x => out += `<circle cx="${x}" cy="48" r="5" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.5"/>`);
+      out += `<text x="160" y="22" text-anchor="middle" font-size="12" fill="var(--cv-muted)">1D spline chain along SBP (linear in Age)</text>`;
+      out += `<text x="160" y="84" text-anchor="middle" font-size="12" fill="var(--cv-c2)">Outcome SBP (y)</text>`;
+      story.innerHTML = "<strong>Case 2 — Linear Non-PO (<code>non_po = ~ age</code>):</strong> Slice 1 bends along SBP so variance changes with age, while Slice 2 (blue) stays ruler-straight in Age.";
+    } else {
+      tag.innerHTML = "2 penalties (&lambda;<sub>y</sub>, &lambda;<sub>age</sub>)";
+      const cols = 8, rows = 5, x0 = 56, x1 = 290, y0 = 14, y1 = 72;
+      for (let r = 0; r < rows; r++) {
+        const y = y0 + (r / (rows - 1)) * (y1 - y0);
+        out += `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="var(--cv-c2)" stroke-opacity="0.7" stroke-width="1.6"/>`;
+      }
+      for (let c = 0; c < cols; c++) {
+        const x = x0 + (c / (cols - 1)) * (x1 - x0);
+        out += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y1}" stroke="var(--cv-c1)" stroke-opacity="0.7" stroke-width="1.6"/>`;
+      }
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = x0 + (c / (cols - 1)) * (x1 - x0);
+          const y = y0 + (r / (rows - 1)) * (y1 - y0);
+          out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="var(--cv-warn)"/>`;
+        }
+      }
+      out += `<text x="173" y="92" text-anchor="middle" font-size="12" fill="var(--cv-c2)">Outcome y (springs &lambda;<sub>y</sub>)</text>`;
+      out += `<text x="26" y="48" text-anchor="middle" font-size="12" fill="var(--cv-c1)">Age</text>`;
+      story.innerHTML = "<strong>Case 3 — 2D Tensor Product (<code>non_po = ~ s(age)</code>):</strong> Both slices bend simultaneously! Overlapping anisotropic penalties (&lambda;<sub>y</sub>, &lambda;<sub>age</sub>) smooth the 2D rubber sheet cleanly via connected-block Laplace-REML.";
+    }
+    svgNet.innerHTML = out;
+  }
+
+  function updateAll() { draw3D(); drawSlices(); drawNet(); }
+  root.querySelectorAll(".cppo-mod-card").forEach(btn => {
+    btn.addEventListener("click", () => {
+      model = btn.dataset.mod;
+      root.querySelectorAll(".cppo-mod-card").forEach(b => b.classList.toggle("active", b.dataset.mod === model));
+      updateAll();
+    });
+  });
+  slAge.addEventListener("input", () => { draw3D(); drawSlices(); });
+  slY.addEventListener("input", () => { draw3D(); drawSlices(); });
+  document.getElementById("v3-reset").addEventListener("click", () => { yaw = -0.62; pitch = 0.46; draw3D(); });
+  canvas.addEventListener("pointerdown", e => { dragging = true; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    yaw += (e.clientX - lx) * 0.01;
+    pitch = Math.max(0.12, Math.min(1.35, pitch + (e.clientY - ly) * 0.01));
+    lx = e.clientX; ly = e.clientY;
+    draw3D();
+  });
+  window.addEventListener("pointerup", () => { dragging = false; });
+  window.addEventListener("resize", draw3D);
+  updateAll();
+})();
+</script>
+```
