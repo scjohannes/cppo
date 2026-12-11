@@ -38,7 +38,7 @@
       <svg id="v2-springs" viewBox="0 0 460 245" class="cppo-svg"></svg>
     </div>
     <div>
-      <div class="cppo-panel-head"><strong>Implied log odds ratio at y</strong><span>dashed: unpenalized</span></div>
+      <div class="cppo-panel-head"><strong>Implied log odds ratio (Y &ge; y)</strong><span>dashed: unpenalized</span></div>
       <svg id="v2-lor" viewBox="0 0 320 245" class="cppo-svg"></svg>
     </div>
   </div>
@@ -60,12 +60,12 @@
   const sig = x => 1 / (1 + Math.exp(-x));
   const Ibasis = (y, j) => sig((y - centers[j]) / (width * 0.42));
   const IatC = Array.from({ length: J }, (_, j) => Ibasis(cCut, j));
-  const alpha0 = -0.35, betaAtC = 0.55;
+  const alpha0 = 0.35, betaAtC = -0.55;
 
   function hVal(y, dVec, isTrt) {
     let s = alpha0 + (isTrt ? betaAtC : 0);
     for (let j = 0; j < J; j++) {
-      s += Math.exp(isTrt ? dVec[j] : 0) * (Ibasis(y, j) - IatC[j]) * 0.95;
+      s -= Math.exp(isTrt ? dVec[j] : 0) * (Ibasis(y, j) - IatC[j]) * 0.95;
     }
     return s;
   }
@@ -199,16 +199,16 @@
     const WL = 320, HL = 245, pl = 38, pr = 14, pt = 32, pb = 28;
     const pwl = WL - pl - pr, phl = HL - pt - pb;
     const xY = y => pl + ((y - yMin) / (yMax - yMin)) * pwl;
-    const yL = v => pt + ((2.2 - Math.max(-1.2, Math.min(2.2, v))) / 3.4) * phl;
+    const yL = v => pt + ((1.2 - Math.max(-2.2, Math.min(1.2, v))) / 3.4) * phl;
     const ys = Array.from({ length: 75 }, (_, k) => yMin + (k / 74) * (yMax - yMin));
     const rawPts = ys.map(y => `${xY(y).toFixed(1)},${yL(hVal(y, raw, true) - hVal(y, raw, false)).toFixed(1)}`).join(" ");
     const fitPts = ys.map(y => `${xY(y).toFixed(1)},${yL(hVal(y, uHat, true) - hVal(y, uHat, false)).toFixed(1)}`).join(" ");
     let ml = `
       <line x1="${xY(cCut).toFixed(1)}" y1="${pt}" x2="${xY(cCut).toFixed(1)}" y2="${HL - pb}" stroke="var(--cv-border)" stroke-dasharray="3 3"/>
       <line x1="${pl}" y1="${yL(betaAtC).toFixed(1)}" x2="${WL - pr}" y2="${yL(betaAtC).toFixed(1)}" stroke="var(--cv-c3)" stroke-opacity="0.7" stroke-width="1.5" stroke-dasharray="5 3"/>
-      <text x="${pl - 5}" y="${yL(1.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">1.5</text>
       <text x="${pl - 5}" y="${yL(0.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0.5</text>
       <text x="${pl - 5}" y="${yL(-0.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">-0.5</text>
+      <text x="${pl - 5}" y="${yL(-1.5) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">-1.5</text>
       <polyline points="${rawPts}" fill="none" stroke="var(--cv-muted)" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="3 3"/>
       <polyline points="${fitPts}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
       <circle cx="${xY(cCut).toFixed(1)}" cy="${yL(betaAtC).toFixed(1)}" r="4.2" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.5"/>

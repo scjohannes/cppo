@@ -30,12 +30,12 @@ ordinal models. The full technical specification is in
 `cppo()` fits a cumulative logit model to a continuous outcome,
 
 $$
-\operatorname{logit} P(Y \le y \mid x) = \alpha(y) - x^\top\beta,
+\operatorname{logit} P(Y \ge y \mid x) = \alpha(y) + x^\top\beta,
 $$
 
-or equivalently $\operatorname{logit} P(Y \ge y \mid x) = -\alpha(y) + x^\top\beta$, matching `rms::orm()`. It has two parts:
+matching the sign convention of `rms::orm()` and `MASS::polr()` (so $P(Y \le y \mid x) = 1 - P(Y \ge y \mid x)$). It has two parts:
 
-- **$\alpha(y)$ describes the shape of the outcome distribution.** It can be any smooth increasing function,
+- **$\alpha(y)$ describes the shape of the outcome distribution.** It can be any smooth decreasing function,
   so the outcome may be skewed or have long tails. `cppo` represents it by a monotone spline. There are
   other ways, and [the next section](#why-a-spline) explains the choice.
 - **$\beta$ describes the effects of treatment and covariates**, as log odds ratios. By default they are the
@@ -55,10 +55,10 @@ You do not need a spline to analyze a continuous outcome with a cumulative logit
 model as
 
 $$
-\alpha(Y) = x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
+-\alpha(Y) = x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
 $$
 
-It is a linear model for a *transformed* outcome, and $\alpha$ is the transformation. The question is how much
+It is a linear model for a *transformed* outcome, where $-\alpha$ is an increasing transformation (so $\alpha$ decreases with $y$). The question is how much
 we want to assume about it.
 
 ### The alternatives
@@ -66,11 +66,11 @@ we want to assume about it.
 **A few categories** with one intercept each, as in `rms::orm()` or `MASS::polr()`. This makes no assumption about the
 shape. It loses some information, the categories are arbitrary, and you only get probabilities at their limits.
 
-**One intercept for every distinct value**, as in `rms::orm()`. $\alpha$ is then a step function that
-jumps at each observed value (Liu and colleagues 2017). Nothing is assumed about the shape, no information is lost, and
+**One intercept for every distinct value**, as in `rms::orm()`. $\alpha$ is then a decreasing step function that
+jumps down at each observed value (Liu and colleagues 2017). Nothing is assumed about the shape, no information is lost, and
 the estimated odds ratio does not change if you transform the outcome. The price is hundreds of parameters.
 
-**A monotone spline**, as in `cppo`. $\alpha$ is a smooth increasing curve with a handful of parameters, 8 by default and
+**A monotone spline**, as in `cppo`. $\alpha$ is a smooth decreasing curve with a handful of parameters, 8 by default and
 an intercept. It adapts to the shape of the distribution, with no need to pick a transformation.
 
 Here are all three for the urine albumin of the example trial, which is very skewed and has detection limits. The
@@ -109,15 +109,15 @@ a_spline <- alpha_row("Monotone spline", length(coef(a_fit)) - 2, coef(a_fit)[["
 raw <- tapply(y_rank <= 30, d$arm, mean)
 ```
 
-```{r alpha-figure, echo = FALSE, fig.height = 4, eval = knitr::opts_chunk$get("eval") && exists("a_orm"), fig.alt = "Estimated alpha of y for urine albumin from 5 to 150. The step function with one intercept per value rises steeply at first and then flattens. The spline follows it closely."}
+```{r alpha-figure, echo = FALSE, fig.height = 4, eval = knitr::opts_chunk$get("eval") && exists("a_orm"), fig.alt = "Estimated alpha of y for urine albumin from 5 to 150. The step function with one intercept per value falls steeply at first and then flattens. The spline follows it closely."}
 x0 <- mean(d$baseline)
 gy <- seq(5.05, 150, by = 0.1)
 yu <- sort(unique(y_rank))
 bo <- coef(a_orm$m)
 ty <- c("One intercept per value", "Monotone spline")
 al <- rbind(
-  data.frame(y = gy, a = -(bo[findInterval(gy, yu)] + bo["baseline"] * x0), m = ty[1]),
-  data.frame(y = gy, a = qlogis(as.vector(predict(a_fit, newdata = data.frame(arm = "control", baseline = x0), cutoff = gy))),
+  data.frame(y = gy, a = bo[findInterval(gy, yu)] + bo["baseline"] * x0, m = ty[1]),
+  data.frame(y = gy, a = qlogis(as.vector(predict(a_fit, newdata = data.frame(arm = "control", baseline = x0), type = "survival", cutoff = gy))),
     m = ty[2])
 )
 al$m <- factor(al$m, ty)
@@ -126,7 +126,7 @@ ggplot2::ggplot(al, ggplot2::aes(y, a, color = m, linewidth = m)) +
   ggplot2::geom_line() +
   ggplot2::scale_color_manual(values = setNames(c("#aaaaaa", "#257de0"), ty), name = NULL) +
   ggplot2::scale_linewidth_manual(values = setNames(c(2, 0.8), ty), name = NULL) +
-  ggplot2::labs(x = "Urine albumin", y = "Log odds of this value or lower",
+  ggplot2::labs(x = "Urine albumin", y = "Log odds of this value or higher",
     subtitle = "Control arm, average baseline. Dashed line: the target.")
 ```
 
@@ -156,9 +156,9 @@ logistic regression would be gone. We want a *smooth* curve, pulled toward a con
 with one deviation per distinct value. The spline needs about ten. In `cppo`, the same spline functions that describe
 $\alpha(y)$ also describe how the effect departs from a constant, and the penalty acts on their coefficients.
 
-**Valid probabilities.** Once effects vary, $\alpha(y) - x^\top\beta(y)$ has to increase in $y$ for every patient.
-Otherwise the model claims that fewer patients are below 8 than below 7. If varying effects are simply added to separate
-intercepts, nothing prevents this. The spline is built from increasing functions with positive weights,
+**Valid probabilities.** Once effects vary, $\alpha(y) + x^\top\beta(y)$ has to decrease in $y$ for every patient.
+Otherwise the model claims that more patients are above 8 than above 7 (equivalently, fewer are below 8 than below 7). If varying effects are simply added to separate
+intercepts, nothing prevents this. The spline is built from increasing functions subtracted with positive weights,
 so it cannot happen. [The parameterization in pictures](parameterization.html) shows how this works.
 
 **A density.** A smooth distribution function has a derivative. Exact values contribute their density to the likelihood, and censored

@@ -1,0 +1,109 @@
+<div class="cppo-viz" id="viz-curves">
+  <div class="cppo-viz-title">What does each method find?</div>
+  <p class="cppo-viz-sub">
+    The odds ratio of drug versus control at every cutoff, as each method estimates it. Dashed: the truth. Thick: the
+    average over all simulated trials (on the log scale). Thin: individual trials.
+  </p>
+  <div class="cppo-viz-row">
+    <div class="cppo-btn-group" id="vc-scen" role="group" aria-label="Scenario"></div>
+    <div class="cppo-btn-group" id="vc-n" role="group" aria-label="Patients per trial"></div>
+  </div>
+  <div class="cppo-viz-row">
+    <div class="cppo-btn-group" id="vc-meth" role="group" aria-label="Method"></div>
+  </div>
+  <svg id="vc-plot" viewBox="0 0 640 360" class="cppo-svg" role="img" aria-label="Estimated odds ratio curves"></svg>
+  <div class="cppo-note" id="vc-note" aria-live="polite"></div>
+</div>
+<script>
+(function() {
+  const D = window.cppoSimCurves;
+  if (!D) return;
+  const el = id => document.getElementById(id);
+  const scenarios = [
+    ["po", "A. Constant"], ["increasing", "B. Grows"], ["tail", "C. Harm in severe cases"],
+    ["null_spread", "D. None at the target"], ["fading", "E. Fades"], ["sharp_null", "F. None at all"]
+  ];
+  const methods = [
+    ["glm", "Logistic regression"], ["po", "One odds ratio"], ["po_window", "One odds ratio, window"],
+    ["npo_reml", "non_po"], ["npo_fixed", "non_po, fixed penalty"], ["npo_window", "non_po, window"]
+  ];
+  const state = { scen: "increasing", meth: "npo_reml", n: "500" };
+
+  function buttons(host, items, key) {
+    items.forEach(([v, label]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "cppo-btn";
+      b.textContent = label;
+      b.dataset.v = v;
+      b.addEventListener("click", () => { state[key] = v; render(); });
+      el(host).appendChild(b);
+    });
+  }
+  buttons("vc-scen", scenarios, "scen");
+  buttons("vc-meth", methods, "meth");
+  buttons("vc-n", [["200", "200 patients"], ["500", "500 patients"]], "n");
+
+  const W = 640, H = 360, L = 50, R = 14, T = 14, B = 38;
+  const xmin = 5.5, xmax = 10, ymin = Math.log(0.125), ymax = Math.log(16);
+  const X = x => L + (x - xmin) / (xmax - xmin) * (W - L - R);
+  const Y = v => T + (ymax - v) / (ymax - ymin) * (H - T - B);
+
+  // polyline segments, broken where values are missing
+  function path(xs, ys, ok) {
+    let d = "", pen = false;
+    xs.forEach((x, i) => {
+      const y = ys[i];
+      if (y === null || !isFinite(y) || (ok && !ok[i])) { pen = false; return; }
+      d += (pen ? "L" : "M") + X(x).toFixed(1) + "," + Y(Math.max(ymin - 1, Math.min(ymax + 1, y))).toFixed(1);
+      pen = true;
+    });
+    return d;
+  }
+  const fmt = v => v >= 10 ? v.toFixed(0) : v.toFixed(v >= 1 ? 1 : 2);
+
+  function render() {
+    document.querySelectorAll("#viz-curves .cppo-btn").forEach(b => {
+      const host = b.parentElement.id;
+      b.classList.toggle("active", host === "vc-meth" ? b.dataset.v === state.meth :
+        host === "vc-n" ? b.dataset.v === state.n : b.dataset.v === state.scen);
+    });
+    const cell = D.cells[state.scen + "_" + state.n][state.meth];
+    const truth = D.truth[state.scen];
+    let s = `<defs><clipPath id="vc-clip"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath></defs>`;
+    [0.125, 0.25, 0.5, 1, 2, 4, 8, 16].forEach(v => {
+      const y = Y(Math.log(v));
+      s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--cv-border)" stroke-width="${v === 1 ? 1.4 : 0.5}"/>`;
+      s += `<text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">${v}</text>`;
+    });
+    [6, 7, 8, 9, 10].forEach(x => {
+      s += `<text x="${X(x)}" y="${H - B + 16}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">${x}</text>`;
+    });
+    s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="11" fill="var(--cv-muted)">Cutoff</text>`;
+    s += `<text transform="translate(12,${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" font-size="11" fill="var(--cv-muted)">Odds ratio</text>`;
+    s += `<line x1="${X(7)}" x2="${X(7)}" y1="${T}" y2="${H - B}" stroke="var(--cv-muted)" stroke-dasharray="4 3"/>`;
+    if (state.meth.endsWith("window")) {
+      s += `<rect x="${X(6.5)}" y="${T}" width="${X(8) - X(6.5)}" height="${H - T - B}" fill="var(--cv-accent-bg)" opacity="0.6"/>`;
+    }
+    s += `<g clip-path="url(#vc-clip)">`;
+    cell.trials.forEach(tr => {
+      s += `<path d="${path(D.cutoffs, tr)}" fill="none" stroke="var(--cv-c1)" stroke-width="0.7" opacity="0.35"/>`;
+    });
+    s += `<path d="${path(D.tcut, truth)}" fill="none" stroke="var(--cv-fg)" stroke-width="2.2" stroke-dasharray="7 4"/>`;
+    const ok = cell.avail.map(a => a >= 0.9);
+    s += `<path d="${path(D.cutoffs, cell.mean, ok)}" fill="none" stroke="var(--cv-c1)" stroke-width="3.6" stroke-linejoin="round"/>`;
+    s += `</g>`;
+    el("vc-plot").innerHTML = s;
+
+    const i7 = D.cutoffs.indexOf(7), t7 = D.tcut.reduce((b, x, i) => Math.abs(x - 7) < Math.abs(D.tcut[b] - 7) ? i : b, 0);
+    const est = cell.mean[i7], tru = Math.exp(truth[t7]);
+    let note = `<strong>At the target:</strong> true odds ratio ${fmt(tru)}, average estimate ${est === null ? "none" : fmt(Math.exp(est))}. `;
+    note += `Thin lines: ${cell.trials.length} of ${D.B.toLocaleString("en-US")} trials.`;
+    if (state.meth === "glm") note += " A separate logistic regression at each cutoff. The average is drawn where at least 90% of trials gave an estimate.";
+    if (state.meth.endsWith("window")) note += " Shaded: the window. Outside it, the model gives no odds ratio.";
+    el("vc-note").innerHTML = note;
+    el("vc-plot").setAttribute("aria-label", `Scenario ${state.scen}, method ${state.meth}, ${state.n} patients: estimated odds ratio curves against the truth.`);
+  }
+  render();
+})();
+</script>

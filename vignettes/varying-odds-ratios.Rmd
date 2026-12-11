@@ -12,6 +12,13 @@ vignette: >
 
 ```{r setup, include = FALSE}
 source("_common.R")
+# True values, known because the data are simulated (data-raw/diabetes-truth.R, ?diabetes_trial)
+truth <- readRDS("diabetes-truth.rds")
+true_rd <- c(hba1c = 0.128, glucose = 0.120)
+true_or_line <- if (has_pkgs) {
+  ggplot2::geom_line(data = truth$glucose_or, ggplot2::aes(cutoff, or), inherit.aes = FALSE,
+    linetype = "22", color = "#222222", linewidth = 0.8)
+}
 ```
 
 By default, `cppo` describes a treatment effect with one odds ratio that applies at
@@ -33,9 +40,10 @@ library(marginaleffects)
 library(ggplot2)
 ```
 
-```{r ecdf, echo = FALSE, fig.height = 3.8, fig.alt = "Observed percentage of patients at or below each fasting glucose cutoff, by arm. The two curves coincide below about 6.2 mmol/L and separate more and more above it, with the drug curve higher."}
+```{r ecdf, echo = FALSE, fig.height = 3.8, fig.alt = "Observed percentage of patients at or below each fasting glucose cutoff, by arm, with the true curves as dashed lines. The two curves coincide below about 6.2 mmol/L and separate more and more above it, with the drug curve higher. The observed curves follow the true ones closely."}
 ggplot(diabetes_trial, aes(glucose, color = arm)) +
   geom_vline(xintercept = 7, linetype = 2, color = "#555555") +
+  geom_line(data = truth$glucose_cdf, aes(glucose, share, color = arm), linetype = "22", linewidth = 0.6) +
   stat_ecdf(linewidth = 0.9) +
   annotate("text", x = c(7.6, 9.6), y = c(0.75, 0.6), label = c("drug", "control"),
     color = "#444444", size = 3.7) +
@@ -43,7 +51,8 @@ ggplot(diabetes_trial, aes(glucose, color = arm)) +
   scale_color_manual(values = arm_colors, guide = "none") +
   scale_y_continuous(labels = function(x) paste0(100 * x, "%")) +
   coord_cartesian(xlim = c(4.5, 15)) +
-  labs(x = "Cutoff (fasting glucose, mmol/L)", y = "Patients at or below the cutoff")
+  labs(x = "Cutoff (fasting glucose, mmol/L)", y = "Patients at or below the cutoff",
+    subtitle = "Solid: observed. Dashed: the truth.")
 ```
 
 The gap is small at low cutoffs and wide at high ones. We simulated the drug to lower high glucose and to
@@ -100,7 +109,7 @@ or_by_cutoff <- function(outcome, cutoffs, data) {
 ors <- or_by_cutoff("glucose", c(6, 6.5, 7, 8, 9, 10), diabetes_trial)
 ```
 
-```{r check-plot, fig.height = 3.4, fig.alt = "Odds ratios for drug versus control from logistic regressions at six glucose cutoffs. They rise steadily from around 1 at the lowest cutoffs to about 6 at a cutoff of 10. The single cppo odds ratio is a horizontal line that passes above the points on the left and below those on the right."}
+```{r check-plot-code, eval = FALSE}
 p_or <- ggplot(ors, aes(cutoff, or)) +
   geom_pointrange(aes(ymin = low, ymax = high)) +
   scale_y_log10(breaks = c(0.5, 1, 2, 5, 10)) +
@@ -109,6 +118,25 @@ p_or +
   geom_hline(yintercept = exp(-coef(fit_po)["armdrug"]), color = "#257de0", linewidth = 1) +
   labs(subtitle = "Points: separate logistic regressions. Line: cppo with one odds ratio.")
 ```
+
+```{r check-plot, echo = FALSE, fig.height = 3.4, fig.alt = "Odds ratios for drug versus control from logistic regressions at six glucose cutoffs. They rise steadily from around 1 at the lowest cutoffs to about 6 at a cutoff of 10. The single cppo odds ratio is a horizontal line that passes above the points on the left and below those on the right. A dashed line shows the true odds ratio: 1 up to 6.2, then rising to about 5 at 10. The points scatter around it."}
+p_or <- ggplot(ors, aes(cutoff, or)) +
+  true_or_line +
+  geom_pointrange(aes(ymin = low, ymax = high)) +
+  scale_y_log10(breaks = c(0.5, 1, 2, 5, 10)) +
+  labs(x = "Cutoff (fasting glucose, mmol/L)", y = "Odds ratio, drug vs control")
+p_or +
+  geom_hline(yintercept = exp(-coef(fit_po)["armdrug"]), color = "#257de0", linewidth = 1) +
+  labs(subtitle = "Points: separate logistic regressions. Blue: cppo with one odds ratio. Dashed: the truth.")
+```
+
+```{r true-or-numbers, include = FALSE}
+true_or_at <- function(k) truth$glucose_or$or[which.min(abs(truth$glucose_or$cutoff - k))]
+```
+
+The dashed line is the true odds ratio, which we know because the data are simulated. The drug leaves glucose
+below 6.2 alone and shrinks the distance above 6.2 by 38%. So the true odds ratio is 1 up to 6.2, and from there it
+rises, to `r sprintf("%.1f", true_or_at(7))` at the target and `r sprintf("%.1f", true_or_at(10))` at 10 mmol/L.
 
 On the HbA1c outcome, the points scattered around the line. Here they climb. Look for a
 trend rather than for single points off the line: neighboring points are based on mostly
@@ -145,7 +173,7 @@ Keep the variable in the main formula as well. `non_po` adds flexibility on top 
 You can draw the odds ratio the model has learned. Predict the chance of being below
 each cutoff for two otherwise identical patients, and compare the odds:
 
-```{r or-curve, fig.height = 3.6, fig.alt = "The odds ratio fitted by cppo with non_po, as a curve over glucose cutoffs. It rises smoothly from about 1.5 near 6 mmol/L to about 5 near 10, close to the points from the separate logistic regressions."}
+```{r or-curve, fig.height = 3.6, fig.show = "hide"}
 grid <- seq(5.8, 10.2, by = 0.05)
 two <- data.frame(arm = c("control", "drug"), baseline = 8)
 log_odds <- qlogis(predict(fit_npo, newdata = two, cutoff = grid))
@@ -155,13 +183,20 @@ curve <- data.frame(cutoff = grid, or = exp(log_odds[2, ] - log_odds[1, ]))
 p_or + geom_line(data = curve, color = "#257de0", linewidth = 1)
 ```
 
+```{r or-curve-figure, echo = FALSE, fig.height = 3.6, fig.alt = "The odds ratio fitted by cppo with non_po, as a curve over glucose cutoffs. It rises smoothly from about 1.5 near 6 mmol/L to about 5 near 10, close to the points from the separate logistic regressions and close to the dashed true curve."}
+p_or + geom_line(data = curve, color = "#257de0", linewidth = 1) +
+  labs(subtitle = "Points: separate logistic regressions. Blue: cppo with non_po. Dashed: the truth.")
+```
+
 ```{r curve-check, include = FALSE}
 or_at <- function(k) curve$or[which.min(abs(curve$cutoff - k))]
 ```
 
 The curve follows the trend in the points without chasing each one. It puts the odds
 ratio at `r sprintf("%.1f", or_at(7))` at the target and at `r sprintf("%.1f", or_at(10))`
-at 10 mmol/L.
+at 10 mmol/L, where the true values are `r sprintf("%.1f", true_or_at(7))` and `r sprintf("%.1f", true_or_at(10))`.
+Below 6.2, it does not quite come down to the true value of 1. The penalty pulls the curve toward a single odds ratio,
+and with few patients below 6.2 there is little to pull against.
 
 ### How flexible is it?
 
@@ -202,16 +237,50 @@ The second approach is to ignore what happens far away. A `window` keeps exact v
 inside a range around the target. Beyond it, the model only uses the fact that a patient
 was below or above the range.
 
+### What the model sees
+
 It helps when the trouble is confined to a tail. To show this, go back to HbA1c, where
 one odds ratio works well, and spoil it. Suppose the drug had badly harmed the sickest
 patients, adding 3 points to every HbA1c above 8 in the drug arm. Nobody crosses the
 target of 7.0 because of this, so the effect *at the target* is untouched.
 
-```{r tail}
+```{r tail-data}
 spoiled <- diabetes_trial
 harmed <- spoiled$arm == "drug" & spoiled$hba1c > 8
 spoiled$hba1c[harmed] <- spoiled$hba1c[harmed] + 3
+```
 
+Here is every patient, before and after, as the model sees them with and without a window from 6 to 8:
+
+```{r window-strip, echo = FALSE, fig.height = 4.6, fig.alt = "Dot plots of HbA1c by arm in four panels: original and spoiled data, each with exact values and with a window from 6 to 8. In the spoiled data the drug patients above 8 move far to the right, up to about 15. With the window, all patients above 8 are stacked at the right edge of the shaded window and all patients below 6 at its left edge, so the original and spoiled data look the same."}
+strip <- function(data, label) {
+  rbind(
+    data.frame(data = label, view = "Exact values", arm = data$arm, y = data$hba1c,
+      inside = TRUE),
+    data.frame(data = label, view = "Window from 6 to 8", arm = data$arm,
+      y = pmin(pmax(data$hba1c, 5.8), 8.2), inside = data$hba1c >= 6 & data$hba1c <= 8)
+  )
+}
+st <- rbind(strip(diabetes_trial, "Original"), strip(spoiled, "Tail spoiled"))
+st$data <- factor(st$data, c("Original", "Tail spoiled"))
+set.seed(3)
+st$jit <- as.numeric(st$arm) + runif(nrow(st), -0.3, 0.3)
+st$col <- ifelse(st$inside, as.character(st$arm), "outside")
+ggplot(st, aes(y, jit, color = col)) +
+  annotate("rect", xmin = 6, xmax = 8, ymin = -Inf, ymax = Inf, fill = "#eef3fb") +
+  geom_vline(xintercept = 7, linetype = 2, color = "#555555") +
+  geom_point(size = 0.9, alpha = 0.7) +
+  facet_grid(data ~ view) +
+  scale_color_manual(values = c(arm_colors, outside = "#9a9a9a"), guide = "none") +
+  scale_y_continuous(breaks = 1:2, labels = c("Control", "Drug")) +
+  labs(x = "HbA1c (%)", y = NULL,
+    subtitle = "Shaded: the window. Gray: outside it, where only 'below 6' or 'above 8' is used.")
+```
+
+With exact values, the harm is plain to see. With the window, every patient above 8 sits at the edge,
+and the two data sets look alike. The estimates agree with this:
+
+```{r tail}
 rd <- function(data, ...) {
   fit <- cppo(hba1c ~ arm + baseline, data = data, cutoff = 7, ...)
   avg_comparisons(fit, variables = "arm")$estimate
@@ -226,23 +295,96 @@ data.frame(
 
 The default model is thrown off by something that happened far from the target. The
 model with a window does not move at all, because a patient above 8 counts as "above 8"
-whether the value is 9 or 12.
+whether the value is 9 or 12. The true difference is `r pp(true_rd[["hba1c"]])` points.
 
 **That is right for the question about the target, and only for that.** Harm in the sickest patients is a
 finding in itself. Always look at the whole distribution in each arm, and report what you see.
 
-A window has limits:
+### Where the window ends matters
 
-- **It does not help if the odds ratio changes inside the window.** For glucose it
-  changes right through the target, and a window of 6 to 8 still gives
-  `r pp(avg_comparisons(cppo(glucose ~ arm + baseline, data = diabetes_trial, cutoff = 7, window = c(6, 8)), variables = "arm")$estimate)`
-  points. That calls for `non_po`.
+The window protects only against what happens outside it. Here the lower end stays at 6 and the upper end moves
+from 7.5 to 10:
+
+```{r window-sweep, echo = FALSE, fig.height = 3.8, fig.alt = "Estimated risk difference with 95 percent confidence interval against the upper end of the window, for the original and the spoiled data. For the original data the estimates stay between 13.6 and 14.1 points. For the spoiled data they are the same while the window ends at 8 or lower, then fall to about 9 points as the window reaches 10, close to the 8.5 points without a window. A dashed line marks the truth at 12.8 points."}
+sweep <- function(data, label) {
+  ends <- c(seq(7.5, 10, by = 0.5), 11)
+  do.call(rbind, lapply(ends, function(u) {
+    win <- if (u > 10) NULL else c(6, u)
+    a <- avg_comparisons(cppo(hba1c ~ arm + baseline, data = data, cutoff = 7, window = win),
+      variables = "arm")
+    data.frame(data = label, end = u, est = a$estimate, low = a$conf.low, high = a$conf.high)
+  }))
+}
+sw <- rbind(sweep(diabetes_trial, "Original"), sweep(spoiled, "Tail spoiled"))
+sw$end <- sw$end + ifelse(sw$data == "Original", -0.06, 0.06)
+ggplot(sw, aes(end, 100 * est, color = data)) +
+  annotate("rect", xmin = 8, xmax = Inf, ymin = -Inf, ymax = Inf, fill = "#fbeeee") +
+  annotate("text", x = 8.08, y = 23.5, label = "harmed range", hjust = 0, size = 3.3, color = "#8a2a2a") +
+  geom_hline(yintercept = 100 * true_rd[["hba1c"]], linetype = "22", color = "#222222") +
+  geom_pointrange(aes(ymin = 100 * low, ymax = 100 * high), size = 0.35) +
+  scale_x_continuous(breaks = c(seq(7.5, 10, by = 0.5), 11), labels = c(seq(7.5, 10, by = 0.5), "none")) +
+  scale_color_manual(values = c(Original = "#777777", "Tail spoiled" = "#c81e1e")) +
+  labs(x = "Upper end of the window (lower end: 6)", y = "Difference (points)",
+    subtitle = "Dashed: the true difference.")
+```
+
+While the window ends at 8 or lower, the harm does not reach the model. Once the window reaches into the harmed
+range, the estimate slides toward the one without a window. So the window has to end before the trouble starts.
+You cannot know where that is from the data at hand, which is why the window has to be chosen in advance, on
+clinical grounds.
+
+### A window cannot fix a change at the target
+
+For glucose, the odds ratio changes right through the target. A narrower window reduces the problem only slowly,
+and makes the estimate less precise:
+
+```{r window-glucose, echo = FALSE, fig.height = 3.6, fig.alt = "Estimated risk difference for glucose with 95 percent confidence intervals, for four windows from none to 6.5 to 7.5, with one odds ratio and with non_po. With one odds ratio, the estimate falls from 18 to 15 points as the window narrows, still above the truth of 12. With non_po it stays near 14 points. The intervals widen as the window narrows."}
+wins <- list("none" = NULL, "5.5 to 9" = c(5.5, 9), "6 to 8" = c(6, 8), "6.5 to 7.5" = c(6.5, 7.5))
+wg <- do.call(rbind, lapply(names(wins), function(w) {
+  do.call(rbind, lapply(c("One odds ratio", "non_po"), function(m) {
+    fit <- if (m == "non_po") {
+      cppo(glucose ~ arm + baseline, non_po = ~arm, data = diabetes_trial, cutoff = 7, window = wins[[w]])
+    } else {
+      cppo(glucose ~ arm + baseline, data = diabetes_trial, cutoff = 7, window = wins[[w]])
+    }
+    a <- avg_comparisons(fit, variables = "arm")
+    inside <- if (is.null(wins[[w]])) 1 else
+      mean(diabetes_trial$glucose >= wins[[w]][1] & diabetes_trial$glucose <= wins[[w]][2])
+    data.frame(window = sprintf("%s\n(%.0f%% inside)", w, 100 * inside), model = m,
+      est = a$estimate, se = a$std.error, low = a$conf.low, high = a$conf.high)
+  }))
+}))
+wg$window <- factor(wg$window, unique(wg$window))
+ggplot(wg, aes(window, 100 * est, color = model)) +
+  geom_hline(yintercept = 100 * true_rd[["glucose"]], linetype = "22", color = "#222222") +
+  geom_pointrange(aes(ymin = 100 * low, ymax = 100 * high), position = position_dodge(width = 0.4), size = 0.35) +
+  scale_color_manual(values = c("One odds ratio" = "#777777", non_po = "#257de0")) +
+  labs(x = "Window", y = "Difference (points)", subtitle = "Dashed: the true difference.")
+```
+
+```{r window-glucose-numbers, include = FALSE}
+wv <- function(w, m, what) wg[[what]][as.integer(wg$window) == w & wg$model == m]
+```
+
+With one odds ratio, the estimate falls from `r pp(wv(1, "One odds ratio", "est"))` to
+`r pp(wv(4, "One odds ratio", "est"))` points as the window narrows, still above the true `r pp(true_rd[["glucose"]])`. Its
+standard error rises from `r pp(wv(1, "One odds ratio", "se"))` to `r pp(wv(4, "One odds ratio", "se"))` points.
+With `non_po`, the estimate stays between `r pp(min(wg$est[wg$model == "non_po"]))` and
+`r pp(max(wg$est[wg$model == "non_po"]))` points with any of these windows.
+
+### What else to know
+
 - **It costs precision**, because exact values outside the window are no longer used.
-- **It cannot answer questions about cutoffs outside the window.** These
-  return `NA`, and means are not available.
+- **It cannot answer questions about cutoffs outside the window.** These return `NA`, with a warning, and means are
+  not available:
 
-Choose the window on clinical grounds and wide enough to hold a good share of the
-patients, say half or more. You can combine it with `non_po`.
+```{r window-na}
+fit_win <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7, window = c(6, 8))
+predict(fit_win, newdata = diabetes_trial[1, ], cutoff = c(6.5, 7, 9))
+```
+
+- **Choose the window on clinical grounds** and wide enough to hold a good share of the patients, say half or more.
+- **You can combine it with `non_po`**, for trouble both near and far from the target.
 
 ## Which one should I use?
 

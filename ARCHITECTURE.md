@@ -65,15 +65,16 @@ cppo_control(
 
 ### Reverse-Coded PO Sign Convention & Monotone Link
 The continuous partial proportional odds model follows the `rms::orm` reverse-coded proportional odds convention, parameterizing the conditional exceedance (survival) probability as:
-$$S(y \mid x, z) = P(Y \ge y \mid x, z) = \operatorname{expit}\!\big(g(y \mid x, z)\big), \qquad g(y \mid x, z) = x_{\text{lp}}^\top \beta - \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y),$$
+$$S(y \mid x, z) = P(Y \ge y \mid x, z) = \operatorname{expit}\!\big(H(y \mid x, z)\big), \qquad H(y \mid x, z) = x_{\text{lp}}^\top \beta - \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y),$$
 with positive spline weights $w_j(z) = \exp\!\left(\eta_j + \sum_{k=1}^{K_{\text{npo}}} Z_{ik}\, d_{k,j}\right) > 0$. Equivalently, the conditional cumulative distribution function (CDF) is:
-$$F(y \mid x, z) = P(Y \le y \mid x, z) = 1 - S(y \mid x, z) = \operatorname{expit}\!\big(h(y \mid x, z)\big), \qquad h(y \mid x, z) = -g(y \mid x, z) = -x_{\text{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y).$$
+$$F(y \mid x, z) = P(Y \le y \mid x, z) = 1 - S(y \mid x, z) = \operatorname{expit}\!\big(-H(y \mid x, z)\big).$$
+(Internally, `src/cppo_solver.cpp` and `R/oracle.R` evaluate the negated CDF linear predictor $h(y \mid x, z) = -H(y \mid x, z) = -x_{\text{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\,\tilde{I}_j(y)$ so that $F(y) = \operatorname{expit}(h(y))$ and $h'(y) = -H'(y) > 0$.)
 
 Here:
 - Positive linear predictor coefficients $\beta_k > 0$ (and positive 1D smooths / random intercepts) shift the distribution of $Y$ **upward** (higher outcomes more likely), matching `rms::orm`.
 - $I_1(y), \dots, I_J(y) \in [0, 1]$ are exact monotone cubic I-splines (Ramsay 1988, order $k = 4$) with derivative $d I_j(y) / dy = M_j(y) \ge 0$ (quadratic M-splines, order 3) on $[L_{\text{knot}}, U_{\text{knot}}]$, satisfying $I_j(y) = 0$ for $y \le L_{\text{knot}}$ and $I_j(y) = 1$ for $y \ge U_{\text{knot}}$.
-- $\tilde{I}_j(y) = I_j(y) - I_j(y_0)$ is anchored at $y_0$ (default: `cutoff` when supplied inside the knot range, else interior reference point) so the intercept $\beta_0$ directly represents the exceedance log-odds $\operatorname{logit}\,P(Y \ge y_0 \mid x_- = 0)$ at $y_0$, and `predict(fit, type = "lp")` equals $\operatorname{logit}\,P(Y \ge y_0 \mid x, z)$.
-- $h'(y \mid x, z) = \frac{\partial}{\partial y} h(y \mid x, z) = -g'(y \mid x, z) = \sum_{j=1}^J w_j(z)\, M_j(y) > 0$ on $(L_{\text{knot}}, U_{\text{knot}})$.
+- $\tilde{I}_j(y) = I_j(y) - I_j(y_0)$ is anchored at $y_0$ (default: `cutoff` when supplied inside the knot range, else interior reference point) so the intercept $\beta_0$ directly represents the exceedance log-odds $\operatorname{logit}\,P(Y \ge y_0 \mid x_- = 0)$ at $y_0$, and `predict(fit, type = "lp")` equals $H(y_0 \mid x, z) = \operatorname{logit}\,P(Y \ge y_0 \mid x, z)$.
+- $H(y \mid x, z)$ is strictly **decreasing** on $(L_{\text{knot}}, U_{\text{knot}})$ with derivative $H'(y \mid x, z) = -\sum_{j=1}^J w_j(z)\, M_j(y) < 0$ and positive slope magnitude $-H'(y \mid x, z) = \sum_{j=1}^J w_j(z)\, M_j(y) > 0$.
 
 ### Smooth covariate terms
 Bare `s(var, k = ..., sp = NULL)` calls are parsed directly from formula ASTs **without exporting `s()`**, avoiding masking `mgcv::s()` or `brms::s()`. Raw covariate columns are preserved in `model.frame()` for `insight::get_data()` and `marginaleffects`.
@@ -134,10 +135,10 @@ Each observation $i \in \{0, \dots, n-1\}$ has `obs_type[i]`, non-negative `weig
 
 | `obs_type` | Meaning | Log-Likelihood $\ell_i$ |
 |---|---|---|
-| `0` | Exact $Y_i = a_i$ | $\log F(a_i) + \log(1 - F(a_i)) + \log h'(a_i)$ |
-| `1` | Left-censored $Y_i \le b_i$ | $\log F(b_i)$ |
-| `2` | Right-censored $Y_i \ge a_i$ | $\log(1 - F(a_i))$ |
-| `3` | Interval-censored $Y_i \in [a_i, b_i]$ | $\log\big(F(b_i) - F(a_i)\big)$ via sign-stable `log1p(-exp(...))` |
+| `0` | Exact $Y_i = a_i$ | $\log S(a_i) + \log\big(1 - S(a_i)\big) + \log\big(-H'(a_i)\big)$ |
+| `1` | Left-censored $Y_i \le b_i$ | $\log F(b_i) = \log\big(1 - S(b_i)\big)$ |
+| `2` | Right-censored $Y_i \ge a_i$ | $\log S(a_i)$ |
+| `3` | Interval-censored $Y_i \in [a_i, b_i]$ | $\log\big(S(a_i) - S(b_i)\big) = \log\big(F(b_i) - F(a_i)\big)$ via sign-stable `log1p(-exp(...))` |
 | `4` | Uninformative $(-\infty, +\infty)$ | $0$ |
 
 When `window = c(L, U)` is supplied, boundary knots are placed at `L` and `U` and every observation interval $[a_i, b_i]$ is tail-clamped prior to fitting:
@@ -161,7 +162,7 @@ When `window = c(L, U)` is supplied, boundary knots are placed at `L` and `U` an
    Returns `list(theta, loglik, nll_pen, grad_norm, hess_pen, vcov_model, vcov_uncond, score_mat, lambdas, edf, edf_per_term, reml, converged, iter, reml_iter)`.
 
 ### Numerical design
-- **Exact Analytic Derivatives**: Exact gradient and Hessian for all 5 `obs_type`s, including second derivatives of $\log h'(a_i)$ and numerically stable interval-censored second derivatives.
+- **Exact Analytic Derivatives**: Exact gradient and Hessian for all 5 `obs_type`s, including second derivatives of $\log\big(-H'(a_i)\big)$ and numerically stable interval-censored second derivatives.
 - **Curved Separation Valley Retraction**: Uses exact linear-spacing retraction $u_j + \log(1 + \alpha \delta_j)$ when $\alpha \delta_j > -0.5$ on $\eta$ with Armijo step-halving and flat-step guard.
 - **Scale-Invariant Spectral Floor**: Symmetric eigendecomposition with correlation-matrix eigenvalue floor `kCorrEvFloor = 1e-12` (continuous trigger) for $\log|H_{\text{pen}}|$ and $H_{\text{pen}}^{-1}$; never relies on raw Cholesky pivots `> 0.0`.
 - **Laplace-REML & Wood (2016) Unconditional Covariance**:

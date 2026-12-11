@@ -14,13 +14,13 @@ vignette: >
 source("_common.R")
 if (has_pkgs) library(ggplot2)
 bad <- "#c81e1e"
-# toy example: five categories, four thresholds
-alpha <- c(-1.2, -0.4, 0.9, 2.0)
-gap <- diff(alpha)
+# toy example: five categories, four thresholds (k = 2, 3, 4, 5)
+alpha <- c(1.2, 0.4, -0.9, -2.0)
+gap <- -diff(alpha)
 beta <- -0.8
-gam <- -1.1
+gam <- 1.1
 expit <- plogis
-cat_probs <- function(eta) diff(c(0, expit(eta), 1))
+cat_probs <- function(eta) -diff(c(1, expit(eta), 0))
 pct <- function(x) sprintf("%.1f%%", 100 * x)
 ```
 
@@ -41,18 +41,19 @@ formulas are in [Model and likelihood](model-and-likelihood.html).
 
 ## The traditional model: one intercept per threshold
 
-Start with an outcome in five ordered categories, 1 (best) to 5 (worst). Between them are four thresholds. The
-proportional odds model has one linear predictor for each threshold $k$:
+Start with an outcome in five ordered categories, 1 (best) to 5 (worst). Between them are four thresholds,
+$k = 2, 3, 4, 5$. Matching `rms::orm()`, the proportional odds model has one linear predictor for the odds of
+being in category $k$ or worse:
 
 $$
-\operatorname{logit} P(Y \le k \mid x) = \alpha_k - \beta x, \qquad \alpha_1 < \alpha_2 < \alpha_3 < \alpha_4 .
+\operatorname{logit} P(Y \ge k \mid x) = \alpha_k + \beta x, \qquad \alpha_2 > \alpha_3 > \alpha_4 > \alpha_5 .
 $$
 
-Here $x$ is 0 for control and 1 for the drug; a negative $\beta$ shifts patients toward lower (better) categories, matching `rms::orm()` and `MASS::polr()`. Think of the linear predictors in one arm as the rungs of a ladder:
+Here $x$ is 0 for control and 1 for the drug; because lower categories are better, a helpful drug has $\beta < 0$ and lowers the probability of worse categories. Think of the linear predictors in one arm as the rungs of a ladder:
 
-```{r ladder-po, echo = FALSE, fig.height = 4.2, fig.alt = "Two ladders with four rungs each. The rungs are the linear predictors at the four thresholds. The ladder of the drug arm is the control ladder moved up by minus beta, with the same distances between the rungs. Four parallel dashed lines connect the rungs."}
+```{r ladder-po, echo = FALSE, fig.height = 4.2, fig.alt = "Two ladders with four rungs each, numbered 2 at the top to 5 at the bottom. The rungs are the linear predictors at the four thresholds. The ladder of the drug arm is the control ladder moved down by beta, with the same distances between the rungs. Four parallel dashed lines connect the rungs."}
 ladder <- function(eta, x0, arm, panel = "") {
-  data.frame(eta = eta, k = seq_along(eta), x = x0, arm = arm, panel = panel)
+  data.frame(eta = eta, k = seq_along(eta) + 1L, x = x0, arm = arm, panel = panel)
 }
 draw_ladders <- function(d, labels = TRUE) {
   conn <- merge(d[d$arm == "control", ], d[d$arm == "drug", ], by = c("k", "panel"))
@@ -65,50 +66,50 @@ draw_ladders <- function(d, labels = TRUE) {
       linetype = 2, color = "#999999", linewidth = 0.4) +
     geom_segment(data = rails, aes(x = x, xend = x, y = lo, yend = hi, color = arm), linewidth = 0.7, alpha = 0.45) +
     geom_segment(aes(x = x - 0.22, xend = x + 0.22, y = eta, yend = eta, color = arm), linewidth = 1.8) +
-    geom_text(aes(x = x + ifelse(arm == "control", -0.31, ifelse(k == 2, 0.42, 0.31)), y = eta, label = k), size = 3.8, color = "#333333") +
+    geom_text(aes(x = x + ifelse(arm == "control", -0.31, ifelse(k == 3, 0.42, 0.31)), y = eta, label = k), size = 3.8, color = "#333333") +
     scale_color_manual(values = arm_colors, guide = "none") +
     scale_x_continuous(breaks = c(0, 1), labels = c("Control", "Drug"), limits = c(-0.45, 1.5)) +
     labs(x = NULL, y = "Linear predictor (log odds)") +
     theme(panel.grid.major.x = element_blank())
 }
-d <- rbind(ladder(alpha, 0, "control"), ladder(alpha - beta, 1, "drug"))
+d <- rbind(ladder(alpha, 0, "control"), ladder(alpha + beta, 1, "drug"))
 draw_ladders(d) +
-  annotate("segment", x = 0.5, xend = 0.5, y = alpha[4] + 0.02, yend = alpha[4] - beta - 0.02,
+  annotate("segment", x = 0.5, xend = 0.5, y = alpha[1] - 0.02, yend = alpha[1] + beta + 0.02,
     arrow = arrow(length = unit(0.08, "inches"), ends = "both"), color = "#333333") +
-  annotate("segment", x = 0.22, xend = 0.55, y = alpha[4], yend = alpha[4], color = "#333333", linewidth = 0.3) +
-  annotate("segment", x = 0.45, xend = 0.78, y = alpha[4] - beta, yend = alpha[4] - beta, color = "#333333", linewidth = 0.3) +
-  annotate("text", x = 0.54, y = alpha[4] + 0.25, label = "-beta", parse = TRUE, hjust = 0, size = 4.5) +
-  labs(subtitle = "Each rung is a threshold. The drug raises the whole ladder.")
+  annotate("segment", x = 0.22, xend = 0.55, y = alpha[1], yend = alpha[1], color = "#333333", linewidth = 0.3) +
+  annotate("segment", x = 0.45, xend = 0.78, y = alpha[1] + beta, yend = alpha[1] + beta, color = "#333333", linewidth = 0.3) +
+  annotate("text", x = 0.54, y = alpha[1] + beta / 2 + 0.15, label = "beta", parse = TRUE, hjust = 0, size = 4.5) +
+  labs(subtitle = "Each rung is a threshold (Y >= k). The drug lowers the whole ladder.")
 ```
 
-**Proportional odds means that the drug moves the whole ladder** by $-\beta$, without changing the distances between rungs.
+**Proportional odds means that the drug moves the whole ladder** by $\beta$, without changing the distances between rungs.
 The dashed lines are parallel. This is why the assumption is also called *parallel lines*.
 
-**The rungs must stay in order.** The probability of a category is the difference between two neighboring thresholds,
+**The rungs must stay in order** (top to bottom). The probability of a category is the difference between two neighboring thresholds,
 
 $$
-P(Y = k) = P(Y \le k) - P(Y \le k - 1),
+P(Y = k) = P(Y \ge k) - P(Y \ge k + 1),
 $$
 
-so if rung 2 were below rung 1, category 2 would have a negative probability.
+with $P(Y \ge 1) = 1$ and $P(Y \ge 6) = 0$, so if rung 3 were above rung 2, category 2 would have a negative probability.
 
 ## The same model, written with gaps
 
-Instead of four heights, we can describe the ladder by the height of the first rung and the three gaps. To make sure that the
+Instead of four heights, we can describe the ladder by the height of the top rung ($\alpha_2$) and the three downward gaps. To make sure that the
 gaps are positive, we write each as an exponential:
 
 $$
-\alpha_k = \alpha_1 + \sum_{j=2}^{k} e^{\eta_j} .
+\alpha_k = \alpha_2 - \sum_{j=3}^{k} e^{\eta_j} .
 $$
 
-```{r ladder-gaps, echo = FALSE, fig.height = 4.2, fig.alt = "The control ladder twice. On the left, four arrows from zero to each rung show the four intercepts. On the right, one arrow from zero to the first rung is followed by three stacked arrows for the gaps between the rungs."}
+```{r ladder-gaps, echo = FALSE, fig.height = 4.2, fig.alt = "The control ladder twice. On the left, four arrows from zero to each rung show the four intercepts. On the right, one arrow from zero to the top rung is followed by three downward stacked arrows for the gaps between the rungs."}
 pn <- c("Traditional: four heights", "cppo: a start and three gaps")
 rg <- data.frame(panel = factor(rep(pn, each = 4), pn), eta = rep(alpha, 2))
 xs <- c(0.42, 0.62, 0.82, 1.02)
 ar <- rbind(
-  data.frame(panel = pn[1], x = xs, lo = 0, hi = alpha, lab = paste0("alpha[", 1:4, "]"), first = c(TRUE, FALSE, FALSE, FALSE)),
+  data.frame(panel = pn[1], x = xs, lo = 0, hi = alpha, lab = paste0("alpha[", 2:5, "]"), first = c(TRUE, FALSE, FALSE, FALSE)),
   data.frame(panel = pn[2], x = 0.55, lo = c(0, alpha[1:3]), hi = alpha,
-    lab = c("alpha[1]", paste0("e^{eta[", 2:4, "]}")), first = c(TRUE, FALSE, FALSE, FALSE))
+    lab = c("alpha[2]", paste0("e^{eta[", 3:5, "]}")), first = c(TRUE, FALSE, FALSE, FALSE))
 )
 ar$x[ar$panel == pn[2] & ar$first] <- 0.8
 ar$panel <- factor(ar$panel, pn)
@@ -132,41 +133,41 @@ $e^{\eta_j}$ are positive.
 
 ## Relaxing proportional odds by adding
 
-Now suppose the drug works differently at threshold 2. The traditional *partial proportional odds* model (Peterson and
+Now suppose the drug works differently at threshold 3. The traditional *partial proportional odds* model (Peterson and
 Harrell 1990) adds a deviation $\gamma_k$ to the linear predictor:
 
 $$
-\operatorname{logit} P(Y \le k \mid x) = \alpha_k - \beta x + \gamma_k x .
+\operatorname{logit} P(Y \ge k \mid x) = \alpha_k + (\beta + \gamma_k)\, x .
 $$
 
-This moves a single rung in the drug arm. If it moves too far, it passes its neighbor. Here, $\gamma_2 = -1.1$:
+This moves a single rung in the drug arm. If it moves too far, it passes its neighbor. Here, $\gamma_3 = 1.1$:
 
-```{r ladder-cross, echo = FALSE, fig.height = 4.4, fig.alt = "Three pairs of ladders. Left, proportional odds: the drug ladder is the control ladder moved up. Middle, a deviation is added to rung 2 of the drug arm: rung 2 is now below rung 1, and the dashed lines of thresholds 1 and 2 cross. Right, the gap between rungs 1 and 2 is multiplied by a small factor: rung 2 is just above rung 1, and rungs 3 and 4 have moved down with it."}
-pn <- c("Proportional odds", "Add to rung 2", "Shrink gap 2")
-d2 <- log(0.2)
-eta_add <- alpha - beta + c(0, gam, 0, 0)
-eta_mul <- alpha[1] - beta + c(0, cumsum(gap * exp(c(d2, 0, 0))))
+```{r ladder-cross, echo = FALSE, fig.height = 4.4, fig.alt = "Three pairs of ladders. Left, proportional odds: the drug ladder is the control ladder moved down. Middle, a deviation is added to rung 3 of the drug arm: rung 3 is now above rung 2, and the dashed lines of thresholds 2 and 3 cross. Right, the gap between rungs 2 and 3 is multiplied by a small factor: rung 3 is just below rung 2, and rungs 4 and 5 have moved up with it."}
+pn <- c("Proportional odds", "Add to rung 3", "Shrink gap 3")
+d3 <- log(0.2)
+eta_add <- alpha + beta + c(0, gam, 0, 0)
+eta_mul <- alpha[1] + beta - c(0, cumsum(gap * exp(c(d3, 0, 0))))
 d <- rbind(
-  ladder(alpha, 0, "control", pn[1]), ladder(alpha - beta, 1, "drug", pn[1]),
+  ladder(alpha, 0, "control", pn[1]), ladder(alpha + beta, 1, "drug", pn[1]),
   ladder(alpha, 0, "control", pn[2]), ladder(eta_add, 1, "drug", pn[2]),
   ladder(alpha, 0, "control", pn[3]), ladder(eta_mul, 1, "drug", pn[3])
 )
 d$panel <- factor(d$panel, pn)
 draw_ladders(d) +
-  geom_segment(data = d[d$panel == pn[2] & d$arm == "drug" & d$k == 2, ],
+  geom_segment(data = d[d$panel == pn[2] & d$arm == "drug" & d$k == 3, ],
     aes(x = x - 0.22, xend = x + 0.22, y = eta, yend = eta), color = bad, linewidth = 2.2) +
-  geom_text(data = data.frame(panel = factor(pn[2], pn), x = 1, y = eta_add[2] - 0.6), aes(x, y, label = "below rung 1"),
+  geom_text(data = data.frame(panel = factor(pn[2], pn), x = 1, y = eta_add[2] + 0.55), aes(x, y, label = "above rung 2"),
     color = bad, size = 3.4) +
   facet_wrap(~panel)
 ```
 
-In the middle panel, rung 2 is below rung 1. The model now claims that `r pct(expit(eta_add[1]))` of patients on the drug are in
-category 1, but only `r pct(expit(eta_add[2]))` are in category 1 *or* 2. Category 2 would have a
-probability of `r sub("-", "\u2212", pct(expit(eta_add[2]) - expit(eta_add[1])))`:
+In the middle panel, rung 3 is above rung 2. The model now claims that `r pct(expit(eta_add[1]))` of patients on the drug are in
+category 2 or worse, but `r pct(expit(eta_add[2]))` are in category 3 or worse. Category 2 would have a
+probability of `r sub("-", "\u2212", pct(expit(eta_add[1]) - expit(eta_add[2])))`:
 
-```{r bars, echo = FALSE, fig.height = 3.2, fig.alt = "Probabilities of the five categories in the drug arm. When a deviation is added to rung 2, category 2 has a negative probability. When gap 2 is shrunk, category 2 has a small positive probability."}
+```{r bars, echo = FALSE, fig.height = 3.2, fig.alt = "Probabilities of the five categories in the drug arm. When a deviation is added to rung 3, category 2 has a negative probability. When gap 3 is shrunk, category 2 has a small positive probability."}
 b <- rbind(
-  data.frame(panel = pn[1], k = 1:5, p = cat_probs(alpha - beta)),
+  data.frame(panel = pn[1], k = 1:5, p = cat_probs(alpha + beta)),
   data.frame(panel = pn[2], k = 1:5, p = cat_probs(eta_add)),
   data.frame(panel = pn[3], k = 1:5, p = cat_probs(eta_mul))
 )
@@ -199,8 +200,8 @@ The drug multiplies gap $j$ by $e^{d_j}$:
 - $d_j < 0$: the gap is narrower on the drug. Even at $d_j = -5$, it is still `r sprintf("%.1f%%", 100 * exp(-5))` of the
   original gap.
 
-In the right panels above, gap 2 is multiplied by 0.2. Category 2 becomes rare, but its probability stays positive. Rungs 3 and 4 move
-down as well, because they stand on top of gap 2.
+In the right panels above, gap 3 is multiplied by 0.2. Category 2 becomes rare, but its probability stays positive. Rungs 4 and 5 move
+up as well, because they hang below gap 3.
 
 Try to break both models:
 
@@ -211,100 +212,100 @@ widget("ladder")
 ## With a continuous covariate, added deviations always cross somewhere
 
 With two arms, crossing is only a risk. With a continuous covariate such as age, it is a certainty. Each
-threshold has its own line $\alpha_k - \beta x + \gamma_k x$. Lines that are not parallel meet somewhere:
+threshold has its own line $\alpha_k + (\beta + \gamma_k) x$. Lines that are not parallel meet somewhere:
 
-```{r lines, echo = FALSE, fig.height = 4.4, fig.alt = "Linear predictors of four thresholds against a continuous covariate. Left, proportional odds: four parallel lines. Middle, a deviation is added to the slope of threshold 2: its line crosses that of threshold 1 at the right, and the region beyond is marked as impossible. It also approaches threshold 3 at the left. Right, the gaps are multiplied: the curve of threshold 2 approaches that of threshold 1 but never reaches it."}
+```{r lines, echo = FALSE, fig.height = 4.4, fig.alt = "Linear predictors of four thresholds against a continuous covariate. Left, proportional odds: four parallel lines. Middle, a deviation is added to the slope of threshold 3: its line crosses that of threshold 2 at the right, and the region beyond is marked as impossible. It also approaches threshold 4 at the left. Right, the gaps are multiplied: the curve of threshold 3 approaches that of threshold 2 but never reaches it."}
 x <- seq(-2, 4, by = 0.02)
 b1 <- -0.35
-g2 <- -0.4
+g3 <- 0.4
 pn3 <- c("Proportional odds", "Add to one slope", "Multiply the gaps")
 ln <- rbind(
-  do.call(rbind, lapply(1:4, function(k) data.frame(panel = pn3[1], x = x, k = k, eta = alpha[k] - b1 * x))),
-  do.call(rbind, lapply(1:4, function(k) data.frame(panel = pn3[2], x = x, k = k, eta = alpha[k] + (-b1 + g2 * (k == 2)) * x))),
-  do.call(rbind, lapply(1:4, function(k) {
+  do.call(rbind, lapply(1:4, function(m) data.frame(panel = pn3[1], x = x, k = m + 1L, eta = alpha[m] + b1 * x))),
+  do.call(rbind, lapply(1:4, function(m) data.frame(panel = pn3[2], x = x, k = m + 1L, eta = alpha[m] + (b1 + g3 * (m == 2)) * x))),
+  do.call(rbind, lapply(1:4, function(m) {
     # same slopes of all gaps at x = 0 as in the middle panel
-    dj <- c(g2, -g2, 0) / gap
-    eta <- alpha[1] - b1 * x
-    if (k > 1) for (j in 1:(k - 1)) eta <- eta + gap[j] * exp(dj[j] * x)
-    data.frame(panel = pn3[3], x = x, k = k, eta = eta)
+    dj <- c(-g3, g3, 0) / gap
+    eta <- alpha[1] + b1 * x
+    if (m > 1) for (j in 1:(m - 1)) eta <- eta - gap[j] * exp(dj[j] * x)
+    data.frame(panel = pn3[3], x = x, k = m + 1L, eta = eta)
   }))
 )
 ln$panel <- factor(ln$panel, pn3)
-xc <- -gap[1] / g2
+xc <- gap[1] / g3
 ggplot(ln, aes(x, eta, group = k)) +
   geom_rect(data = data.frame(panel = factor(pn3[2], pn3)), aes(xmin = xc, xmax = 4, ymin = -Inf, ymax = Inf),
     inherit.aes = FALSE, fill = bad, alpha = 0.12) +
-  geom_line(aes(color = k == 2), linewidth = 0.9) +
-  geom_point(data = data.frame(panel = factor(pn3[2], pn3), x = xc, eta = alpha[1] - b1 * xc, k = 2), color = bad, size = 2.6) +
-  geom_text(data = data.frame(panel = factor(pn3[2], pn3), x = 3, eta = -1.7, k = 2), label = "impossible", color = bad, size = 3.5) +
+  geom_line(aes(color = k == 3), linewidth = 0.9) +
+  geom_point(data = data.frame(panel = factor(pn3[2], pn3), x = xc, eta = alpha[1] + b1 * xc, k = 3), color = bad, size = 2.6) +
+  geom_text(data = data.frame(panel = factor(pn3[2], pn3), x = 3, eta = 1.4, k = 3), label = "impossible", color = bad, size = 3.5) +
   geom_text(data = ln[abs(ln$x + 2) < 1e-9, ], aes(label = k), nudge_x = -0.25, size = 3.5, color = "#333333") +
   scale_color_manual(values = c("FALSE" = "#8a8a8a", "TRUE" = "#257de0"), guide = "none") +
   facet_wrap(~panel) +
-  labs(x = "Covariate x", y = "Linear predictor (log odds)", subtitle = "One line per threshold. Threshold 2 in blue.")
+  labs(x = "Covariate x", y = "Linear predictor (log odds)", subtitle = "One line per threshold. Threshold 3 in blue.")
 ```
 
-In the middle panel, thresholds 1 and 2 meet at $x = `r sprintf("%.0f", xc)`$. Beyond that point the model is impossible. If no patient in
+In the middle panel, thresholds 2 and 3 meet at $x = `r sprintf("%.0f", xc)`$. Beyond that point the model is impossible. If no patient in
 the data is there, the fit may look fine, and a prediction for a new patient may not be.
 
 The right panel starts with the same gaps at $x = 0$, and they change at the same rate there. Near $x = 0$, the two models are almost the same. But
 where the middle panel heads for a collision, the curves on the right only come closer together. **The gaps shrink by a percentage.** Halving a number again and again never makes it zero.
 
 The same property has a downside. Gaps that widen also do so by a percentage, so far from the data they can become
-very large, as between thresholds 2 and 3 on the right of the panel. Do not extrapolate either model. The
+very large, as between thresholds 3 and 4 on the right of the panel. Do not extrapolate either model. The
 penalty keeps the $d_j$ small unless the data clearly support more.
 
 ## Both can describe the same two arms
 
 Have we given anything up? For a comparison of two arms, no. Every *valid* set of added deviations has an exact
-counterpart. The gap below rung $k$ on the drug is $e^{\eta_k} + \gamma_k - \gamma_{k-1}$ in one model and $e^{\eta_k + d_k}$ in the other, so
+counterpart. The gap above rung $k$ on the drug is $e^{\eta_k} - (\gamma_k - \gamma_{k-1})$ in one model and $e^{\eta_k + d_k}$ in the other, so
 
 $$
-d_k = \log\left(1 + \frac{\gamma_k - \gamma_{k-1}}{e^{\eta_k}}\right), \qquad \gamma_1 = 0 .
+d_k = \log\left(1 - \frac{\gamma_k - \gamma_{k-1}}{e^{\eta_k}}\right), \qquad \gamma_2 = 0 .
 $$
 
-The logarithm exists exactly if the gap is positive, that is, if the rungs are in order. Here is what it takes to move only rung 2:
+The logarithm exists exactly if the gap is positive, that is, if the rungs are in order. Here is what it takes to move only rung 3:
 
 ```{r translate, echo = FALSE}
-gs <- c(0.5, -0.4, -0.7, -0.79, -1.1)
+gs <- c(-0.5, 0.4, 0.7, 0.79, 1.1)
 f <- function(v) ifelse(is.finite(v), sub("-", "\u2212", sprintf("%.2f", v)), "does not exist")
 knitr::kable(
   data.frame(
     sub("-", "\u2212", sprintf("%.2f", gs)),
-    sub("-", "\u2212", sprintf("%.2f", gap[1] + gs)),
-    f(suppressWarnings(log(1 + gs / gap[1]))),
-    f(log(1 - gs / gap[2])),
-    sub("-", "\u2212", pct(sapply(gs, function(z) diff(expit(alpha[1:2] - beta + c(0, z))))))
+    sub("-", "\u2212", sprintf("%.2f", gap[1] - gs)),
+    f(suppressWarnings(log(1 - gs / gap[1]))),
+    f(log(1 + gs / gap[2])),
+    sub("-", "\u2212", pct(sapply(gs, function(z) -diff(expit(alpha[1:2] + beta + c(0, z))))))
   ),
   align = "rrrrr",
-  col.names = c("Added to rung 2 ($\\gamma_2$)", "Gap 2 on the drug", "$d_2$", "$d_3$", "P(category 2)")
+  col.names = c("Added to rung 3 ($\\gamma_3$)", "Gap 3 on the drug", "$d_3$", "$d_4$", "P(category 2)")
 )
 ```
 
-As rung 2 approaches rung 1, $d_2$ runs off toward $-\infty$. The impossible model in the last row has no
+As rung 3 approaches rung 2, $d_3$ runs off toward $-\infty$. The impossible model in the last row has no
 counterpart. **So for two arms, gaps can express the same models, minus the impossible ones.** For a continuous
 outcome, this holds as far as the spline described below is flexible enough.
 
 Two things do differ:
 
 - **What counts as simple.** Moving one rung takes one $\gamma$ but two $d$'s, because the gaps on both sides change. Changing one gap
-  takes one $d$ but several $\gamma$'s, because all rungs above move. This matters once
+  takes one $d$ but several $\gamma$'s, because all rungs below move. This matters once
   [a penalty](penalties-and-inference.html) pulls the deviations toward zero.
 - **Continuous covariates.** The log odds ratio at a threshold is no longer a straight line in $x$, as the right panel above shows. This is the
   price for never crossing.
 
 ## The ladder starts at the cutoff
 
-So far, the first rung was the starting point. `cppo` starts at your `cutoff` and stacks the gaps upward and downward from there. The
-main coefficient $\beta$ is then the log odds ratio (for higher values, so $-\beta$ for $Y \le c$) *at the cutoff*, whatever the deviations are. Each deviation only affects the odds
+So far, the top rung was the starting point. `cppo` starts at your `cutoff` and stacks the gaps upward and downward from there. The
+main coefficient $\beta$ is then the log odds ratio ($Y \ge c$) *at the cutoff*, whatever the deviations are. Each deviation only affects the odds
 ratios on the far side of its gap:
 
-```{r anchor, echo = FALSE, fig.height = 3.6, fig.alt = "Log odds ratio for Y at or below each of seven thresholds, with the cutoff at threshold 4. Left: all deviations are zero, and the log odds ratio is 0.8 everywhere. Middle: the gap between thresholds 5 and 6 is wider on the drug, and the log odds ratio is higher at thresholds 6 and 7 only. Right: the gap between thresholds 2 and 3 is wider on the drug, and the log odds ratio is lower at thresholds 1 and 2 only. At the cutoff it is always 0.8."}
+```{r anchor, echo = FALSE, fig.height = 3.6, fig.alt = "Log odds ratio for Y at or above each of seven thresholds, with the cutoff at threshold 4. Left: all deviations are zero, and the log odds ratio is minus 0.8 everywhere. Middle: the gap between thresholds 5 and 6 is wider on the drug, and the log odds ratio is lower at thresholds 6 and 7 only. Right: the gap between thresholds 2 and 3 is wider on the drug, and the log odds ratio is higher at thresholds 1 and 2 only. At the cutoff it is always minus 0.8."}
 pa <- c("All deviations zero", "Wider gap between 5 and 6", "Wider gap between 2 and 3")
 lor_anchor <- function(d) {
   dev <- 0.7 * (exp(d) - 1) # change of gaps 1-2, 2-3, ..., 6-7
-  up <- c(0, cumsum(dev[4:6]))
-  down <- c(rev(-cumsum(rev(dev[1:3]))))
-  -beta + c(down, up)
+  up <- c(0, -cumsum(dev[4:6]))
+  down <- rev(cumsum(rev(dev[1:3])))
+  beta + c(down, up)
 }
 an <- rbind(
   data.frame(panel = pa[1], k = 1:7, v = lor_anchor(rep(0, 6))),
@@ -313,31 +314,31 @@ an <- rbind(
 )
 an$panel <- factor(an$panel, pa)
 ggplot(an, aes(k, v)) +
-  geom_hline(yintercept = -beta, linetype = 2, color = "#999999") +
+  geom_hline(yintercept = beta, linetype = 2, color = "#999999") +
   geom_vline(xintercept = 4, linetype = 2, color = "#555555") +
   geom_line(color = "#257de0", linewidth = 0.8) +
   geom_point(aes(size = k == 4), color = "#257de0") +
   scale_size_manual(values = c("FALSE" = 2, "TRUE" = 4), guide = "none") +
   scale_x_continuous(breaks = 1:7) +
-  coord_cartesian(ylim = c(-0.2, 1.8)) +
+  coord_cartesian(ylim = c(-1.8, 0.2)) +
   facet_wrap(~panel) +
-  labs(x = "Threshold (cutoff: 4)", y = "Log odds ratio (at or below k)", subtitle = "Large dot: the cutoff, where the log odds ratio is always fixed at -beta.")
+  labs(x = "Threshold (cutoff: 4)", y = "Log odds ratio (Y >= k)", subtitle = "Large dot: the cutoff, where the log odds ratio is always the main coefficient.")
 ```
 
 ## From rungs to a smooth curve
 
-A continuous outcome has a threshold at every value, so the ladder has very many rungs. `cppo` replaces them by a smooth curve $H(y)$, and the gaps by
-a few *ramps*. Each ramp $I_j(y)$ climbs from 0 to 1 over its own part of the outcome range and stays there. Its weight $e^{\eta_j}$ is how much it adds to the curve:
+A continuous outcome has a threshold at every value, so the ladder has very many rungs. `cppo` replaces them by a smooth decreasing curve $H(y) = \operatorname{logit} P(Y \ge y)$, and the gaps by
+a few *ramps*. Each ramp $I_j(y)$ climbs from 0 to 1 over its own part of the outcome range and stays there. Its weight $e^{\eta_j}$ is how much it subtracts from the curve:
 
 $$
-H(y \mid x) = \text{start} - \beta x + \sum_j e^{\eta_j + d_j x}\, \{I_j(y) - I_j(c)\} .
+H(y \mid x) = \text{start} + \beta x - \sum_j e^{\eta_j + d_j x}\, \{I_j(y) - I_j(c)\} .
 $$
 
-This is the same construction as before: a positive amount for each part of the range, multiplied by $e^{d_j}$ on the drug. Here it is for
-glucose in the example trial, with `non_po = ~arm`. Each band is one ramp, and they are stacked from the lowest value up, which gives the same curve
+This is the same construction as before: a positive amount subtracted for each part of the range, multiplied by $e^{d_j}$ on the drug. Here it is for
+glucose in the example trial, with `non_po = ~arm`. Each band is one ramp, stacked downward from the lowest value, which gives the same curve
 as starting at the cutoff:
 
-```{r stack, echo = FALSE, message = FALSE, fig.height = 4.4, fig.alt = "Stacked bands for control and drug over glucose from 5 to 14. Each band is one ramp multiplied by its weight, and the upper edge of the stack is the fitted curve. All bands have positive height, so both curves only increase. The stack is higher on the drug."}
+```{r stack, echo = FALSE, message = FALSE, fig.height = 4.4, fig.alt = "Stacked bands for control and drug over glucose from 5 to 14. Each band is one ramp multiplied by its weight and subtracted downward, and the lower edge of the stack is the fitted curve H(y). All bands have positive height, so both curves only decrease. The curve is lower on the drug."}
 library(cppo)
 fit <- cppo(glucose ~ arm + baseline, non_po = ~arm, data = diabetes_trial, cutoff = 7)
 gy <- seq(fit$knot_spec$boundary[1], 14, length.out = 300)
@@ -348,43 +349,43 @@ eta <- th[grepl("^eta", names(th))]
 dj <- th[grepl("^npo", names(th))]
 st <- do.call(rbind, lapply(0:1, function(a) {
   w <- exp(eta + a * dj)
-  start <- -(th[["(Intercept)"]] + a * th[["armdrug"]] + 8 * th[["baseline"]]) - sum(w * ks$I_anchor)
-  top <- start + t(apply(sweep(I, 2, w, "*"), 1, cumsum))
+  start <- th[["(Intercept)"]] + a * th[["armdrug"]] + 8 * th[["baseline"]] + sum(w * ks$I_anchor)
+  bot <- start - t(apply(sweep(I, 2, w, "*"), 1, cumsum))
   do.call(rbind, lapply(seq_along(w), function(j) {
-    data.frame(y = gy, lo = if (j == 1) start else top[, j - 1], hi = top[, j], j = j, arm = c("Control", "Drug")[a + 1])
+    data.frame(y = gy, lo = bot[, j], hi = if (j == 1) start else bot[, j - 1], j = j, arm = c("Control", "Drug")[a + 1])
   }))
 }))
 ggplot(st, aes(y, group = j)) +
   geom_ribbon(aes(ymin = lo, ymax = hi, fill = j), color = "white", linewidth = 0.3) +
-  geom_line(data = st[st$j == max(st$j), ], aes(y = hi), linewidth = 1, color = "#222222") +
+  geom_line(data = st[st$j == max(st$j), ], aes(y = lo), linewidth = 1, color = "#222222") +
   geom_vline(xintercept = 7, linetype = 2, color = "#555555") +
   facet_wrap(~arm) +
   scale_fill_gradient(low = "#cfe2fa", high = "#1457a8", guide = "none") +
   labs(x = "Glucose", y = "Linear predictor (log odds)",
-    subtitle = "Baseline of 8. Bands: the ramps times their weights. Black: their sum, H(y). Dashed line: the cutoff.")
+    subtitle = "Baseline of 8. Bands: the ramps times their weights, subtracted downward. Black: H(y). Dashed line: the cutoff.")
 ```
 
-Each band has a positive height everywhere, in both arms. So their sum can only go up, and $P(Y \le y)$ can only increase
+Each band has a positive height everywhere, in both arms. So subtracting them can only go down, and $P(Y \ge y)$ can only decrease
 with $y$. On the drug, the bands are thicker or thinner by the factors $e^{d_j}$.
 
-Adding a deviation *curve* $\gamma(y)$ to the linear predictor instead has the same problem as adding to a rung. Where $\gamma(y)$ falls faster than $\alpha(y)$ rises, the
-distribution function goes down, and the density is negative:
+Adding a deviation *curve* $\gamma(y)$ to the linear predictor instead has the same problem as adding to a rung. Where $\gamma(y)$ rises faster than $\alpha(y)$ falls,
+$P(Y \ge y)$ goes up, and the density is negative:
 
-```{r curve-cross, echo = FALSE, fig.height = 5, fig.alt = "Four panels for a schematic outcome. Top row, linear predictor: with an added deviation, the drug curve dips in the middle; with multiplied slopes, it flattens there but keeps increasing. Bottom row, density in the drug arm: with the added deviation it is negative in the dip; with multiplied slopes it is close to zero but positive."}
+```{r curve-cross, echo = FALSE, fig.height = 5, fig.alt = "Four panels for a schematic outcome. Top row, linear predictor: with an added deviation, the drug curve rises in the middle; with multiplied slopes, it flattens there but keeps decreasing. Bottom row, density in the drug arm: with the added deviation it is negative where the curve rises; with multiplied slopes it is close to zero but positive."}
 y <- seq(4, 10, by = 0.01)
-a0 <- 1.3 * (y - 7)
+a0 <- -1.3 * (y - 7)
 a1 <- 1.3
-# added: a dip around 7.5
-dip <- -2.2 * expit((y - 7.3) / 0.18) + 2.2 * expit((y - 8.6) / 0.35)
-ddip <- c(diff(dip) / 0.01, 0)
-h_add <- a0 - beta + dip
+# added: a bump around 7.5
+bump <- 2.2 * expit((y - 7.3) / 0.18) - 2.2 * expit((y - 8.6) / 0.35)
+dbump <- c(diff(bump) / 0.01, 0)
+h_add <- a0 + beta + bump
 # multiplied: same log ratio of slopes to first order
-sl <- a1 * exp(ddip / a1)
-h_mul <- a0[1] - beta + cumsum(c(0, sl[-length(sl)])) * 0.01
+sl <- a1 * exp(-dbump / a1)
+h_mul <- a0[1] + beta - cumsum(c(0, sl[-length(sl)])) * 0.01
 h_mul <- h_mul - h_mul[which.min(abs(y - 7))] + h_add[which.min(abs(y - 7))]
 col1 <- c("Add to the curve", "Multiply the slopes")
 row1 <- c("Linear predictor", "Density, drug arm")
-dens <- function(h) c(diff(expit(h)) / 0.01, NA)
+dens <- function(h) c(-diff(expit(h)) / 0.01, NA)
 cc <- rbind(
   data.frame(col = col1[1], row = row1[1], y = y, v = h_add, arm = "drug"),
   data.frame(col = col1[2], row = row1[1], y = y, v = h_mul, arm = "drug"),
@@ -394,7 +395,7 @@ cc <- rbind(
 )
 cc$col <- factor(cc$col, col1)
 cc$row <- factor(cc$row, row1)
-rng <- range(y[which(diff(h_add) < 0)])
+rng <- range(y[which(diff(h_add) > 0)])
 box <- data.frame(col = factor(col1[1], col1), lo = rng[1], hi = rng[2])
 ggplot(cc[!is.na(cc$v), ], aes(y, v, color = arm)) +
   geom_rect(data = box, aes(xmin = lo, xmax = hi, ymin = -Inf, ymax = Inf), inherit.aes = FALSE, fill = bad, alpha = 0.12) +
@@ -402,7 +403,7 @@ ggplot(cc[!is.na(cc$v), ], aes(y, v, color = arm)) +
   geom_line(linewidth = 0.9) +
   facet_grid(row ~ col, scales = "free_y", switch = "y") +
   scale_color_manual(values = arm_colors) +
-  labs(x = "Outcome y (schematic)", y = NULL, subtitle = "Shaded: the added curve makes the linear predictor fall and the density negative.") +
+  labs(x = "Outcome y (schematic)", y = NULL, subtitle = "Shaded: the added curve makes the linear predictor rise and the density negative.") +
   theme(strip.placement = "outside", strip.text.y.left = element_text(angle = 90, hjust = 0.5))
 ```
 
@@ -411,11 +412,11 @@ ggplot(cc[!is.na(cc$v), ], aes(y, v, color = arm)) +
 | | Traditional | `cppo` |
 |:--|:--|:--|
 | Baseline | Ordered intercepts $\alpha_k$ | A start at the cutoff and positive gaps $e^{\eta_j}$ |
-| Proportional odds | The ladder moves by $-\beta$ | The same |
+| Proportional odds | The ladder moves by $\beta$ | The same |
 | A deviation | Is *added* to a linear predictor | *Multiplies* a gap |
 | No deviation | $\gamma_k = 0$ | $d_j = 0$ |
 | Can predictors cross? | Yes, unless prevented | No |
-| Meaning of $\beta$ | Log odds ratio (for higher values) at thresholds without a deviation | Log odds ratio (for higher values) at the cutoff |
+| Meaning of $\beta$ | Log odds ratio ($Y \ge k$) at thresholds without a deviation | Log odds ratio ($Y \ge c$) at the cutoff |
 | Log odds ratio, continuous covariate | Linear in $x$ | Not linear in $x$ |
 
 In practice, you need not interpret the $d_j$ one by one. Plot the odds ratio by cutoff, as in

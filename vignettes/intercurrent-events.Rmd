@@ -192,7 +192,7 @@ dens <- function(y, arm, baseline = 8) {
   des <- cppo:::cppo_predict_design(c_h, x)
   e <- cppo:::cppo_eval_lp_W(c_h, des$X_lp, des$Z)
   b <- cppo:::cppo_eval_ispline(y, ks)
-  H <- -as.vector(e$lp) + as.vector(b$It %*% t(e$W))
+  H <- as.vector(e$lp) - as.vector(b$It %*% t(e$W))
   plogis(H) * plogis(-H) * as.vector(b$M %*% t(e$W))
 }
 noev <- function(y, arm, baseline = 8) {

@@ -206,6 +206,62 @@ detected reliably, so the penalty stays strong and pulls toward a single odds ra
 `r pc(max(abs(main$bias[main$method == "npo_fixed"])), 1)` points anywhere, including E. The price is a smaller gain
 when one odds ratio does apply, worth `r pc(g("po", "npo_fixed", "rel_eff") - 1)`% more patients in A.
 
+### The odds ratios behind the estimates
+
+Each method also estimates an odds ratio at every cutoff, and the risk difference at the target follows from it.
+Click through the scenarios and methods to see how much of the true curve each method finds:
+
+```{r curves-data, echo = FALSE, results = "asis"}
+curves <- readRDS("simulation-curves.rds")
+json_num <- function(v, digits) {
+  paste0("[", paste(ifelse(is.finite(v), sprintf(paste0("%.", digits, "f"), v), "null"), collapse = ","), "]")
+}
+json_obj <- function(x) paste0("{", paste(sprintf('"%s":%s', names(x), x), collapse = ","), "}")
+tcut <- seq(5.5, 10, by = 0.05)
+cells <- vapply(curves$cells, function(cl) {
+  json_obj(vapply(rownames(cl$mean), function(m) {
+    trials <- vapply(seq_len(dim(cl$trials)[3]), function(k) json_num(cl$trials[m, , k], 2), "")
+    json_obj(c(
+      mean = json_num(cl$mean[m, ], 3),
+      avail = json_num(cl$available[m, ], 2),
+      trials = paste0("[", paste(trials, collapse = ","), "]")
+    ))
+  }, ""))
+}, "")
+names(cells) <- vapply(curves$cells, function(cl) paste0(cl$scenario, "_", cl$n), "")
+truth_curves <- vapply(names(inv), function(s) json_num(H0(inv[[s]](tcut)) - H0(tcut), 3), "")
+cat("\n```{=html}\n<script>window.cppoSimCurves = ", json_obj(c(
+  cutoffs = json_num(curves$cutoffs, 2), tcut = json_num(tcut, 2), B = curves$B,
+  truth = json_obj(truth_curves), cells = json_obj(cells)
+)), ";</script>\n```\n\n", sep = "")
+widget("style", "curves")
+```
+
+```{r curves-numbers, include = FALSE}
+# average odds ratio of a method at a cutoff, and the truth
+cv <- function(s, m, k, n = 500) {
+  cl <- Filter(function(x) x$scenario == s && x$n == n, curves$cells)[[1]]
+  sprintf("%.2f", exp(cl$mean[m, which.min(abs(curves$cutoffs - k))]))
+}
+tv <- function(s, k) sprintf("%.2f", exp(H0(inv[[s]](k)) - H0(k)))
+```
+
+With 500 patients, the figure shows where the bias in the table above comes from:
+
+- **One odds ratio** draws a flat line, a compromise between all cutoffs. In D it puts the odds ratio at the target at
+  `r cv("null_spread", "po", 7)` on average, where the truth is 1.
+- **`non_po`** follows the true curve on average near the target in B, C and D, and flattens it toward the ends,
+  where few patients are. In E, it rounds off the bend at the target: the average
+  odds ratio there is `r cv("fading", "npo_reml", 7)`, where the truth is `r tv("fading", 7)`. That is its bias in E.
+- **With the fixed penalty**, the average follows the bend more closely, at `r cv("fading", "npo_fixed", 7)`. The curves
+  of single trials vary more.
+- **Logistic regression** is right on average wherever it gives an estimate, but single trials scatter widely, and near the ends
+  many trials give no estimate at all.
+
+With 200 patients, the estimated penalty pulls harder toward a single odds ratio. In B, the average odds ratio of
+`non_po` at a cutoff of 10 is `r cv("increasing", "npo_reml", 10, n = 200)`, against
+`r cv("increasing", "npo_reml", 10)` with 500 patients and a true `r tv("increasing", 10)`.
+
 ## Mean squared error
 
 A biased but precise estimate can be closer to the truth than an unbiased and noisy one. The mean squared error
@@ -433,7 +489,9 @@ documentation recommends, and used that result. For the default model this happe
 - The six scenarios were chosen to show strengths and weaknesses. In practice, some are more likely than others.
   There will be others in which the fixed penalty does worse than here.
 - The authors of the package ran the study. The code is in
-  [`data-raw/simulation-study.R`](https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-study.R).
+  [`data-raw/simulation-study.R`](https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-study.R),
+  and the curves in the interactive figure come from
+  [`data-raw/simulation-curves.R`](https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-curves.R).
   You can change the scenarios and run it yourself.
 
 ## Reference
