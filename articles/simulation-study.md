@@ -170,16 +170,15 @@ one odds ratio does apply, worth 23% more patients in A.
 ### The odds ratios behind the estimates
 
 Each method also estimates an odds ratio at every cutoff, and the risk
-difference at the target follows from it. Click through the scenarios
-and methods to see how much of the true curve each method finds:
+difference at the target follows from it. Click through the methods to
+see how much of the true curve each one finds in the six scenarios:
 
 What does each method find?
 
 The odds ratio of drug versus control at every cutoff, as each method
-estimates it. Dashed: the truth. Thick: the average over all simulated
-trials (on the log scale). Thin: individual trials.
-
-![](data:image/svg+xml;base64,PHN2ZyBpZD0idmMtcGxvdCIgdmlld2JveD0iMCAwIDY0MCAzNjAiIGNsYXNzPSJjcHBvLXN2ZyIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJFc3RpbWF0ZWQgb2RkcyByYXRpbyBjdXJ2ZXMiPjwvc3ZnPg==)
+estimates it, in all six scenarios. Dashed: the truth. Thick: the
+average over all simulated trials (on the log scale). Thin: individual
+trials. The vertical line marks the target of 7.
 
 With 500 patients, the figure shows where the bias in the table above
 comes from:
