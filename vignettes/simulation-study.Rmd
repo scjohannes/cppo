@@ -209,7 +209,7 @@ when one odds ratio does apply, worth `r pc(g("po", "npo_fixed", "rel_eff") - 1)
 ### The odds ratios behind the estimates
 
 Each method also estimates an odds ratio at every cutoff, and the risk difference at the target follows from it.
-Click through the scenarios and methods to see how much of the true curve each method finds:
+Click through the methods to see how much of the true curve each one finds in the six scenarios:
 
 ```{r curves-data, echo = FALSE, results = "asis"}
 curves <- readRDS("simulation-curves.rds")
