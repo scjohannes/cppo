@@ -17,7 +17,7 @@ attribute \code{"sd"} holds the estimated standard deviations between groups.
 }
 \description{
 For models with random intercepts, such as \code{(1 | site)}, returns the estimated
-effect of each group on the log odds scale. Positive values mean that lower
+effect of each group on the log odds scale. Positive values mean that higher
 outcomes are more likely in that group than on average.
 }
 \examples{

@@ -471,9 +471,10 @@ inline EvalResult eval_objective(const ModelData& data,
     }
 
     // Basis weights w_j = exp(clamp(eta_j + sum_k Z_ik d_{k,j}, -kExpClamp, kExpClamp))
-    double h_a = lp;
+    // Reverse-coded PO (rms::orm): g(y) = lp - sum w_j It_j(y), h(y) = -g(y) = -lp + sum w_j It_j(y)
+    double h_a = -lp;
     double hp_a = 0.0;
-    double h_b = lp;
+    double h_b = -lp;
     double delta_h = 0.0;
 
     for (int j = 0; j < J; ++j) {
@@ -524,7 +525,7 @@ inline EvalResult eval_objective(const ModelData& data,
         const double d1 = std::tanh(0.5 * h_a);
         const double d2 = 2.0 * expit_deriv(h_a);
         const double inv_hp = 1.0 / hp_a;
-        g_lp = d1;
+        g_lp = -d1;
         H_ll = d2;
         for (int j = 0; j < J; ++j) {
           const std::size_t jj = static_cast<std::size_t>(j);
@@ -532,7 +533,7 @@ inline EvalResult eval_objective(const ModelData& data,
           aux_vec[jj] = qj;
           g_gam[jj] = d1 * a_vec[jj] - qj;
           if (need_hess) {
-            H_lg[jj] = d2 * a_vec[jj];
+            H_lg[jj] = -d2 * a_vec[jj];
           }
         }
         if (need_hess) {
@@ -557,13 +558,13 @@ inline EvalResult eval_objective(const ModelData& data,
       if (need_grad || need_score || need_hess) {
         const double d1 = -expit(-h_b);
         const double d2 = expit_deriv(h_b);
-        g_lp = d1;
+        g_lp = -d1;
         H_ll = d2;
         for (int j = 0; j < J; ++j) {
           const std::size_t jj = static_cast<std::size_t>(j);
           g_gam[jj] = d1 * b_vec[jj];
           if (need_hess) {
-            H_lg[jj] = d2 * b_vec[jj];
+            H_lg[jj] = -d2 * b_vec[jj];
           }
         }
         if (need_hess) {
@@ -587,13 +588,13 @@ inline EvalResult eval_objective(const ModelData& data,
       if (need_grad || need_score || need_hess) {
         const double d1 = expit(h_a);
         const double d2 = expit_deriv(h_a);
-        g_lp = d1;
+        g_lp = -d1;
         H_ll = d2;
         for (int j = 0; j < J; ++j) {
           const std::size_t jj = static_cast<std::size_t>(j);
           g_gam[jj] = d1 * a_vec[jj];
           if (need_hess) {
-            H_lg[jj] = d2 * a_vec[jj];
+            H_lg[jj] = -d2 * a_vec[jj];
           }
         }
         if (need_hess) {
@@ -625,7 +626,7 @@ inline EvalResult eval_objective(const ModelData& data,
         const double d2_b = expit_deriv(h_b);
         const double d1_a = expit(h_a);
         const double d2_a = expit_deriv(h_a);
-        g_lp = d1_b + d1_a;
+        g_lp = -(d1_b + d1_a);
         H_ll = d2_b + d2_a;
 
         // Compute t_j = (exp(-delta_h) / (1 - exp(-delta_h))) * diff_j safely
@@ -645,7 +646,7 @@ inline EvalResult eval_objective(const ModelData& data,
           aux_vec[jj] = tj;
           g_gam[jj] = d1_b * b_vec[jj] + d1_a * a_vec[jj] - tj;
           if (need_hess) {
-            H_lg[jj] = d2_b * b_vec[jj] + d2_a * a_vec[jj];
+            H_lg[jj] = -(d2_b * b_vec[jj] + d2_a * a_vec[jj]);
           }
         }
         if (need_hess) {

@@ -127,7 +127,7 @@ test_that("two_part_responder(type = 'dependent_ae') integrates accurately and w
     el_i <- cppo:::cppo_eval_lp_W(cont_fit, des_i$X_lp, des_i$Z)
     integrand <- function(yv) {
       ev <- cppo:::cppo_eval_ispline(yv, ks)
-      H <- el_i$lp[1L] + as.numeric(ev$It %*% t(el_i$W))
+      H <- -el_i$lp[1L] + as.numeric(ev$It %*% t(el_i$W))
       hp <- as.numeric(ev$M %*% t(el_i$W))
       f_y <- stats::plogis(H) * stats::plogis(-H) * hp
       nd <- row_i[rep(1L, length(yv)), , drop = FALSE]

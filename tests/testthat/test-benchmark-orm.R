@@ -1,9 +1,10 @@
 # Benchmark grid comparing strict-PO cppo against rms::orm (8.2.1) and mostr (0.2.1)
 # SIGN CONVENTION:
-#   rms::orm models exceedance P(Y >= y) = expit(alpha_y + X beta_orm)
-#   cppo     models CDF        P(Y <= y) = expit(h0(y)  + X beta_cppo)
-# Therefore compare:
-#   -coef(cppo)[x]  vs  coef(orm)[x]
+#   Both rms::orm and cppo use reverse-coded exceedance proportional odds:
+#     rms::orm: logit P(Y >= y) = alpha_y + X beta_orm
+#     cppo:     logit P(Y >= y) = X beta_cppo - h0(y)
+# Therefore compare directly (same sign):
+#   coef(cppo)[x]   vs  coef(orm)[x]
 #   SE(cppo)[x]     vs  SE(orm)[x]
 #   |z|(cppo)[x]    vs  |z|(orm)[x]
 #   p_val(cppo)[x]  vs  p_val(orm)[x]
@@ -24,7 +25,7 @@ test_that("strict-PO cppo closely matches rms::orm on continuous logistic shift 
     fit_cppo <- cppo(y ~ trt + x0, data = dat, cutoff = 130, df = d)
     expect_true(fit_cppo$converged)
 
-    b_cppo <- -stats::coef(fit_cppo)[c("trt", "x0")]
+    b_cppo <- stats::coef(fit_cppo)[c("trt", "x0")]
     se_cppo <- sqrt(diag(stats::vcov(fit_cppo, type = "model"))[c("trt", "x0")])
     z_cppo <- abs(b_cppo / se_cppo)
     p_cppo <- 2.0 * stats::pnorm(-z_cppo)
@@ -54,7 +55,7 @@ test_that("strict-PO cppo matches rms::orm on discrete/tied outcomes and weighte
   fit_cppo_d <- cppo(y_disc ~ trt + x0, data = dat, cutoff = 130, df = 10L)
   expect_true(fit_cppo_d$converged)
   expect_equal(
-    unname(-stats::coef(fit_cppo_d)[c("trt", "x0")]),
+    unname(stats::coef(fit_cppo_d)[c("trt", "x0")]),
     unname(stats::coef(fit_orm_d)[c("trt", "x0")]),
     tolerance = 0.12
   )
@@ -70,7 +71,7 @@ test_that("strict-PO cppo matches rms::orm on discrete/tied outcomes and weighte
     fit_cppo_w <- cppo(y ~ trt + x0, data = dat, weights = w_case, cutoff = 130, df = 8L)
     expect_true(fit_cppo_w$converged)
     expect_equal(
-      unname(-stats::coef(fit_cppo_w)[c("trt", "x0")]),
+      unname(stats::coef(fit_cppo_w)[c("trt", "x0")]),
       unname(stats::coef(fit_orm_w)[c("trt", "x0")]),
       tolerance = 0.08
     )
@@ -124,7 +125,7 @@ test_that("Gaussian random intercept cppo(y ~ trt + x0 + (1 | site)) matches rms
   cluster <- survival::cluster
   fit_orm <- rms::orm(y ~ trt + x0 + cluster(site), data = dat_re, x = TRUE, y = TRUE)
 
-  b_cppo <- -stats::coef(fit_cppo)[c("trt", "x0")]
+  b_cppo <- stats::coef(fit_cppo)[c("trt", "x0")]
   b_orm <- stats::coef(fit_orm)[c("trt", "x0")]
   se_cppo <- sqrt(diag(stats::vcov(fit_cppo, type = "unconditional"))[c("trt", "x0")])
   se_orm <- sqrt(diag(stats::vcov(fit_orm))[c("trt", "x0")])

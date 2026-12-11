@@ -214,3 +214,66 @@ test_that("multi-way clustered vcov and penalized score adjustment work cleanly"
   ac_2w <- marginaleffects::avg_comparisons(fit, variables = "trt", vcov = ~ site + physician)
   expect_true(is.finite(ac_2w$std.error) && ac_2w$std.error > 0)
 })
+
+test_that("reverse-coded rms::orm sign convention holds for coef, ranef, lp, and intercept", {
+  set.seed(905L)
+  G <- 12L
+  m <- 20L
+  n <- G * m
+  site <- factor(rep(paste0("G", seq_len(G)), each = m))
+  u_true <- seq(-1.5, 1.5, length.out = G)
+  trt <- rep(c(0, 1), length.out = n)
+  x0 <- stats::rnorm(n)
+  # Positive location shift in trt (+1.8) and u_true, negative shift in x0 (-1.2)
+  y <- 130 + 5.0 * (1.8 * trt - 1.2 * x0 + u_true[as.integer(site)] + stats::rlogis(n))
+  dat <- data.frame(y = y, trt = trt, x0 = x0, site = site)
+
+  fit_po <- cppo(y ~ trt + x0, data = dat, cutoff = 130, df = 6L)
+  fit_npo <- cppo(y ~ trt + x0, non_po = ~ trt, data = dat, cutoff = 130, df = 6L, non_po_sp = 2.0)
+  fit_re <- cppo(y ~ trt + x0 + (1 | site), data = dat, cutoff = 130, df = 6L)
+
+  # 1. Positive location shift in y yields positive slope coef(fit)
+  expect_gt(unname(stats::coef(fit_po)["trt"]), 0.5)
+  expect_lt(unname(stats::coef(fit_po)["x0"]), -0.5)
+  expect_gt(unname(stats::coef(fit_npo)["trt"]), 0.5)
+  expect_lt(unname(stats::coef(fit_npo)["x0"]), -0.5)
+  expect_gt(unname(stats::coef(fit_re)["trt"]), 0.5)
+  expect_lt(unname(stats::coef(fit_re)["x0"]), -0.5)
+
+  # Positive group shift in y yields positive cppo_ranef()
+  re_hat <- cppo_ranef(fit_re)$site
+  expect_gt(stats::cor(re_hat, u_true), 0.7)
+  expect_gt(mean(re_hat[u_true > 0.5]), 0.0)
+  expect_lt(mean(re_hat[u_true < -0.5]), 0.0)
+
+  # 2. predict(fit, type = "lp") == qlogis(survival at anchor) == -qlogis(cdf at anchor)
+  for (fit in list(fit_po, fit_npo, fit_re)) {
+    y0 <- fit$knot_spec$anchor
+    lp <- stats::predict(fit, newdata = dat, type = "lp")
+    surv_y0 <- stats::predict(fit, newdata = dat, type = "survival", cutoff = y0)
+    cdf_y0 <- stats::predict(fit, newdata = dat, type = "cdf", cutoff = y0)
+    expect_equal(lp, stats::qlogis(surv_y0), tolerance = 1e-11)
+    expect_equal(lp, -stats::qlogis(cdf_y0), tolerance = 1e-11)
+  }
+
+  # 3. Intercept coef(fit)[1] == qlogis(P(Y >= y_0 | x = 0))
+  nd0 <- data.frame(trt = 0, x0 = 0, site = dat$site[1L])
+  for (fit in list(fit_po, fit_npo)) {
+    y0 <- fit$knot_spec$anchor
+    p_exc0 <- stats::predict(fit, newdata = nd0, type = "survival", cutoff = y0)
+    expect_equal(unname(stats::coef(fit)[1L]), stats::qlogis(p_exc0), tolerance = 1e-12)
+  }
+  p_exc0_re <- stats::predict(
+    fit_re, newdata = nd0, type = "survival", cutoff = fit_re$knot_spec$anchor, re_form = NA
+  )
+  expect_equal(unname(stats::coef(fit_re)[1L]), stats::qlogis(p_exc0_re), tolerance = 1e-12)
+
+  # Ground-truth check on intercept sign: when 75% of Y >= y_0, intercept ~ qlogis(0.75) > 0
+  dat_int <- data.frame(y = seq(1, 200, length.out = 200L))
+  fit_int <- cppo(y ~ 1, data = dat_int, cutoff = 50.5, df = 6L)
+  p_exc_int <- stats::predict(fit_int, newdata = dat_int[1L, , drop = FALSE],
+                              type = "survival", cutoff = fit_int$knot_spec$anchor)
+  expect_equal(unname(stats::coef(fit_int)[1L]), stats::qlogis(p_exc_int), tolerance = 1e-12)
+  expect_equal(unname(stats::coef(fit_int)[1L]), stats::qlogis(0.75), tolerance = 0.15)
+  expect_gt(unname(stats::coef(fit_int)[1L]), 0.5)
+})

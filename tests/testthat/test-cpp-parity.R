@@ -154,8 +154,8 @@ test_that("cppo_eval_cpp matches cppo_oracle_eval to machine precision across al
 test_that("cppo_eval_cpp handles strict PO (K_npo = 0) and extreme interval tails stably", {
   prob <- make_parity_problem(n = 80L, seed = 202L, include_censoring = TRUE, K_npo = 0L)
   theta <- prob$theta_init
-  theta[1L] <- 18.0  # push h_a, h_b deep into positive tail
-  theta[2L] <- -35.0 # and some rows deep into negative tail
+  theta[1L] <- 18.0  # push h_a, h_b deep into negative tail
+  theta[2L] <- -35.0 # and some rows deep into positive tail
 
   res_cpp <- cppo_eval_cpp(
     theta = theta, X_lp = prob$X_lp, Z = prob$Z,

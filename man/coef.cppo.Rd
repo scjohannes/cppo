@@ -16,9 +16,10 @@ A named numeric vector.
 }
 \description{
 Returns all parameters of the model. The ones you are likely to want come first
-and carry the names of the covariates. A positive value means that lower
-outcomes are more likely. Exponentiate it to get an odds ratio. For variables in
-\code{non_po}, the coefficient is the log odds ratio at the cutoff.
+and carry the names of the covariates. A positive value means that higher
+outcomes are more likely (matching \code{rms::orm()}). Exponentiate it to get an
+odds ratio for higher outcomes. For variables in \code{non_po}, the coefficient is
+the log odds ratio at the cutoff.
 }
 \details{
 Further entries describe smooth terms (\verb{s(age).1}, ...), group effects
@@ -28,7 +29,7 @@ interpretation.
 }
 \examples{
 fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
-exp(coef(fit)["armdrug"]) # odds ratio
+exp(coef(fit)["armdrug"]) # exceedance odds ratio (Y >= y)
 }
 \seealso{
 \code{\link[=cppo_ranef]{cppo_ranef()}} for group effects, \code{vignette("model-and-likelihood")}

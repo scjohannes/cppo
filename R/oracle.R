@@ -276,9 +276,9 @@ cppo_oracle_eval <- function(theta, X_lp, Z, It_a, M_a, It_b, obs_type,
   w_M_a <- w * M_a_c
   w_It_b <- w * It_b_c
 
-  h_a <- lp + rowSums(w_It_a)
+  h_a <- -lp + rowSums(w_It_a)
   hp_a <- rowSums(w_M_a)
-  h_b <- lp + rowSums(w_It_b)
+  h_b <- -lp + rowSums(w_It_b)
 
   # Per-observation negative log-likelihood phi_i = -ll_i and derivatives w.r.t. (h_a, hp_a, h_b)
   ll_i <- numeric(n)
@@ -367,8 +367,8 @@ cppo_oracle_eval <- function(theta, X_lp, Z, It_a, M_a, It_b, obs_type,
   V_b <- matrix(0.0, nrow = n, ncol = P)
 
   if (P_lp > 0L) {
-    V_a[use_a, seq_len(P_lp)] <- X_lp[use_a, , drop = FALSE]
-    V_b[use_b, seq_len(P_lp)] <- X_lp[use_b, , drop = FALSE]
+    V_a[use_a, seq_len(P_lp)] <- -X_lp[use_a, , drop = FALSE]
+    V_b[use_b, seq_len(P_lp)] <- -X_lp[use_b, , drop = FALSE]
   }
   eta_cols <- P_lp + seq_len(J)
   V_a[, eta_cols] <- w_It_a

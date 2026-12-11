@@ -188,9 +188,9 @@ test_that("oracle handles strict PO (K_npo = 0) and extreme-tail interval censor
   It_a_ext <- matrix(c(0.0, 0.0), nrow = 2L, ncol = 1L)
   It_b_ext <- matrix(c(1.0, 1.0), nrow = 2L, ncol = 1L)
   M_a_ext <- matrix(c(1.0, 1.0), nrow = 2L, ncol = 1L)
-  # Shift beta so h_a = 50, h_b = 51 for obs 1 (and -50, -49 if we use X = c(1, -1))
+  # Shift beta so h_a = -50, h_b = -49 for obs 1 and h_a = 51, h_b = 52 for obs 2
   X_ext2 <- matrix(c(50.0, -51.0), nrow = 2L, ncol = 1L)
-  th_ext <- c(1.0, 0.0) # beta = 1, eta = 0 => w = 1, h_a = c(50, -51), h_b = c(51, -50)
+  th_ext <- c(1.0, 0.0) # beta = 1, eta = 0 => w = 1, h_a = c(-50, 51), h_b = c(-49, 52)
   res_ext <- cppo_oracle_eval(th_ext, X_ext2, NULL, It_a_ext, M_a_ext, It_b_ext, c(3L, 3L))
   expect_true(is.finite(res_ext$nll))
   fn_ext <- function(th) cppo_oracle_eval(th, X_ext2, NULL, It_a_ext, M_a_ext, It_b_ext, c(3L, 3L))$nll
@@ -418,7 +418,7 @@ test_that("oracle supports Gaussian random intercepts via Laplace-REML ridge pen
   # Estimated random effect SD = 1 / sqrt(lambda_re) is positive and correlated with u_true
   sigma_hat <- 1.0 / sqrt(fit_re$lambdas[1L])
   expect_gt(sigma_hat, 0.2)
-  expect_gt(stats::cor(u_hat, -u_true), 0.7)
+  expect_gt(stats::cor(u_hat, u_true), 0.7)
 })
 
 test_that("oracle Wood vcov_uncond remains well-conditioned when a baseline spline hits zero boundary (rep=24 regression)", {

@@ -29,9 +29,10 @@ the logit scale,
 
 $$
 F(y \mid x, z) = \operatorname{expit}\{H(y \mid x, z)\}, \qquad
-H(y \mid x, z) = x^\top\beta + \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y),
+H(y \mid x, z) = -x^\top\beta + \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y),
 $$
 
+or equivalently $\operatorname{logit} P(Y \ge y \mid x, z) = -H(y \mid x, z) = x^\top\beta - \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y)$,
 with weights that are positive by construction,
 
 $$
@@ -45,19 +46,19 @@ $$
 - $z$ holds the covariates named in `non_po`. Their coefficients $d_{kj}$ describe
   departures from proportional odds.
 
-The sign convention is that of a logistic regression for $Y \le y$: a positive $\beta$
-shifts probability toward *lower* values. `MASS::polr()` and `rms::orm()` use the opposite
-sign.
+The sign convention matches `rms::orm()` and `MASS::polr()`: a positive $\beta$ shifts
+probability toward *higher* values ($Y \ge y$).
 
 ### Proportional odds
 
 Without `non_po`, the weights do not depend on covariates and
 
 $$
-\operatorname{logit} P(Y \le y \mid x) = \alpha(y) + x_{-}^\top\beta_{-},
+\operatorname{logit} P(Y \le y \mid x) = \alpha(y) - x_{-}^\top\beta_{-},
 $$
 
-where $\alpha(y)$ collects the intercept and the spline, and $x_{-}$ is $x$ without the
+or equivalently $\operatorname{logit} P(Y \ge y \mid x) = -\alpha(y) + x_{-}^\top\beta_{-}$,
+where $\alpha(y)$ collects the negated intercept and the spline, and $x_{-}$ is $x$ without the
 intercept. The log odds ratio between two covariate values is the same at every $y$. This
 is the cumulative logit model, with a smooth $\alpha(y)$ in place of one intercept per
 distinct outcome value.
@@ -65,10 +66,10 @@ distinct outcome value.
 ### Non-proportional odds
 
 Take a treatment coded $z \in \{0, 1\}$ that appears in both formulas with main
-coefficient $\beta_1$. Its log odds ratio at $y$ is
+coefficient $\beta_1$. Its log odds ratio for $Y \ge y$ is
 
 $$
-\log \mathrm{OR}(y) = \beta_1 + \sum_{j=1}^J e^{\eta_j}\left(e^{d_j} - 1\right)\tilde I_j(y).
+\log \mathrm{OR}(y) = \beta_1 - \sum_{j=1}^J e^{\eta_j}\left(e^{d_j} - 1\right)\tilde I_j(y).
 $$
 
 It is constant if all $d_j = 0$. Because the $\tilde I_j$ vanish at the anchor point, which
@@ -169,12 +170,12 @@ distinct outcome value. The smooth version gives practically the same answer:
 ```{r orm, echo = FALSE, message = FALSE, warning = FALSE, eval = has_pkgs && requireNamespace("rms", quietly = TRUE)}
 o <- rms::orm(hba1c ~ arm + baseline, data = diabetes_trial)
 tr <- c("armdrug", "baseline")
-oc <- -coef(o)[c("arm=drug", "baseline")]
+oc <- coef(o)[c("arm=drug", "baseline")]
 ov <- sqrt(diag(vcov(o, intercepts = "none")))[c("arm=drug", "baseline")]
 knitr::kable(
   data.frame(c("drug", "baseline"), coef(fit)[tr], sqrt(diag(vcov(fit)))[tr], oc, ov),
   digits = 4, row.names = FALSE,
-  col.names = c("Coefficient", "cppo", "SE", "orm (sign reversed)", "SE")
+  col.names = c("Coefficient", "cppo", "SE", "orm", "SE")
 )
 ```
 
@@ -243,7 +244,7 @@ With estimated $\hat H(y \mid x, z)$ and boundary knots $\ell < u$, `predict()` 
 | `"survival"` | $1 - \operatorname{expit}\{\hat H(c)\}$ |
 | `"quantile"` | The $y$ in $[\ell, u]$ that solves $\hat H(y) = \operatorname{logit}(p)$, or `NA` if there is none |
 | `"mean"` | $\ell + \int_\ell^u \{1 - \hat F(y)\}\,dy$ |
-| `"lp"` | $x^\top\hat\beta$, which equals $\hat H$ at the anchor |
+| `"lp"` | $x^\top\hat\beta$, which equals $-\hat H$ (the log odds of $Y \ge y_0$) at the anchor |
 
 The mean is that of $\min\{\max(Y, \ell), u\}$. Without censoring, $\ell$ and $u$ are the
 sample extremes and the distinction is immaterial. With detection limits, it is the mean of

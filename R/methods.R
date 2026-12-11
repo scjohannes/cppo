@@ -207,9 +207,10 @@ cppo_vcov_oneway <- function(
 #' Coefficients of a cppo model
 #'
 #' Returns all parameters of the model. The ones you are likely to want come first
-#' and carry the names of the covariates. A positive value means that lower
-#' outcomes are more likely. Exponentiate it to get an odds ratio. For variables in
-#' `non_po`, the coefficient is the log odds ratio at the cutoff.
+#' and carry the names of the covariates. A positive value means that higher
+#' outcomes are more likely (matching `rms::orm()`). Exponentiate it to get an
+#' odds ratio for higher outcomes. For variables in `non_po`, the coefficient is
+#' the log odds ratio at the cutoff.
 #'
 #' Further entries describe smooth terms (`s(age).1`, ...), group effects
 #' (`re(site).S01`, ...), the shape of the outcome distribution (`eta.1`, ...) and
@@ -224,7 +225,7 @@ cppo_vcov_oneway <- function(
 #'   for the definition of each parameter.
 #' @examples
 #' fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
-#' exp(coef(fit)["armdrug"]) # odds ratio
+#' exp(coef(fit)["armdrug"]) # exceedance odds ratio (Y >= y)
 #' @export
 coef.cppo <- function(object, ...) {
   object$coefficients
@@ -233,7 +234,7 @@ coef.cppo <- function(object, ...) {
 #' Estimated group effects
 #'
 #' For models with random intercepts, such as `(1 | site)`, returns the estimated
-#' effect of each group on the log odds scale. Positive values mean that lower
+#' effect of each group on the log odds scale. Positive values mean that higher
 #' outcomes are more likely in that group than on average.
 #'
 #' @param object A fitted [cppo()] model.
@@ -448,7 +449,8 @@ vcov.cppo <- function(
 #'   * `"quantile"`: the value below which a fraction `probs` of outcomes falls. The
 #'     default is the median.
 #'   * `"mean"`: the mean outcome.
-#'   * `"lp"`: the linear predictor, for technical use.
+#'   * `"lp"`: the exceedance linear predictor at the anchor/cutoff (larger
+#'     values mean higher outcomes, matching `rms::orm()`), for technical use.
 #' @param cutoff One or more cutoffs. By default, the one used in fitting.
 #' @param probs One or more probabilities between 0 and 1, for
 #'   `type = "quantile"`.
@@ -531,7 +533,7 @@ predict.cppo <- function(
 
     ev <- cppo_eval_ispline(cutoff, ks)
     It_c <- ev$It
-    H <- lp + tcrossprod(W, It_c)
+    H <- -lp + tcrossprod(W, It_c)
     res <- if (type == "cdf") stats::plogis(H) else stats::plogis(-H)
     if (any(out_win)) {
       res[, out_win] <- NA_real_
@@ -552,7 +554,7 @@ predict.cppo <- function(
     }
     q_rule <- cppo_composite_gl(L_k, U_k, interior = ks$interior, n_total = 48L)
     It_q <- cppo_eval_ispline(q_rule$nodes, ks)$It
-    H_q <- lp + tcrossprod(W, It_q)
+    H_q <- -lp + tcrossprod(W, It_q)
     S_q <- stats::plogis(-H_q)
     return(as.numeric(L_k + S_q %*% q_rule$weights))
   }
@@ -567,8 +569,8 @@ predict.cppo <- function(
   h_targets <- stats::qlogis(probs)
 
   ev_bnd <- cppo_eval_ispline(c(L_k, U_k), ks)$It
-  h_L <- lp + as.numeric(W %*% ev_bnd[1L, ])
-  h_U <- lp + as.numeric(W %*% ev_bnd[2L, ])
+  h_L <- -lp + as.numeric(W %*% ev_bnd[1L, ])
+  h_U <- -lp + as.numeric(W %*% ev_bnd[2L, ])
 
   out_mat <- matrix(NA_real_, nrow = n_new, ncol = Q)
   any_oob <- FALSE
@@ -602,7 +604,7 @@ predict.cppo <- function(
         break
       }
       ev_a <- cppo_eval_ispline(y_cur[active], ks)
-      h_val <- lp_sub[active] + rowSums(W_sub[active, , drop = FALSE] * ev_a$It)
+      h_val <- -lp_sub[active] + rowSums(W_sub[active, , drop = FALSE] * ev_a$It)
       hp_val <- rowSums(W_sub[active, , drop = FALSE] * ev_a$M)
       diff <- h_val - ht
 

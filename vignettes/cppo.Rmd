@@ -219,7 +219,7 @@ by_cutoff <- lapply(cutoffs, function(k) {
 })
 
 ggplot(do.call(rbind, by_cutoff), aes(cutoff, or)) +
-  geom_hline(yintercept = exp(coef(fit)["armdrug"]), color = "#257de0", linewidth = 1) +
+  geom_hline(yintercept = exp(-coef(fit)["armdrug"]), color = "#257de0", linewidth = 1) +
   geom_pointrange(aes(ymin = low, ymax = high)) +
   scale_y_log10() +
   labs(x = "Cutoff (HbA1c, %)", y = "Odds ratio, drug vs control",
@@ -253,17 +253,20 @@ where the simple model gets it wrong.
 ## Read the model output
 
 You can report the risk difference without ever looking at the coefficients. If you
-do look, they read like those of a logistic regression for "at or below the cutoff":
+do look, they read like those of a logistic regression for "at or above the cutoff":
 
 ```{r summary}
 summary(fit)
 ```
 
 - `armdrug` is the log odds ratio. Exponentiated, it says the odds of being at or
-  below any given cutoff are `r sprintf("%.1f", exp(coef(fit)["armdrug"]))` times as
-  high on the drug.
-- **A positive coefficient means lower values are more likely.** Here that is good
-  news. For an outcome where higher is better, it would be bad news.
+  above any given cutoff are `r sprintf("%.2f", exp(coef(fit)["armdrug"]))` times as
+  high on the drug (equivalently, `r sprintf("%.1f", exp(-coef(fit)["armdrug"]))` times
+  as high for being at or below it).
+- **A positive coefficient means higher values are more likely**, matching `rms::orm()`
+  and `MASS::polr()`. Here `armdrug` is negative, which is good news because lower
+  HbA1c is better. For an outcome where higher is better, a positive coefficient is
+  good news.
 - `Converged: TRUE` is what you want to see. If `cppo()` warns that it did not
   converge, do not use the results until you have read
   [what to do about it](planning-and-reporting.html#when-something-looks-wrong).

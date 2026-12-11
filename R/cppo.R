@@ -198,8 +198,8 @@ cppo_resolve_nonpo_sp <- function(Z_blocks, non_po_sp) {
 #'   * `marginaleffects::avg_comparisons(fit, variables = "arm")` for the
 #'     difference in response rates, and `avg_predictions()` for the rates.
 #'   * `summary()` for coefficients. A **positive** coefficient means that
-#'     **lower** outcomes are more likely. With `non_po`, the coefficient refers
-#'     to the cutoff.
+#'     **higher** outcomes are more likely (matching `rms::orm()`). With
+#'     `non_po`, the coefficient refers to the cutoff.
 #'   * [predict()][predict.cppo] for probabilities, means and quantiles.
 #'   * [vcov()][vcov.cppo] for robust and clustered covariance matrices.
 #'   * `AIC()`, `BIC()`, `logLik()`, `nobs()`, `fitted()` and `update()` work as
@@ -210,13 +210,14 @@ cppo_resolve_nonpo_sp <- function(Z_blocks, non_po_sp) {
 #' errors can be badly wrong. Refit with a smaller `df`, for example `df = 6`.
 #'
 #' @section The model:
-#' \deqn{\mathrm{logit}\,P(Y \le y \mid x, z) = x^\top\beta + \sum_{j=1}^J
+#' \deqn{\mathrm{logit}\,P(Y \ge y \mid x, z) = x^\top\beta - \sum_{j=1}^J
 #' \exp\Big(\eta_j + \sum_k z_k d_{kj}\Big)\,\tilde I_j(y),}{
-#' logit P(Y <= y | x, z) = x'beta + sum_j exp(eta_j + sum_k z_k d_kj) I_j(y),}
+#' logit P(Y >= y | x, z) = x'beta - sum_j exp(eta_j + sum_k z_k d_kj) I_j(y),}
 #' where the \eqn{\tilde I_j}{I_j} are increasing spline functions that are zero at
 #' `cutoff`, and \eqn{z} holds the `non_po` variables. The weights are positive for
-#' any parameter value, so fitted distribution functions always increase. See
-#' `vignette("model-and-likelihood")` and `vignette("penalties-and-inference")`.
+#' any parameter value, so fitted exceedance functions always decrease (and fitted
+#' distribution functions always increase). See `vignette("model-and-likelihood")`
+#' and `vignette("penalties-and-inference")`.
 #'
 #' @seealso `vignette("varying-odds-ratios")` on `non_po` and `window`,
 #'   `vignette("covariates-and-sites")` on smooth terms and random intercepts,
@@ -527,7 +528,8 @@ cppo <- function(
   if (any(valid_info)) {
     p0 <- stats::weighted.mean(as.numeric(is_below[valid_info]), des$weights[valid_info])
     p0 <- min(max(p0, 0.05), 0.95)
-    theta_init[1L] <- stats::qlogis(p0)
+    # Exceedance intercept at anchor: logit P(Y >= anchor) = -logit P(Y <= anchor)
+    theta_init[1L] <- -stats::qlogis(p0)
   }
   theta_init[(P_lp + 1L):(P_lp + J)] <- log(6.0 / J)
 

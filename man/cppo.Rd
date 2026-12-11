@@ -80,8 +80,8 @@ An object of class \code{cppo}. Useful next steps:
 \item \code{marginaleffects::avg_comparisons(fit, variables = "arm")} for the
 difference in response rates, and \code{avg_predictions()} for the rates.
 \item \code{summary()} for coefficients. A \strong{positive} coefficient means that
-\strong{lower} outcomes are more likely. With \code{non_po}, the coefficient refers
-to the cutoff.
+\strong{higher} outcomes are more likely (matching \code{rms::orm()}). With
+\code{non_po}, the coefficient refers to the cutoff.
 \item \link[=predict.cppo]{predict()} for probabilities, means and quantiles.
 \item \link[=vcov.cppo]{vcov()} for robust and clustered covariance matrices.
 \item \code{AIC()}, \code{BIC()}, \code{logLik()}, \code{nobs()}, \code{fitted()} and \code{update()} work as
@@ -110,13 +110,14 @@ errors can be badly wrong. Refit with a smaller \code{df}, for example \code{df 
 
 \section{The model}{
 
-\deqn{\mathrm{logit}\,P(Y \le y \mid x, z) = x^\top\beta + \sum_{j=1}^J
+\deqn{\mathrm{logit}\,P(Y \ge y \mid x, z) = x^\top\beta - \sum_{j=1}^J
 \exp\Big(\eta_j + \sum_k z_k d_{kj}\Big)\,\tilde I_j(y),}{
-logit P(Y <= y | x, z) = x'beta + sum_j exp(eta_j + sum_k z_k d_kj) I_j(y),}
+logit P(Y >= y | x, z) = x'beta - sum_j exp(eta_j + sum_k z_k d_kj) I_j(y),}
 where the \eqn{\tilde I_j}{I_j} are increasing spline functions that are zero at
 \code{cutoff}, and \eqn{z} holds the \code{non_po} variables. The weights are positive for
-any parameter value, so fitted distribution functions always increase. See
-\code{vignette("model-and-likelihood")} and \code{vignette("penalties-and-inference")}.
+any parameter value, so fitted exceedance functions always decrease (and fitted
+distribution functions always increase). See \code{vignette("model-and-likelihood")}
+and \code{vignette("penalties-and-inference")}.
 }
 
 \examples{

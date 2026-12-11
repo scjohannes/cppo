@@ -30,10 +30,10 @@ ordinal models. The full technical specification is in
 `cppo()` fits a cumulative logit model to a continuous outcome,
 
 $$
-\operatorname{logit} P(Y \le y \mid x) = \alpha(y) + x^\top\beta,
+\operatorname{logit} P(Y \le y \mid x) = \alpha(y) - x^\top\beta,
 $$
 
-It has two parts:
+or equivalently $\operatorname{logit} P(Y \ge y \mid x) = -\alpha(y) + x^\top\beta$, matching `rms::orm()`. It has two parts:
 
 - **$\alpha(y)$ describes the shape of the outcome distribution.** It can be any smooth increasing function,
   so the outcome may be skewed or have long tails. `cppo` represents it by a monotone spline. There are
@@ -55,7 +55,7 @@ You do not need a spline to analyze a continuous outcome with a cumulative logit
 model as
 
 $$
-\alpha(Y) = -x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
+\alpha(Y) = x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
 $$
 
 It is a linear model for a *transformed* outcome, and $\alpha$ is the transformation. The question is how much
@@ -63,13 +63,8 @@ we want to assume about it.
 
 ### The alternatives
 
-**A straight line**, $\alpha(y) = a + by$ with $b > 0$, is a linear regression with logistic errors. Replace the logistic by the normal
-distribution, and it is the usual linear regression. It needs only two parameters and is the most precise if it is right. But
-response rates depend directly on the shape of the distribution, so they are wrong if the shape is wrong. You can
-transform the outcome first, for example with a logarithm, but then you have to pick the transformation.
-
-**A few categories** with one intercept each, as in `MASS::polr()`. This makes no assumption about the shape. It
-loses some information, the categories are arbitrary, and you only get probabilities at their limits.
+**A few categories** with one intercept each, as in `rms::orm()` or `MASS::polr()`. This makes no assumption about the
+shape. It loses some information, the categories are arbitrary, and you only get probabilities at their limits.
 
 **One intercept for every distinct value**, as in `rms::orm()`. $\alpha$ is then a step function that
 jumps at each observed value (Liu and colleagues 2017). Nothing is assumed about the shape, no information is lost, and
@@ -78,10 +73,10 @@ the estimated odds ratio does not change if you transform the outcome. The price
 **A monotone spline**, as in `cppo`. $\alpha$ is a smooth increasing curve with a handful of parameters, 8 by default and
 an intercept. It adapts to the shape of the distribution, with no need to pick a transformation.
 
-Here are all four for the urine albumin of the example trial, which is very skewed and has detection limits. The
+Here are all three for the urine albumin of the example trial, which is very skewed and has detection limits. The
 model adjusts for arm and baseline, and the target is 30 or lower:
 
-```{r alpha-fits, include = FALSE, eval = has_pkgs && requireNamespace("rms", quietly = TRUE) && requireNamespace("survival", quietly = TRUE)}
+```{r alpha-fits, include = FALSE, eval = has_pkgs && requireNamespace("rms", quietly = TRUE)}
 library(cppo)
 d <- diabetes_trial
 value <- as.numeric(gsub("[<>]", "", d$uacr))
@@ -94,15 +89,6 @@ alpha_row <- function(label, parameters, beta, se, p0, p1) {
   data.frame(label, parameters, sprintf("%.2f (%.2f)", beta, se), sprintf("%.1f%%", 100 * p0),
     sprintf("%.1f%%", 100 * p1), sprintf("%.1f", 100 * (p1 - p0)))
 }
-# straight line, for the outcome or its logarithm
-line <- function(tr, label) {
-  t1 <- ifelse(low, NA, tr(value))
-  t2 <- ifelse(high, NA, tr(value))
-  m <- survival::survreg(survival::Surv(t1, t2, type = "interval2") ~ arm + baseline, data = d, dist = "logistic")
-  b <- coef(m)
-  p <- function(a) mean(plogis((tr(30) - b[1] - b[2] * a - b[3] * d$baseline) / m$scale))
-  list(m = m, row = alpha_row(label, 2, -b[2] / m$scale, sqrt(vcov(m)[2, 2]) / m$scale, p(0), p(1)))
-}
 # one intercept per distinct value of y
 steps <- function(y, at, label) {
   d$y_step <- y
@@ -111,11 +97,9 @@ steps <- function(y, at, label) {
   k <- which(sort(unique(y)) > at)[1] - 1
   p <- function(a) mean(plogis(-(b[k] + b["arm=drug"] * a + b["baseline"] * d$baseline)))
   se <- sqrt(vcov(m, intercepts = "none")["arm=drug", "arm=drug"])
-  list(m = m, row = alpha_row(label, length(unique(y)) - 1, -b["arm=drug"], se, p(0), p(1)))
+  list(m = m, row = alpha_row(label, length(unique(y)) - 1, b["arm=drug"], se, p(0), p(1)))
 }
 y_rank <- ifelse(low, 0, ifelse(high, 301, value)) # beyond the limits: lowest and highest category
-a_line <- line(identity, "Straight line")
-a_log <- line(log, "Straight line, log outcome")
 a_cat <- steps(as.integer(cut(y_rank, c(-1, 10, 30, 100, 400))), 2, "Four categories (10, 30, 100)")
 a_orm <- steps(y_rank, 30, "One intercept per value")
 a_fit <- cppo::cppo(cens_y(lower, upper) ~ arm + baseline, data = d, cutoff = 30)
@@ -125,39 +109,36 @@ a_spline <- alpha_row("Monotone spline", length(coef(a_fit)) - 2, coef(a_fit)[["
 raw <- tapply(y_rank <= 30, d$arm, mean)
 ```
 
-```{r alpha-figure, echo = FALSE, fig.height = 4, eval = knitr::opts_chunk$get("eval") && exists("a_orm"), fig.alt = "Estimated alpha of y for urine albumin from 5 to 150. The step function with one intercept per value rises steeply at first and then flattens. The spline follows it closely. The straight line is too high at the lowest values, too low between about 15 and 65, and too high beyond."}
+```{r alpha-figure, echo = FALSE, fig.height = 4, eval = knitr::opts_chunk$get("eval") && exists("a_orm"), fig.alt = "Estimated alpha of y for urine albumin from 5 to 150. The step function with one intercept per value rises steeply at first and then flattens. The spline follows it closely."}
 x0 <- mean(d$baseline)
 gy <- seq(5.05, 150, by = 0.1)
 yu <- sort(unique(y_rank))
 bo <- coef(a_orm$m)
-bl <- coef(a_line$m)
-ty <- c("One intercept per value", "Monotone spline", "Straight line")
+ty <- c("One intercept per value", "Monotone spline")
 al <- rbind(
   data.frame(y = gy, a = -(bo[findInterval(gy, yu)] + bo["baseline"] * x0), m = ty[1]),
   data.frame(y = gy, a = qlogis(as.vector(predict(a_fit, newdata = data.frame(arm = "control", baseline = x0), cutoff = gy))),
-    m = ty[2]),
-  data.frame(y = gy, a = (gy - bl[1] - bl[3] * x0) / a_line$m$scale, m = ty[3])
+    m = ty[2])
 )
 al$m <- factor(al$m, ty)
 ggplot2::ggplot(al, ggplot2::aes(y, a, color = m, linewidth = m)) +
   ggplot2::geom_vline(xintercept = 30, linetype = 2, color = "#555555") +
   ggplot2::geom_line() +
-  ggplot2::scale_color_manual(values = setNames(c("#aaaaaa", "#257de0", "#f47230"), ty), name = NULL) +
-  ggplot2::scale_linewidth_manual(values = setNames(c(2, 0.8, 0.8), ty), name = NULL) +
+  ggplot2::scale_color_manual(values = setNames(c("#aaaaaa", "#257de0"), ty), name = NULL) +
+  ggplot2::scale_linewidth_manual(values = setNames(c(2, 0.8), ty), name = NULL) +
   ggplot2::labs(x = "Urine albumin", y = "Log odds of this value or lower",
     subtitle = "Control arm, average baseline. Dashed line: the target.")
 ```
 
 ```{r alpha-table, echo = FALSE, eval = knitr::opts_chunk$get("eval") && exists("a_orm")}
 knitr::kable(
-  rbind(a_line$row, a_log$row, a_cat$row, a_orm$row, a_spline), row.names = FALSE, align = "lrrrrr",
+  rbind(a_cat$row, a_orm$row, a_spline), row.names = FALSE, align = "lrrrrr",
   col.names = c("$\\alpha(y)$", "Parameters for $\\alpha$", "Log odds ratio (SE)", "Control", "Drug", "Difference")
 )
 ```
 
 Observed, without a model, `r if (exists("raw")) sprintf("%.1f%% on control and %.1f%% on the drug", 100 * raw[1], 100 * raw[2])` reached
-the target. The straight line is far off, because the outcome is skewed. Its logarithm happens to
-work well here, but you would have to know that in advance. The other three need no such choice.
+the target.
 
 ### With one odds ratio, the spline changes little
 
@@ -170,11 +151,12 @@ patients.
 ### What the spline makes possible
 
 **Effects that vary with the outcome.** This is the main reason. If the odds ratio may change with $y$, we need a curve
-$\beta(y)$. With a separate odds ratio at every distinct value, the curve would be mostly noise, and the gain over
-logistic regression would be gone. We want a *smooth* curve, pulled toward a constant. In `cppo`, the same spline functions that describe
+$\beta(y)$. Without a penalty, a separate odds ratio at every distinct value would make the curve mostly noise, and the gain over
+logistic regression would be gone. We want a *smooth* curve, pulled toward a constant. A penalty could do this with a step function too,
+with one deviation per distinct value. The spline needs about ten. In `cppo`, the same spline functions that describe
 $\alpha(y)$ also describe how the effect departs from a constant, and the penalty acts on their coefficients.
 
-**Valid probabilities.** Once effects vary, $\alpha(y) + x^\top\beta(y)$ has to increase in $y$ for every patient.
+**Valid probabilities.** Once effects vary, $\alpha(y) - x^\top\beta(y)$ has to increase in $y$ for every patient.
 Otherwise the model claims that fewer patients are below 8 than below 7. If varying effects are simply added to separate
 intercepts, nothing prevents this. The spline is built from increasing functions with positive weights,
 so it cannot happen. [The parameterization in pictures](parameterization.html) shows how this works.
@@ -199,8 +181,7 @@ recomputes the predictions for each parameter, so about ten are more convenient 
   [as ranges](detection-limits.html#rounded-values), or use `orm()`.
 - **Transforming the outcome changes the result slightly**, because a smooth curve in $y$ is not exactly the same as
   a smooth curve in $\log y$. The knots are quantiles, which keeps the difference small.
-- **It says nothing beyond the observed range.** The curve is constant there. The same is true of the step function. Only the
-  straight line extrapolates, for better or worse.
+- **It says nothing beyond the observed range.** The curve is constant there. The same is true of the step function.
 - **Fitting is harder.** Models with `non_po` sometimes do not converge at the first attempt.
 
 ## The estimand
@@ -233,7 +214,7 @@ library(marginaleffects)
 
 fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
 
-exp(coef(fit)["armdrug"]) # conditional on baseline
+exp(-coef(fit)["armdrug"]) # conditional on baseline (for Y <= 7)
 avg_comparisons(fit, variables = "arm", comparison = "lnoravg", transform = exp)
 ```
 
@@ -302,10 +283,10 @@ $$
 The utility of a category is the share of all patients who did worse, counting ties as half. It is close to 1 for the best
 and close to 0 for the worst category. $\hat\theta$ is the probability that a treated patient has a
 better outcome than a control patient, again counting ties as half. One step from $\beta = 0$ toward the maximum of the
-likelihood gives the log odds ratio
+likelihood gives the log odds ratio (for lower values)
 
 $$
-\hat\beta \approx \frac{6\,(\hat\theta - \tfrac12)}{1 - \sum_k \bar p_k^3} .
+-\hat\beta \approx \frac{6\,(\hat\theta - \tfrac12)}{1 - \sum_k \bar p_k^3} .
 $$
 
 The step in utility from one category to the next is $u_k - u_{k+1} = (\bar p_k + \bar p_{k+1}) / 2$. So the distance between two
@@ -317,7 +298,7 @@ $\hat F_{1k} - \hat F_{0k} \approx \bar F_k (1 - \bar F_k) \log\widehat{\mathrm{
 estimate into
 
 $$
-\hat\beta \approx \frac{\sum_{k=1}^{K-1} w_k \log\widehat{\mathrm{OR}}_k}{\sum_{k=1}^{K-1} w_k},
+-\hat\beta \approx \frac{\sum_{k=1}^{K-1} w_k \log\widehat{\mathrm{OR}}_k}{\sum_{k=1}^{K-1} w_k},
 \qquad w_k = \bar F_k (1 - \bar F_k)(\bar p_k + \bar p_{k+1}) .
 $$
 
@@ -341,7 +322,7 @@ implied <- function(k, drug) {
 drug <- diabetes_trial$arm == "drug"
 iw <- implied(as.integer(cut(diabetes_trial$glucose, c(-Inf, 6, 7, 8, 10, 12, Inf))), drug)
 iw_avg <- sum(iw$w * iw$lor)
-iw_fit <- coef(cppo::cppo(glucose ~ arm, data = diabetes_trial))[["armdrug"]]
+iw_fit <- -coef(cppo::cppo(glucose ~ arm, data = diabetes_trial))[["armdrug"]]
 knitr::kable(
   data.frame(
     c("6 or lower", "6 to 7", "7 to 8", "8 to 10", "10 to 12", "above 12"),
@@ -354,7 +335,7 @@ knitr::kable(
 ```
 
 The weighted average of the log odds ratios is `r sprintf("%.2f", iw_avg)`, and the one-step estimate is
-`r sprintf("%.2f", iw$one_step)`. `cppo(glucose ~ arm)`, which uses the exact values, gives
+`r sprintf("%.2f", iw$one_step)`. `-coef(cppo(glucose ~ arm))` (negated to match "at or below"), which uses the exact values, gives
 `r sprintf("%.2f", iw_fit)`. At the target of 7, the observed log odds ratio is only
 `r sprintf("%.2f", iw$lor[2])`, but that cutoff has `r sprintf("%.0f", 100 * iw$w[2])`% of the weight, and
 the others pull the estimate up.

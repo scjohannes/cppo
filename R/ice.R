@@ -557,7 +557,7 @@ predict.two_part_responder <- function(
 
   # Boundary mass at L_k
   ev_L <- cppo_eval_ispline(L_k, ks)$It
-  F_L <- stats::plogis(lp + as.numeric(W %*% ev_L[1L, ]))
+  F_L <- stats::plogis(-lp + as.numeric(W %*% ev_L[1L, ]))
   nd_L <- newdata
   nd_L[[y_var]] <- rep(L_k, n_new)
   p_no_ice_L <- 1.0 - as.numeric(stats::predict(
@@ -604,7 +604,7 @@ predict.two_part_responder <- function(
     n_q <- length(y_q)
 
     ev_q <- cppo_eval_ispline(y_q, ks)
-    H_q <- lp + tcrossprod(W, ev_q$It)
+    H_q <- -lp + tcrossprod(W, ev_q$It)
     hp_q <- tcrossprod(W, ev_q$M)
     f_q <- stats::plogis(H_q) * stats::plogis(-H_q) * hp_q
 
@@ -624,7 +624,7 @@ predict.two_part_responder <- function(
     # Upper tail mass if c_val > U_k (unwindowed)
     if (c_val > U_k) {
       ev_U <- cppo_eval_ispline(U_k, ks)$It
-      S_U <- stats::plogis(-(lp + as.numeric(W %*% ev_U[1L, ])))
+      S_U <- stats::plogis(lp - as.numeric(W %*% ev_U[1L, ]))
       nd_U <- newdata
       nd_U[[y_var]] <- rep(U_k, n_new)
       p_no_ice_U <- 1.0 - as.numeric(stats::predict(

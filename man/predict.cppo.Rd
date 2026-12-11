@@ -28,7 +28,8 @@ below \code{cutoff}.
 \item \code{"quantile"}: the value below which a fraction \code{probs} of outcomes falls. The
 default is the median.
 \item \code{"mean"}: the mean outcome.
-\item \code{"lp"}: the linear predictor, for technical use.
+\item \code{"lp"}: the exceedance linear predictor at the anchor/cutoff (larger
+values mean higher outcomes, matching \code{rms::orm()}), for technical use.
 }}
 
 \item{cutoff}{One or more cutoffs. By default, the one used in fitting.}

@@ -22,7 +22,7 @@
       <svg id="v1-cdf" viewBox="0 0 300 220" class="cppo-svg"></svg>
     </div>
     <div>
-      <div class="cppo-panel-head"><strong>3. Log odds ratio at y</strong><span>dot = cutoff</span></div>
+      <div class="cppo-panel-head"><strong>3. Log odds ratio (Y &le; y)</strong><span>dot = cutoff</span></div>
       <svg id="v1-lor" viewBox="0 0 300 220" class="cppo-svg"></svg>
     </div>
   </div>
@@ -117,7 +117,7 @@
       <polyline points="${lPts}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
       <circle cx="${xY(cCut).toFixed(1)}" cy="${yL(betaAtC).toFixed(1)}" r="4.5" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.5"/>
       <line x1="${pL + 4}" y1="13" x2="${pL + 20}" y2="13" stroke="var(--cv-c3)" stroke-width="1.6" stroke-dasharray="4 2"/>
-      <text x="${pL + 24}" y="17" font-size="11" fill="var(--cv-muted)">&beta;</text>
+      <text x="${pL + 24}" y="17" font-size="11" fill="var(--cv-muted)">&minus;&beta;</text>
     `;
     [5.5, 7, 8.5, 9.5].forEach(yt => {
       mL += `<text x="${xY(yt).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
