@@ -14,10 +14,13 @@ inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md
 cumulative logit model to a continuous outcome,
 
 ``` math
-\operatorname{logit} P(Y \le y \mid x) = \alpha(y) + x^\top\beta,
+\operatorname{logit} P(Y \le y \mid x) = \alpha(y) - x^\top\beta,
 ```
 
-It has two parts:
+or equivalently
+$`\operatorname{logit} P(Y \ge y \mid x) = -\alpha(y) + x^\top\beta`$,
+matching [`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html). It has
+two parts:
 
 - **$`\alpha(y)`$ describes the shape of the outcome distribution.** It
   can be any smooth increasing function, so the outcome may be skewed or
@@ -44,7 +47,7 @@ You do not need a spline to analyze a continuous outcome with a
 cumulative logit model. To see the alternatives, write the model as
 
 ``` math
-\alpha(Y) = -x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
+\alpha(Y) = x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
 ```
 
 It is a linear model for a *transformed* outcome, and $`\alpha`$ is the
@@ -52,15 +55,8 @@ transformation. The question is how much we want to assume about it.
 
 ### The alternatives
 
-**A straight line**, $`\alpha(y) = a + by`$ with $`b > 0`$, is a linear
-regression with logistic errors. Replace the logistic by the normal
-distribution, and it is the usual linear regression. It needs only two
-parameters and is the most precise if it is right. But response rates
-depend directly on the shape of the distribution, so they are wrong if
-the shape is wrong. You can transform the outcome first, for example
-with a logarithm, but then you have to pick the transformation.
-
 **A few categories** with one intercept each, as in
+[`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html) or
 [`MASS::polr()`](https://rdrr.io/pkg/MASS/man/polr.html). This makes no
 assumption about the shape. It loses some information, the categories
 are arbitrary, and you only get probabilities at their limits.
@@ -77,28 +73,23 @@ curve with a handful of parameters, 8 by default and an intercept. It
 adapts to the shape of the distribution, with no need to pick a
 transformation.
 
-Here are all four for the urine albumin of the example trial, which is
+Here are all three for the urine albumin of the example trial, which is
 very skewed and has detection limits. The model adjusts for arm and
 baseline, and the target is 30 or lower:
 
 ![Estimated alpha of y for urine albumin from 5 to 150. The step
 function with one intercept per value rises steeply at first and then
-flattens. The spline follows it closely. The straight line is too high
-at the lowest values, too low between about 15 and 65, and too high
-beyond.](statistical-overview_files/figure-html/alpha-figure-1.png)
+flattens. The spline follows it
+closely.](statistical-overview_files/figure-html/alpha-figure-1.png)
 
 | $`\alpha(y)`$ | Parameters for $`\alpha`$ | Log odds ratio (SE) | Control | Drug | Difference |
 |:---|---:|---:|---:|---:|---:|
-| Straight line | 2 | 0.30 (0.15) | 50.7% | 57.8% | 7.2 |
-| Straight line, log outcome | 2 | 0.41 (0.15) | 60.7% | 69.6% | 8.9 |
-| Four categories (10, 30, 100) | 3 | 0.40 (0.17) | 61.6% | 70.2% | 8.7 |
-| One intercept per value | 320 | 0.41 (0.16) | 61.4% | 70.3% | 8.9 |
-| Monotone spline | 9 | 0.41 (0.16) | 60.5% | 69.5% | 9.0 |
+| Four categories (10, 30, 100) | 3 | -0.40 (0.17) | 61.6% | 70.2% | 8.7 |
+| One intercept per value | 320 | -0.41 (0.16) | 61.4% | 70.3% | 8.9 |
+| Monotone spline | 9 | -0.41 (0.16) | 60.5% | 69.5% | 9.0 |
 
 Observed, without a model, 59.2% on control and 72.0% on the drug
-reached the target. The straight line is far off, because the outcome is
-skewed. Its logarithm happens to work well here, but you would have to
-know that in advance. The other three need no such choice.
+reached the target.
 
 ### With one odds ratio, the spline changes little
 
@@ -117,15 +108,17 @@ patients.
 ### What the spline makes possible
 
 **Effects that vary with the outcome.** This is the main reason. If the
-odds ratio may change with $`y`$, we need a curve $`\beta(y)`$. With a
-separate odds ratio at every distinct value, the curve would be mostly
-noise, and the gain over logistic regression would be gone. We want a
-*smooth* curve, pulled toward a constant. In `cppo`, the same spline
-functions that describe $`\alpha(y)`$ also describe how the effect
-departs from a constant, and the penalty acts on their coefficients.
+odds ratio may change with $`y`$, we need a curve $`\beta(y)`$. Without
+a penalty, a separate odds ratio at every distinct value would make the
+curve mostly noise, and the gain over logistic regression would be gone.
+We want a *smooth* curve, pulled toward a constant. A penalty could do
+this with a step function too, with one deviation per distinct value.
+The spline needs about ten. In `cppo`, the same spline functions that
+describe $`\alpha(y)`$ also describe how the effect departs from a
+constant, and the penalty acts on their coefficients.
 
 **Valid probabilities.** Once effects vary,
-$`\alpha(y) + x^\top\beta(y)`$ has to increase in $`y`$ for every
+$`\alpha(y) - x^\top\beta(y)`$ has to increase in $`y`$ for every
 patient. Otherwise the model claims that fewer patients are below 8 than
 below 7. If varying effects are simply added to separate intercepts,
 nothing prevents this. The spline is built from increasing functions
@@ -167,8 +160,7 @@ observed values.
   smooth curve in $`y`$ is not exactly the same as a smooth curve in
   $`\log y`$. The knots are quantiles, which keeps the difference small.
 - **It says nothing beyond the observed range.** The curve is constant
-  there. The same is true of the step function. Only the straight line
-  extrapolates, for better or worse.
+  there. The same is true of the step function.
 - **Fitting is harder.** Models with `non_po` sometimes do not converge
   at the first attempt.
 
@@ -210,7 +202,7 @@ library(marginaleffects)
 
 fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
 
-exp(coef(fit)["armdrug"]) # conditional on baseline
+exp(-coef(fit)["armdrug"]) # conditional on baseline (for Y <= 7)
 #> armdrug 
 #>   2.057
 avg_comparisons(fit, variables = "arm", comparison = "lnoravg", transform = exp)
@@ -305,10 +297,10 @@ counting ties as half. It is close to 1 for the best and close to 0 for
 the worst category. $`\hat\theta`$ is the probability that a treated
 patient has a better outcome than a control patient, again counting ties
 as half. One step from $`\beta = 0`$ toward the maximum of the
-likelihood gives the log odds ratio
+likelihood gives the log odds ratio (for lower values)
 
 ``` math
-\hat\beta \approx \frac{6\,(\hat\theta - \tfrac12)}{1 - \sum_k \bar p_k^3} .
+-\hat\beta \approx \frac{6\,(\hat\theta - \tfrac12)}{1 - \sum_k \bar p_k^3} .
 ```
 
 The step in utility from one category to the next is
@@ -323,7 +315,7 @@ $`\hat F_{1k} - \hat F_{0k} \approx \bar F_k (1 - \bar F_k) \log\widehat{\mathrm
 for moderate effects, turn the same estimate into
 
 ``` math
-\hat\beta \approx \frac{\sum_{k=1}^{K-1} w_k \log\widehat{\mathrm{OR}}_k}{\sum_{k=1}^{K-1} w_k},
+-\hat\beta \approx \frac{\sum_{k=1}^{K-1} w_k \log\widehat{\mathrm{OR}}_k}{\sum_{k=1}^{K-1} w_k},
 \qquad w_k = \bar F_k (1 - \bar F_k)(\bar p_k + \bar p_{k+1}) .
 ```
 
@@ -343,10 +335,10 @@ constant, in six categories:
 | above 12   |    8.4% |  0.8% |            0.02 |        |                |        |
 
 The weighted average of the log odds ratios is 1.05, and the one-step
-estimate is 0.98. `cppo(glucose ~ arm)`, which uses the exact values,
-gives 0.99. At the target of 7, the observed log odds ratio is only
-0.71, but that cutoff has 33% of the weight, and the others pull the
-estimate up.
+estimate is 0.98. `-coef(cppo(glucose ~ arm))` (negated to match “at or
+below”), which uses the exact values, gives 0.99. At the target of 7,
+the observed log odds ratio is only 0.71, but that cutoff has 33% of the
+weight, and the others pull the estimate up.
 
 The utilities may not be the ones you would choose. Going from “7 to 8”
 to “8 to 10” costs 0.30. Going from “10 to 12” to “above 12” costs 0.07,

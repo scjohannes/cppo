@@ -413,9 +413,9 @@ example</a> shows.</p>
 <div class="section level3">
 <h3 id="the-coefficient-has-the-wrong-sign">The coefficient has the “wrong” sign<a class="anchor" aria-label="anchor" href="#the-coefficient-has-the-wrong-sign"></a>
 </h3>
-<p>Positive means <em>lower</em> values are more likely.
-<code>polr()</code> and <code>orm()</code> have it the other way
-around.</p>
+<p>Positive means <em>higher</em> values are more likely, matching
+<code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code> and <code><a href="https://rdrr.io/pkg/MASS/man/polr.html" class="external-link">MASS::polr()</a></code>. A logistic
+regression for <code>y &lt;= cutoff</code> has the opposite sign.</p>
 </div>
 <div class="section level3">
 <h3 id="the-standard-error-is-no-smaller-than-with-logistic-regression">The standard error is no smaller than with logistic regression<a class="anchor" aria-label="anchor" href="#the-standard-error-is-no-smaller-than-with-logistic-regression"></a>

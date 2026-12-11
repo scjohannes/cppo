@@ -277,7 +277,7 @@ number. So run them and look:</p>
 <span><span class="op">}</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="va">by_cutoff</span><span class="op">)</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">cutoff</span>, <span class="va">or</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_hline</a></span><span class="op">(</span>yintercept <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">[</span><span class="st">"armdrug"</span><span class="op">]</span><span class="op">)</span>, color <span class="op">=</span> <span class="st">"#257de0"</span>, linewidth <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_hline</a></span><span class="op">(</span>yintercept <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">[</span><span class="st">"armdrug"</span><span class="op">]</span><span class="op">)</span>, color <span class="op">=</span> <span class="st">"#257de0"</span>, linewidth <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_linerange.html" class="external-link">geom_pointrange</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>ymin <span class="op">=</span> <span class="va">low</span>, ymax <span class="op">=</span> <span class="va">high</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html" class="external-link">scale_y_log10</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Cutoff (HbA1c, %)"</span>, y <span class="op">=</span> <span class="st">"Odds ratio, drug vs control"</span>,</span>
@@ -319,7 +319,7 @@ it wrong.</p>
 </h2>
 <p>You can report the risk difference without ever looking at the
 coefficients. If you do look, they read like those of a logistic
-regression for “at or below the cutoff”:</p>
+regression for “at or above the cutoff”:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Continuous Partial Proportional Odds (cppo) Model Summary</span></span>
@@ -328,9 +328,9 @@ regression for “at or below the cutoff”:</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Linear predictor coefficients (vcov = 'model'):</span></span>
 <span><span class="co">#&gt;             Estimate Std. Error z value Pr(&gt;|z|)    </span></span>
-<span><span class="co">#&gt; (Intercept)   5.2734     0.7945    6.64  3.2e-11 ***</span></span>
-<span><span class="co">#&gt; armdrug       0.7214     0.1573    4.59  4.5e-06 ***</span></span>
-<span><span class="co">#&gt; baseline     -0.8090     0.0982   -8.24  &lt; 2e-16 ***</span></span>
+<span><span class="co">#&gt; (Intercept)  -5.2734     0.7945   -6.64  3.2e-11 ***</span></span>
+<span><span class="co">#&gt; armdrug      -0.7214     0.1573   -4.59  4.5e-06 ***</span></span>
+<span><span class="co">#&gt; baseline      0.8090     0.0982    8.24  &lt; 2e-16 ***</span></span>
 <span><span class="co">#&gt; ---</span></span>
 <span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -338,12 +338,15 @@ regression for “at or below the cutoff”:</p>
 <ul>
 <li>
 <code>armdrug</code> is the log odds ratio. Exponentiated, it says
-the odds of being at or below any given cutoff are 2.1 times as high on
-the drug.</li>
+the odds of being at or above any given cutoff are 0.49 times as high on
+the drug (equivalently, 2.1 times as high for being at or below
+it).</li>
 <li>
-<strong>A positive coefficient means lower values are more
-likely.</strong> Here that is good news. For an outcome where higher is
-better, it would be bad news.</li>
+<strong>A positive coefficient means higher values are more
+likely</strong>, matching <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code> and
+<code><a href="https://rdrr.io/pkg/MASS/man/polr.html" class="external-link">MASS::polr()</a></code>. Here <code>armdrug</code> is negative, which
+is good news because lower HbA1c is better. For an outcome where higher
+is better, a positive coefficient is good news.</li>
 <li>
 <code>Converged: TRUE</code> is what you want to see. If
 <code><a href="../reference/cppo.html">cppo()</a></code> warns that it did not converge, do not use the

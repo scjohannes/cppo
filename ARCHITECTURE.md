@@ -130,29 +130,39 @@ cppo_control(
 
 ## 2. Model
 
-### CDF Sign Convention & Monotone Link
+### Reverse-Coded PO Sign Convention & Monotone Link
 
-The continuous partial proportional odds model parameterizes the
-conditional cumulative distribution function (CDF) as:
+The continuous partial proportional odds model follows the
+[`rms::orm`](https://rdrr.io/pkg/rms/man/orm.html) reverse-coded
+proportional odds convention, parameterizing the conditional exceedance
+(survival) probability as:
 ``` math
-F(y \mid x, z) = P(Y \le y \mid x, z) = \operatorname{expit}\!\big(h(y \mid x, z)\big) = \frac{1}{1 + \exp(-h(y \mid x, z))},
+S(y \mid x, z) = P(Y \ge y \mid x, z) = \operatorname{expit}\!\big(g(y \mid x, z)\big), \qquad g(y \mid x, z) = x_{\text{lp}}^\top \beta - \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y),
 ```
-where the strictly increasing transformation function $`h(y \mid x, z)`$
-is:
+with positive spline weights
+$`w_j(z) = \exp\!\left(\eta_j + \sum_{k=1}^{K_{\text{npo}}} Z_{ik}\, d_{k,j}\right) > 0`$.
+Equivalently, the conditional cumulative distribution function (CDF) is:
 ``` math
-h(y \mid x, z) = x_{\text{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y), \qquad w_j(z) = \exp\!\left(\eta_j + \sum_{k=1}^{K_{\text{npo}}} Z_{ik}\, d_{k,j}\right) > 0.
+F(y \mid x, z) = P(Y \le y \mid x, z) = 1 - S(y \mid x, z) = \operatorname{expit}\!\big(h(y \mid x, z)\big), \qquad h(y \mid x, z) = -g(y \mid x, z) = -x_{\text{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y).
 ```
 
-Here: - $`I_1(y), \dots, I_J(y) \in [0, 1]`$ are exact monotone cubic
-I-splines (Ramsay 1988, order $`k = 4`$) with derivative
+Here: - Positive linear predictor coefficients $`\beta_k > 0`$ (and
+positive 1D smooths / random intercepts) shift the distribution of
+$`Y`$**upward** (higher outcomes more likely), matching
+[`rms::orm`](https://rdrr.io/pkg/rms/man/orm.html). -
+$`I_1(y), \dots, I_J(y) \in [0, 1]`$ are exact monotone cubic I-splines
+(Ramsay 1988, order $`k = 4`$) with derivative
 $`d I_j(y) / dy = M_j(y) \ge 0`$ (quadratic M-splines, order 3) on
 $`[L_{\text{knot}}, U_{\text{knot}}]`$, satisfying $`I_j(y) = 0`$ for
 $`y \le L_{\text{knot}}`$ and $`I_j(y) = 1`$ for
 $`y \ge U_{\text{knot}}`$. - $`\tilde{I}_j(y) = I_j(y) - I_j(y_0)`$ is
 anchored at $`y_0`$ (default: `cutoff` when supplied inside the knot
 range, else interior reference point) so the intercept $`\beta_0`$
-directly represents the log-odds at $`y_0`$. -
-$`h'(y \mid x, z) = \frac{\partial}{\partial y} h(y \mid x, z) = \sum_{j=1}^J w_j(z)\, M_j(y) > 0`$
+directly represents the exceedance log-odds
+$`\operatorname{logit}\,P(Y \ge y_0 \mid x_- = 0)`$ at $`y_0`$, and
+`predict(fit, type = "lp")` equals
+$`\operatorname{logit}\,P(Y \ge y_0 \mid x, z)`$. -
+$`h'(y \mid x, z) = \frac{\partial}{\partial y} h(y \mid x, z) = -g'(y \mid x, z) = \sum_{j=1}^J w_j(z)\, M_j(y) > 0`$
 on $`(L_{\text{knot}}, U_{\text{knot}})`$.
 
 ### Smooth covariate terms

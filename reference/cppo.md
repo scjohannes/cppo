@@ -121,8 +121,10 @@ An object of class `cppo`. Useful next steps:
   for the rates.
 
 - [`summary()`](https://rdrr.io/r/base/summary.html) for coefficients. A
-  **positive** coefficient means that **lower** outcomes are more
-  likely. With `non_po`, the coefficient refers to the cutoff.
+  **positive** coefficient means that **higher** outcomes are more
+  likely (matching
+  [`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html)). With `non_po`,
+  the coefficient refers to the cutoff.
 
 - [predict()](https://scjohannes.github.io/cppo/reference/predict.cppo.md)
   for probabilities, means and quantiles.
@@ -155,12 +157,12 @@ example `df = 6`.
 
 ## The model
 
-\$\$\mathrm{logit}\\P(Y \le y \mid x, z) = x^\top\beta + \sum\_{j=1}^J
+\$\$\mathrm{logit}\\P(Y \ge y \mid x, z) = x^\top\beta - \sum\_{j=1}^J
 \exp\Big(\eta_j + \sum_k z_k d\_{kj}\Big)\\\tilde I_j(y),\$\$ where the
 \\\tilde I_j\\ are increasing spline functions that are zero at
 `cutoff`, and \\z\\ holds the `non_po` variables. The weights are
-positive for any parameter value, so fitted distribution functions
-always increase. See
+positive for any parameter value, so fitted exceedance functions always
+decrease (and fitted distribution functions always increase). See
 [`vignette("model-and-likelihood")`](https://scjohannes.github.io/cppo/articles/model-and-likelihood.md)
 and
 [`vignette("penalties-and-inference")`](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md).
@@ -186,9 +188,9 @@ summary(fit)
 #> 
 #> Linear predictor coefficients (vcov = 'model'):
 #>             Estimate Std. Error z value Pr(>|z|)    
-#> (Intercept)   5.2734     0.7945   6.637 3.19e-11 ***
-#> armdrug       0.7214     0.1573   4.586 4.53e-06 ***
-#> baseline     -0.8090     0.0982  -8.238  < 2e-16 ***
+#> (Intercept)  -5.2734     0.7945  -6.637 3.19e-11 ***
+#> armdrug      -0.7214     0.1573  -4.586 4.53e-06 ***
+#> baseline      0.8090     0.0982   8.238  < 2e-16 ***
 #> ---
 #> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
 #> 
@@ -224,7 +226,7 @@ fit_npo
 #> 13.9391 
 #> Linear predictor coefficients:
 #> (Intercept)     armdrug    baseline 
-#>      4.6311      0.7381     -0.7534 
+#>     -4.6311     -0.7381      0.7534 
 
 # Use exact values only between 6 and 8
 cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7, window = c(6, 8))
@@ -236,7 +238,7 @@ cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7, window = c(6, 8)
 #> Window:  [6, 8]
 #> Linear predictor coefficients:
 #> (Intercept)     armdrug    baseline 
-#>      5.5057      0.7226     -0.8385 
+#>     -5.5057     -0.7226      0.8385 
 
 # A smooth effect of age and a random intercept for hospital
 # \donttest{
@@ -257,6 +259,6 @@ cppo(
 #> 32.3880 10.0403 
 #> Linear predictor coefficients:
 #> (Intercept)     armdrug    baseline 
-#>      5.6096      0.7612     -0.8558 
+#>     -5.6096     -0.7612      0.8558 
 # }
 ```

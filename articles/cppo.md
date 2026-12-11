@@ -200,7 +200,7 @@ by_cutoff <- lapply(cutoffs, function(k) {
 })
 
 ggplot(do.call(rbind, by_cutoff), aes(cutoff, or)) +
-  geom_hline(yintercept = exp(coef(fit)["armdrug"]), color = "#257de0", linewidth = 1) +
+  geom_hline(yintercept = exp(-coef(fit)["armdrug"]), color = "#257de0", linewidth = 1) +
   geom_pointrange(aes(ymin = low, ymax = high)) +
   scale_y_log10() +
   labs(x = "Cutoff (HbA1c, %)", y = "Odds ratio, drug vs control",
@@ -254,7 +254,7 @@ shows an outcome where the simple model gets it wrong.
 
 You can report the risk difference without ever looking at the
 coefficients. If you do look, they read like those of a logistic
-regression for “at or below the cutoff”:
+regression for “at or above the cutoff”:
 
 ``` r
 
@@ -265,9 +265,9 @@ summary(fit)
 #> 
 #> Linear predictor coefficients (vcov = 'model'):
 #>             Estimate Std. Error z value Pr(>|z|)    
-#> (Intercept)   5.2734     0.7945    6.64  3.2e-11 ***
-#> armdrug       0.7214     0.1573    4.59  4.5e-06 ***
-#> baseline     -0.8090     0.0982   -8.24  < 2e-16 ***
+#> (Intercept)  -5.2734     0.7945   -6.64  3.2e-11 ***
+#> armdrug      -0.7214     0.1573   -4.59  4.5e-06 ***
+#> baseline      0.8090     0.0982    8.24  < 2e-16 ***
 #> ---
 #> Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 #> 
@@ -275,10 +275,14 @@ summary(fit)
 ```
 
 - `armdrug` is the log odds ratio. Exponentiated, it says the odds of
-  being at or below any given cutoff are 2.1 times as high on the drug.
-- **A positive coefficient means lower values are more likely.** Here
-  that is good news. For an outcome where higher is better, it would be
-  bad news.
+  being at or above any given cutoff are 0.49 times as high on the drug
+  (equivalently, 2.1 times as high for being at or below it).
+- **A positive coefficient means higher values are more likely**,
+  matching [`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html) and
+  [`MASS::polr()`](https://rdrr.io/pkg/MASS/man/polr.html). Here
+  `armdrug` is negative, which is good news because lower HbA1c is
+  better. For an outcome where higher is better, a positive coefficient
+  is good news.
 - `Converged: TRUE` is what you want to see. If
   [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) warns
   that it did not converge, do not use the results until you have read

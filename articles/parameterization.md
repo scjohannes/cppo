@@ -22,20 +22,23 @@ Between them are four thresholds. The proportional odds model has one
 linear predictor for each threshold $`k`$:
 
 ``` math
-\operatorname{logit} P(Y \le k \mid x) = \alpha_k + \beta x, \qquad \alpha_1 < \alpha_2 < \alpha_3 < \alpha_4 .
+\operatorname{logit} P(Y \le k \mid x) = \alpha_k - \beta x, \qquad \alpha_1 < \alpha_2 < \alpha_3 < \alpha_4 .
 ```
 
-Here $`x`$ is 0 for control and 1 for the drug. Think of the linear
-predictors in one arm as the rungs of a ladder:
+Here $`x`$ is 0 for control and 1 for the drug; a negative $`\beta`$
+shifts patients toward lower (better) categories, matching
+[`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html) and
+[`MASS::polr()`](https://rdrr.io/pkg/MASS/man/polr.html). Think of the
+linear predictors in one arm as the rungs of a ladder:
 
 ![Two ladders with four rungs each. The rungs are the linear predictors
 at the four thresholds. The ladder of the drug arm is the control ladder
-moved up by beta, with the same distances between the rungs. Four
+moved up by minus beta, with the same distances between the rungs. Four
 parallel dashed lines connect the
 rungs.](parameterization_files/figure-html/ladder-po-1.png)
 
 **Proportional odds means that the drug moves the whole ladder** by
-$`\beta`$, without changing the distances between rungs. The dashed
+$`-\beta`$, without changing the distances between rungs. The dashed
 lines are parallel. This is why the assumption is also called *parallel
 lines*.
 
@@ -76,7 +79,7 @@ Now suppose the drug works differently at threshold 2. The traditional
 deviation $`\gamma_k`$ to the linear predictor:
 
 ``` math
-\operatorname{logit} P(Y \le k \mid x) = \alpha_k + (\beta + \gamma_k)\, x .
+\operatorname{logit} P(Y \le k \mid x) = \alpha_k - \beta x + \gamma_k x .
 ```
 
 This moves a single rung in the drug arm. If it moves too far, it passes
@@ -143,7 +146,7 @@ between rungs 1 and 2. Schematic example.
 
 With two arms, crossing is only a risk. With a continuous covariate such
 as age, it is a certainty. Each threshold has its own line
-$`\alpha_k + (\beta + \gamma_k) x`$. Lines that are not parallel meet
+$`\alpha_k - \beta x + \gamma_k x`$. Lines that are not parallel meet
 somewhere:
 
 ![Linear predictors of four thresholds against a continuous covariate.
@@ -214,17 +217,19 @@ Two things do differ:
 
 So far, the first rung was the starting point. `cppo` starts at your
 `cutoff` and stacks the gaps upward and downward from there. The main
-coefficient $`\beta`$ is then the log odds ratio *at the cutoff*,
-whatever the deviations are. Each deviation only affects the odds ratios
-on the far side of its gap:
+coefficient $`\beta`$ is then the log odds ratio (for higher values, so
+$`-\beta`$ for $`Y \le c`$) *at the cutoff*, whatever the deviations
+are. Each deviation only affects the odds ratios on the far side of its
+gap:
 
-![Log odds ratio at each of seven thresholds, with the cutoff at
-threshold 4. Left: all deviations are zero, and the log odds ratio is
-0.8 everywhere. Middle: the gap between thresholds 5 and 6 is wider on
-the drug, and the log odds ratio is higher at thresholds 6 and 7 only.
-Right: the gap between thresholds 2 and 3 is wider on the drug, and the
-log odds ratio is lower at thresholds 1 and 2 only. At the cutoff it is
-always 0.8.](parameterization_files/figure-html/anchor-1.png)
+![Log odds ratio for Y at or below each of seven thresholds, with the
+cutoff at threshold 4. Left: all deviations are zero, and the log odds
+ratio is 0.8 everywhere. Middle: the gap between thresholds 5 and 6 is
+wider on the drug, and the log odds ratio is higher at thresholds 6 and
+7 only. Right: the gap between thresholds 2 and 3 is wider on the drug,
+and the log odds ratio is lower at thresholds 1 and 2 only. At the
+cutoff it is always
+0.8.](parameterization_files/figure-html/anchor-1.png)
 
 ## From rungs to a smooth curve
 
@@ -235,7 +240,7 @@ its own part of the outcome range and stays there. Its weight
 $`e^{\eta_j}`$ is how much it adds to the curve:
 
 ``` math
-H(y \mid x) = \text{start} + \beta x + \sum_j e^{\eta_j + d_j x}\, \{I_j(y) - I_j(c)\} .
+H(y \mid x) = \text{start} - \beta x + \sum_j e^{\eta_j + d_j x}\, \{I_j(y) - I_j(c)\} .
 ```
 
 This is the same construction as before: a positive amount for each part
@@ -271,11 +276,11 @@ positive.](parameterization_files/figure-html/curve-cross-1.png)
 |  | Traditional | `cppo` |
 |:---|:---|:---|
 | Baseline | Ordered intercepts $`\alpha_k`$ | A start at the cutoff and positive gaps $`e^{\eta_j}`$ |
-| Proportional odds | The ladder moves by $`\beta`$ | The same |
+| Proportional odds | The ladder moves by $`-\beta`$ | The same |
 | A deviation | Is *added* to a linear predictor | *Multiplies* a gap |
 | No deviation | $`\gamma_k = 0`$ | $`d_j = 0`$ |
 | Can predictors cross? | Yes, unless prevented | No |
-| Meaning of $`\beta`$ | Log odds ratio at thresholds without a deviation | Log odds ratio at the cutoff |
+| Meaning of $`\beta`$ | Log odds ratio (for higher values) at thresholds without a deviation | Log odds ratio (for higher values) at the cutoff |
 | Log odds ratio, continuous covariate | Linear in $`x`$ | Not linear in $`x`$ |
 
 In practice, you need not interpret the $`d_j`$ one by one. Plot the

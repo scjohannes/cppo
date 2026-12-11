@@ -80,5 +80,5 @@ cppo(
 #> 33.4288 
 #> Linear predictor coefficients:
 #> (Intercept)     armdrug    baseline 
-#>      4.6349      0.7292     -0.7530 
+#>     -4.6349     -0.7292      0.7530 
 ```

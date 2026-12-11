@@ -99,10 +99,12 @@ full technical specification is in <a href="model-and-likelihood.html">Model and
 </h2>
 <p><code><a href="../reference/cppo.html">cppo()</a></code> fits a cumulative logit model to a continuous
 outcome,</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>,</mo></mrow><annotation encoding="application/x-tex">
-\operatorname{logit} P(Y \le y \mid x) = \alpha(y) + x^\top\beta,
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>,</mo></mrow><annotation encoding="application/x-tex">
+\operatorname{logit} P(Y \le y \mid x) = \alpha(y) - x^\top\beta,
 </annotation></semantics></math></p>
-<p>It has two parts:</p>
+<p>or equivalently
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>−</mi><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi></mrow><annotation encoding="application/x-tex">\operatorname{logit} P(Y \ge y \mid x) = -\alpha(y) + x^\top\beta</annotation></semantics></math>,
+matching <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>. It has two parts:</p>
 <ul>
 <li>
 <strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>
@@ -139,8 +141,8 @@ the model has no way to adapt.</p>
 </h2>
 <p>You do not need a spline to analyze a continuous outcome with a
 cumulative logit model. To see the alternatives, write the model as</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>−</mi><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>+</mo><mi>ε</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>ε</mi><mo>∼</mo><mtext mathvariant="normal">logistic</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">
-\alpha(Y) = -x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>+</mo><mi>ε</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>ε</mi><mo>∼</mo><mtext mathvariant="normal">logistic</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\alpha(Y) = x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
 </annotation></semantics></math></p>
 <p>It is a linear model for a <em>transformed</em> outcome, and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
@@ -149,21 +151,10 @@ it.</p>
 <div class="section level3">
 <h3 id="the-alternatives">The alternatives<a class="anchor" aria-label="anchor" href="#the-alternatives"></a>
 </h3>
-<p><strong>A straight line</strong>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>a</mi><mo>+</mo><mi>b</mi><mi>y</mi></mrow><annotation encoding="application/x-tex">\alpha(y) = a + by</annotation></semantics></math>
-with
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">b &gt; 0</annotation></semantics></math>,
-is a linear regression with logistic errors. Replace the logistic by the
-normal distribution, and it is the usual linear regression. It needs
-only two parameters and is the most precise if it is right. But response
-rates depend directly on the shape of the distribution, so they are
-wrong if the shape is wrong. You can transform the outcome first, for
-example with a logarithm, but then you have to pick the
-transformation.</p>
 <p><strong>A few categories</strong> with one intercept each, as in
-<code><a href="https://rdrr.io/pkg/MASS/man/polr.html" class="external-link">MASS::polr()</a></code>. This makes no assumption about the shape. It
-loses some information, the categories are arbitrary, and you only get
-probabilities at their limits.</p>
+<code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code> or <code><a href="https://rdrr.io/pkg/MASS/man/polr.html" class="external-link">MASS::polr()</a></code>. This makes no
+assumption about the shape. It loses some information, the categories
+are arbitrary, and you only get probabilities at their limits.</p>
 <p><strong>One intercept for every distinct value</strong>, as in
 <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>.
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
@@ -176,10 +167,10 @@ outcome. The price is hundreds of parameters.</p>
 is a smooth increasing curve with a handful of parameters, 8 by default
 and an intercept. It adapts to the shape of the distribution, with no
 need to pick a transformation.</p>
-<p>Here are all four for the urine albumin of the example trial, which
+<p>Here are all three for the urine albumin of the example trial, which
 is very skewed and has detection limits. The model adjusts for arm and
 baseline, and the target is 30 or lower:</p>
-<p><img src="statistical-overview_files/figure-html/alpha-figure-1.png" class="r-plt" alt="Estimated alpha of y for urine albumin from 5 to 150. The step function with one intercept per value rises steeply at first and then flattens. The spline follows it closely. The straight line is too high at the lowest values, too low between about 15 and 65, and too high beyond." width="100%"></p>
+<p><img src="statistical-overview_files/figure-html/alpha-figure-1.png" class="r-plt" alt="Estimated alpha of y for urine albumin from 5 to 150. The step function with one intercept per value rises steeply at first and then flattens. The spline follows it closely." width="100%"></p>
 <table class="table">
 <colgroup>
 <col width="30%">
@@ -201,25 +192,9 @@ baseline, and the target is 30 or lower:</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td align="left">Straight line</td>
-<td align="right">2</td>
-<td align="right">0.30 (0.15)</td>
-<td align="right">50.7%</td>
-<td align="right">57.8%</td>
-<td align="right">7.2</td>
-</tr>
-<tr class="even">
-<td align="left">Straight line, log outcome</td>
-<td align="right">2</td>
-<td align="right">0.41 (0.15)</td>
-<td align="right">60.7%</td>
-<td align="right">69.6%</td>
-<td align="right">8.9</td>
-</tr>
-<tr class="odd">
 <td align="left">Four categories (10, 30, 100)</td>
 <td align="right">3</td>
-<td align="right">0.40 (0.17)</td>
+<td align="right">-0.40 (0.17)</td>
 <td align="right">61.6%</td>
 <td align="right">70.2%</td>
 <td align="right">8.7</td>
@@ -227,7 +202,7 @@ baseline, and the target is 30 or lower:</p>
 <tr class="even">
 <td align="left">One intercept per value</td>
 <td align="right">320</td>
-<td align="right">0.41 (0.16)</td>
+<td align="right">-0.41 (0.16)</td>
 <td align="right">61.4%</td>
 <td align="right">70.3%</td>
 <td align="right">8.9</td>
@@ -235,7 +210,7 @@ baseline, and the target is 30 or lower:</p>
 <tr class="odd">
 <td align="left">Monotone spline</td>
 <td align="right">9</td>
-<td align="right">0.41 (0.16)</td>
+<td align="right">-0.41 (0.16)</td>
 <td align="right">60.5%</td>
 <td align="right">69.5%</td>
 <td align="right">9.0</td>
@@ -243,9 +218,7 @@ baseline, and the target is 30 or lower:</p>
 </tbody>
 </table>
 <p>Observed, without a model, 59.2% on control and 72.0% on the drug
-reached the target. The straight line is far off, because the outcome is
-skewed. Its logarithm happens to work well here, but you would have to
-know that in advance. The other three need no such choice.</p>
+reached the target.</p>
 </div>
 <div class="section level3">
 <h3 id="with-one-odds-ratio-the-spline-changes-little">With one odds ratio, the spline changes little<a class="anchor" aria-label="anchor" href="#with-one-odds-ratio-the-spline-changes-little"></a>
@@ -267,15 +240,17 @@ reason. If the odds ratio may change with
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>,
 we need a curve
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\beta(y)</annotation></semantics></math>.
-With a separate odds ratio at every distinct value, the curve would be
-mostly noise, and the gain over logistic regression would be gone. We
-want a <em>smooth</em> curve, pulled toward a constant. In
-<code>cppo</code>, the same spline functions that describe
+Without a penalty, a separate odds ratio at every distinct value would
+make the curve mostly noise, and the gain over logistic regression would
+be gone. We want a <em>smooth</em> curve, pulled toward a constant. A
+penalty could do this with a step function too, with one deviation per
+distinct value. The spline needs about ten. In <code>cppo</code>, the
+same spline functions that describe
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>
 also describe how the effect departs from a constant, and the penalty
 acts on their coefficients.</p>
 <p><strong>Valid probabilities.</strong> Once effects vary,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y) + x^\top\beta(y)</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y) - x^\top\beta(y)</annotation></semantics></math>
 has to increase in
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
 for every patient. Otherwise the model claims that fewer patients are
@@ -323,8 +298,7 @@ is not exactly the same as a smooth curve in
 The knots are quantiles, which keeps the difference small.</li>
 <li>
 <strong>It says nothing beyond the observed range.</strong> The
-curve is constant there. The same is true of the step function. Only the
-straight line extrapolates, for better or worse.</li>
+curve is constant there. The same is true of the step function.</li>
 <li>
 <strong>Fitting is harder.</strong> Models with <code>non_po</code>
 sometimes do not converge at the first attempt.</li>
@@ -365,7 +339,7 @@ set, ask for the marginal one:</p>
 <span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span>, cutoff <span class="op">=</span> <span class="fl">7</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">[</span><span class="st">"armdrug"</span><span class="op">]</span><span class="op">)</span> <span class="co"># conditional on baseline</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">[</span><span class="st">"armdrug"</span><span class="op">]</span><span class="op">)</span> <span class="co"># conditional on baseline (for Y &lt;= 7)</span></span>
 <span><span class="co">#&gt; armdrug </span></span>
 <span><span class="co">#&gt;   2.057</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit</span>, variables <span class="op">=</span> <span class="st">"arm"</span>, comparison <span class="op">=</span> <span class="st">"lnoravg"</span>, transform <span class="op">=</span> <span class="va">exp</span><span class="op">)</span></span>
@@ -517,9 +491,10 @@ the worst category.
 is the probability that a treated patient has a better outcome than a
 control patient, again counting ties as half. One step from
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\beta = 0</annotation></semantics></math>
-toward the maximum of the likelihood gives the log odds ratio</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>β</mi><mo accent="true">̂</mo></mover><mo>≈</mo><mfrac><mrow><mn>6</mn><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mo>−</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mn>1</mn><mo>−</mo><munder><mo>∑</mo><mi>k</mi></munder><msubsup><mover><mi>p</mi><mo accent="true">‾</mo></mover><mi>k</mi><mn>3</mn></msubsup></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
-\hat\beta \approx \frac{6\,(\hat\theta - \tfrac12)}{1 - \sum_k \bar p_k^3} .
+toward the maximum of the likelihood gives the log odds ratio (for lower
+values)</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mover><mi>β</mi><mo accent="true">̂</mo></mover><mo>≈</mo><mfrac><mrow><mn>6</mn><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mo>−</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mn>1</mn><mo>−</mo><munder><mo>∑</mo><mi>k</mi></munder><msubsup><mover><mi>p</mi><mo accent="true">‾</mo></mover><mi>k</mi><mn>3</mn></msubsup></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+-\hat\beta \approx \frac{6\,(\hat\theta - \tfrac12)}{1 - \sum_k \bar p_k^3} .
 </annotation></semantics></math></p>
 <p>The step in utility from one category to the next is
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>u</mi><mi>k</mi></msub><mo>−</mo><msub><mi>u</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo>+</mo><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">u_k - u_{k+1} = (\bar p_k + \bar p_{k+1}) / 2</annotation></semantics></math>.
@@ -532,8 +507,8 @@ be the observed log odds ratio for being in category
 or lower. Summation by parts, and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>F</mi><mo accent="true">̂</mo></mover><mrow><mn>1</mn><mi>k</mi></mrow></msub><mo>−</mo><msub><mover><mi>F</mi><mo accent="true">̂</mo></mover><mrow><mn>0</mn><mi>k</mi></mrow></msub><mo>≈</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mover><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo accent="true">̂</mo></mover><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">\hat F_{1k} - \hat F_{0k} \approx \bar F_k (1 - \bar F_k) \log\widehat{\mathrm{OR}}_k</annotation></semantics></math>
 for moderate effects, turn the same estimate into</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>β</mi><mo accent="true">̂</mo></mover><mo>≈</mo><mfrac><mrow><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>K</mi><mo>−</mo><mn>1</mn></mrow></munderover><msub><mi>w</mi><mi>k</mi></msub><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mover><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo accent="true">̂</mo></mover><mi>k</mi></msub></mrow><mrow><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>K</mi><mo>−</mo><mn>1</mn></mrow></munderover><msub><mi>w</mi><mi>k</mi></msub></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>w</mi><mi>k</mi></msub><mo>=</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo>+</mo><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
-\hat\beta \approx \frac{\sum_{k=1}^{K-1} w_k \log\widehat{\mathrm{OR}}_k}{\sum_{k=1}^{K-1} w_k},
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mover><mi>β</mi><mo accent="true">̂</mo></mover><mo>≈</mo><mfrac><mrow><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>K</mi><mo>−</mo><mn>1</mn></mrow></munderover><msub><mi>w</mi><mi>k</mi></msub><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mover><mrow><mi mathvariant="normal">O</mi><mi mathvariant="normal">R</mi></mrow><mo accent="true">̂</mo></mover><mi>k</mi></msub></mrow><mrow><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>K</mi><mo>−</mo><mn>1</mn></mrow></munderover><msub><mi>w</mi><mi>k</mi></msub></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>w</mi><mi>k</mi></msub><mo>=</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mover><mi>F</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="prefix">(</mo><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mi>k</mi></msub><mo>+</mo><msub><mover><mi>p</mi><mo accent="true">‾</mo></mover><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+-\hat\beta \approx \frac{\sum_{k=1}^{K-1} w_k \log\widehat{\mathrm{OR}}_k}{\sum_{k=1}^{K-1} w_k},
 \qquad w_k = \bar F_k (1 - \bar F_k)(\bar p_k + \bar p_{k+1}) .
 </annotation></semantics></math></p>
 <p>A cutoff counts for more if it splits the patients evenly, and if
@@ -617,10 +592,10 @@ constant, in six categories:</p>
 </tbody>
 </table>
 <p>The weighted average of the log odds ratios is 1.05, and the one-step
-estimate is 0.98. <code>cppo(glucose ~ arm)</code>, which uses the exact
-values, gives 0.99. At the target of 7, the observed log odds ratio is
-only 0.71, but that cutoff has 33% of the weight, and the others pull
-the estimate up.</p>
+estimate is 0.98. <code>-coef(cppo(glucose ~ arm))</code> (negated to
+match “at or below”), which uses the exact values, gives 0.99. At the
+target of 7, the observed log odds ratio is only 0.71, but that cutoff
+has 33% of the weight, and the others pull the estimate up.</p>
 <p>The utilities may not be the ones you would choose. Going from “7 to
 8” to “8 to 10” costs 0.30. Going from “10 to 12” to “above 12” costs
 0.07, simply because few patients are there.</p>

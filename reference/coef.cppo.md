@@ -2,9 +2,10 @@
 
 Returns all parameters of the model. The ones you are likely to want
 come first and carry the names of the covariates. A positive value means
-that lower outcomes are more likely. Exponentiate it to get an odds
-ratio. For variables in `non_po`, the coefficient is the log odds ratio
-at the cutoff.
+that higher outcomes are more likely (matching
+[`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html)). Exponentiate it
+to get an odds ratio for higher outcomes. For variables in `non_po`, the
+coefficient is the log odds ratio at the cutoff.
 
 ## Usage
 
@@ -46,7 +47,7 @@ for the definition of each parameter.
 
 ``` r
 fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
-exp(coef(fit)["armdrug"]) # odds ratio
-#>  armdrug 
-#> 2.057401 
+exp(coef(fit)["armdrug"]) # exceedance odds ratio (Y >= y)
+#> armdrug 
+#> 0.48605 
 ```

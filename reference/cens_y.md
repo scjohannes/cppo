@@ -61,5 +61,5 @@ cppo(cens_y(lower, upper) ~ arm + baseline, data = trial, cutoff = 30)
 #> Cutoff:  30
 #> Linear predictor coefficients:
 #> (Intercept)     armdrug    baseline 
-#>      4.2851      0.4113     -0.4709 
+#>     -4.2851     -0.4113      0.4709 
 ```

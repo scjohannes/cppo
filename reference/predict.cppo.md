@@ -49,7 +49,10 @@ predict(
 
   - `"mean"`: the mean outcome.
 
-  - `"lp"`: the linear predictor, for technical use.
+  - `"lp"`: the exceedance linear predictor at the anchor/cutoff (larger
+    values mean higher outcomes, matching
+    [`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html)), for technical
+    use.
 
 - cutoff:
 

@@ -103,7 +103,7 @@ p_or <- ggplot(ors, aes(cutoff, or)) +
   scale_y_log10(breaks = c(0.5, 1, 2, 5, 10)) +
   labs(x = "Cutoff (fasting glucose, mmol/L)", y = "Odds ratio, drug vs control")
 p_or +
-  geom_hline(yintercept = exp(coef(fit_po)["armdrug"]), color = "#257de0", linewidth = 1) +
+  geom_hline(yintercept = exp(-coef(fit_po)["armdrug"]), color = "#257de0", linewidth = 1) +
   labs(subtitle = "Points: separate logistic regressions. Line: cppo with one odds ratio.")
 ```
 
@@ -306,7 +306,7 @@ find out why before you believe the narrower one.
 - `non_po` accepts any covariate: `non_po = ~ arm + baseline`.
 - With `non_po`, the coefficient `armdrug` in
   [`summary()`](https://rdrr.io/r/base/summary.html) is the log odds
-  ratio *at the cutoff*.
+  ratio (for higher values) *at the cutoff*.
 - Do not use [`AIC()`](https://rdrr.io/r/stats/AIC.html) to choose
   between one odds ratio and `non_po`. It favors `non_po` too often.
 - How the penalty works, with an interactive illustration: [Penalties

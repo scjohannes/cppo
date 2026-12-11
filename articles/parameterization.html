@@ -307,17 +307,20 @@ become small, but never negative, so nothing can cross.</li>
 (worst). Between them are four thresholds. The proportional odds model
 has one linear predictor for each threshold
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>k</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>α</mi><mi>k</mi></msub><mo>+</mo><mi>β</mi><mi>x</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>α</mi><mn>1</mn></msub><mo>&lt;</mo><msub><mi>α</mi><mn>2</mn></msub><mo>&lt;</mo><msub><mi>α</mi><mn>3</mn></msub><mo>&lt;</mo><msub><mi>α</mi><mn>4</mn></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
-\operatorname{logit} P(Y \le k \mid x) = \alpha_k + \beta x, \qquad \alpha_1 &lt; \alpha_2 &lt; \alpha_3 &lt; \alpha_4 .
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>k</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>α</mi><mi>k</mi></msub><mo>−</mo><mi>β</mi><mi>x</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>α</mi><mn>1</mn></msub><mo>&lt;</mo><msub><mi>α</mi><mn>2</mn></msub><mo>&lt;</mo><msub><mi>α</mi><mn>3</mn></msub><mo>&lt;</mo><msub><mi>α</mi><mn>4</mn></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\operatorname{logit} P(Y \le k \mid x) = \alpha_k - \beta x, \qquad \alpha_1 &lt; \alpha_2 &lt; \alpha_3 &lt; \alpha_4 .
 </annotation></semantics></math></p>
 <p>Here
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>
-is 0 for control and 1 for the drug. Think of the linear predictors in
-one arm as the rungs of a ladder:</p>
-<p><img src="parameterization_files/figure-html/ladder-po-1.png" class="r-plt" alt="Two ladders with four rungs each. The rungs are the linear predictors at the four thresholds. The ladder of the drug arm is the control ladder moved up by beta, with the same distances between the rungs. Four parallel dashed lines connect the rungs." width="100%"></p>
+is 0 for control and 1 for the drug; a negative
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
+shifts patients toward lower (better) categories, matching
+<code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code> and <code><a href="https://rdrr.io/pkg/MASS/man/polr.html" class="external-link">MASS::polr()</a></code>. Think of the
+linear predictors in one arm as the rungs of a ladder:</p>
+<p><img src="parameterization_files/figure-html/ladder-po-1.png" class="r-plt" alt="Two ladders with four rungs each. The rungs are the linear predictors at the four thresholds. The ladder of the drug arm is the control ladder moved up by minus beta, with the same distances between the rungs. Four parallel dashed lines connect the rungs." width="100%"></p>
 <p><strong>Proportional odds means that the drug moves the whole
 ladder</strong> by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>β</mi></mrow><annotation encoding="application/x-tex">-\beta</annotation></semantics></math>,
 without changing the distances between rungs. The dashed lines are
 parallel. This is why the assumption is also called <em>parallel
 lines</em>.</p>
@@ -356,8 +359,8 @@ traditional <em>partial proportional odds</em> model (Peterson and
 Harrell 1990) adds a deviation
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>γ</mi><mi>k</mi></msub><annotation encoding="application/x-tex">\gamma_k</annotation></semantics></math>
 to the linear predictor:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>k</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>α</mi><mi>k</mi></msub><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mi>β</mi><mo>+</mo><msub><mi>γ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>x</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">
-\operatorname{logit} P(Y \le k \mid x) = \alpha_k + (\beta + \gamma_k)\, x .
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>k</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>α</mi><mi>k</mi></msub><mo>−</mo><mi>β</mi><mi>x</mi><mo>+</mo><msub><mi>γ</mi><mi>k</mi></msub><mi>x</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\operatorname{logit} P(Y \le k \mid x) = \alpha_k - \beta x + \gamma_k x .
 </annotation></semantics></math></p>
 <p>This moves a single rung in the drug arm. If it moves too far, it
 passes its neighbor. Here,
@@ -517,7 +520,7 @@ somewhere<a class="anchor" aria-label="anchor" href="#with-a-continuous-covariat
 </h2>
 <p>With two arms, crossing is only a risk. With a continuous covariate
 such as age, it is a certainty. Each threshold has its own line
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>α</mi><mi>k</mi></msub><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mi>β</mi><mo>+</mo><msub><mi>γ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mi>x</mi></mrow><annotation encoding="application/x-tex">\alpha_k + (\beta + \gamma_k) x</annotation></semantics></math>.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>α</mi><mi>k</mi></msub><mo>−</mo><mi>β</mi><mi>x</mi><mo>+</mo><msub><mi>γ</mi><mi>k</mi></msub><mi>x</mi></mrow><annotation encoding="application/x-tex">\alpha_k - \beta x + \gamma_k x</annotation></semantics></math>.
 Lines that are not parallel meet somewhere:</p>
 <p><img src="parameterization_files/figure-html/lines-1.png" class="r-plt" alt="Linear predictors of four thresholds against a continuous covariate. Left, proportional odds: four parallel lines. Middle, a deviation is added to the slope of threshold 2: its line crosses that of threshold 1 at the right, and the region beyond is marked as impossible. It also approaches threshold 3 at the left. Right, the gaps are multiplied: the curve of threshold 2 approaches that of threshold 1 but never reaches it." width="100%"></p>
 <p>In the middle panel, thresholds 1 and 2 meet at
@@ -647,10 +650,13 @@ crossing.</li>
 starts at your <code>cutoff</code> and stacks the gaps upward and
 downward from there. The main coefficient
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
-is then the log odds ratio <em>at the cutoff</em>, whatever the
-deviations are. Each deviation only affects the odds ratios on the far
-side of its gap:</p>
-<p><img src="parameterization_files/figure-html/anchor-1.png" class="r-plt" alt="Log odds ratio at each of seven thresholds, with the cutoff at threshold 4. Left: all deviations are zero, and the log odds ratio is 0.8 everywhere. Middle: the gap between thresholds 5 and 6 is wider on the drug, and the log odds ratio is higher at thresholds 6 and 7 only. Right: the gap between thresholds 2 and 3 is wider on the drug, and the log odds ratio is lower at thresholds 1 and 2 only. At the cutoff it is always 0.8." width="100%"></p>
+is then the log odds ratio (for higher values, so
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>β</mi></mrow><annotation encoding="application/x-tex">-\beta</annotation></semantics></math>
+for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>≤</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">Y \le c</annotation></semantics></math>)
+<em>at the cutoff</em>, whatever the deviations are. Each deviation only
+affects the odds ratios on the far side of its gap:</p>
+<p><img src="parameterization_files/figure-html/anchor-1.png" class="r-plt" alt="Log odds ratio for Y at or below each of seven thresholds, with the cutoff at threshold 4. Left: all deviations are zero, and the log odds ratio is 0.8 everywhere. Middle: the gap between thresholds 5 and 6 is wider on the drug, and the log odds ratio is higher at thresholds 6 and 7 only. Right: the gap between thresholds 2 and 3 is wider on the drug, and the log odds ratio is lower at thresholds 1 and 2 only. At the cutoff it is always 0.8." width="100%"></p>
 </div>
 <div class="section level2">
 <h2 id="from-rungs-to-a-smooth-curve">From rungs to a smooth curve<a class="anchor" aria-label="anchor" href="#from-rungs-to-a-smooth-curve"></a>
@@ -664,8 +670,8 @@ climbs from 0 to 1 over its own part of the outcome range and stays
 there. Its weight
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>e</mi><msub><mi>η</mi><mi>j</mi></msub></msup><annotation encoding="application/x-tex">e^{\eta_j}</annotation></semantics></math>
 is how much it adds to the curve:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mtext mathvariant="normal">start</mtext><mo>+</mo><mi>β</mi><mi>x</mi><mo>+</mo><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>η</mi><mi>j</mi></msub><mo>+</mo><msub><mi>d</mi><mi>j</mi></msub><mi>x</mi></mrow></msup><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">{</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
-H(y \mid x) = \text{start} + \beta x + \sum_j e^{\eta_j + d_j x}\, \{I_j(y) - I_j(c)\} .
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mtext mathvariant="normal">start</mtext><mo>−</mo><mi>β</mi><mi>x</mi><mo>+</mo><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>η</mi><mi>j</mi></msub><mo>+</mo><msub><mi>d</mi><mi>j</mi></msub><mi>x</mi></mrow></msup><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">{</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+H(y \mid x) = \text{start} - \beta x + \sum_j e^{\eta_j + d_j x}\, \{I_j(y) - I_j(c)\} .
 </annotation></semantics></math></p>
 <p>This is the same construction as before: a positive amount for each
 part of the range, multiplied by
@@ -720,7 +726,7 @@ negative:</p>
 <tr class="even">
 <td align="left">Proportional odds</td>
 <td align="left">The ladder moves by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>β</mi></mrow><annotation encoding="application/x-tex">-\beta</annotation></semantics></math>
 </td>
 <td align="left">The same</td>
 </tr>
@@ -744,8 +750,9 @@ negative:</p>
 <td align="left">Meaning of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
 </td>
-<td align="left">Log odds ratio at thresholds without a deviation</td>
-<td align="left">Log odds ratio at the cutoff</td>
+<td align="left">Log odds ratio (for higher values) at thresholds
+without a deviation</td>
+<td align="left">Log odds ratio (for higher values) at the cutoff</td>
 </tr>
 <tr class="odd">
 <td align="left">Log odds ratio, continuous covariate</td>

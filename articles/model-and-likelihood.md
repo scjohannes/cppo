@@ -13,9 +13,11 @@ distribution function on the logit scale,
 
 ``` math
 F(y \mid x, z) = \operatorname{expit}\{H(y \mid x, z)\}, \qquad
-H(y \mid x, z) = x^\top\beta + \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y),
+H(y \mid x, z) = -x^\top\beta + \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y),
 ```
 
+or equivalently
+$`\operatorname{logit} P(Y \ge y \mid x, z) = -H(y \mid x, z) = x^\top\beta - \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y)`$,
 with weights that are positive by construction,
 
 ``` math
@@ -30,33 +32,34 @@ w_j(z) = \exp\Big(\eta_j + \sum_{k=1}^{K} z_k d_{kj}\Big) > 0 .
 - $`z`$ holds the covariates named in `non_po`. Their coefficients
   $`d_{kj}`$ describe departures from proportional odds.
 
-The sign convention is that of a logistic regression for $`Y \le y`$: a
-positive $`\beta`$ shifts probability toward *lower* values.
-[`MASS::polr()`](https://rdrr.io/pkg/MASS/man/polr.html) and
-[`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html) use the opposite
-sign.
+The sign convention matches
+[`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html) and
+[`MASS::polr()`](https://rdrr.io/pkg/MASS/man/polr.html): a positive
+$`\beta`$ shifts probability toward *higher* values ($`Y \ge y`$).
 
 ### Proportional odds
 
 Without `non_po`, the weights do not depend on covariates and
 
 ``` math
-\operatorname{logit} P(Y \le y \mid x) = \alpha(y) + x_{-}^\top\beta_{-},
+\operatorname{logit} P(Y \le y \mid x) = \alpha(y) - x_{-}^\top\beta_{-},
 ```
 
-where $`\alpha(y)`$ collects the intercept and the spline, and $`x_{-}`$
-is $`x`$ without the intercept. The log odds ratio between two covariate
-values is the same at every $`y`$. This is the cumulative logit model,
-with a smooth $`\alpha(y)`$ in place of one intercept per distinct
-outcome value.
+or equivalently
+$`\operatorname{logit} P(Y \ge y \mid x) = -\alpha(y) + x_{-}^\top\beta_{-}`$,
+where $`\alpha(y)`$ collects the negated intercept and the spline, and
+$`x_{-}`$ is $`x`$ without the intercept. The log odds ratio between two
+covariate values is the same at every $`y`$. This is the cumulative
+logit model, with a smooth $`\alpha(y)`$ in place of one intercept per
+distinct outcome value.
 
 ### Non-proportional odds
 
 Take a treatment coded $`z \in \{0, 1\}`$ that appears in both formulas
-with main coefficient $`\beta_1`$. Its log odds ratio at $`y`$ is
+with main coefficient $`\beta_1`$. Its log odds ratio for $`Y \ge y`$ is
 
 ``` math
-\log \mathrm{OR}(y) = \beta_1 + \sum_{j=1}^J e^{\eta_j}\left(e^{d_j} - 1\right)\tilde I_j(y).
+\log \mathrm{OR}(y) = \beta_1 - \sum_{j=1}^J e^{\eta_j}\left(e^{d_j} - 1\right)\tilde I_j(y).
 ```
 
 It is constant if all $`d_j = 0`$. Because the $`\tilde I_j`$ vanish at
@@ -106,7 +109,7 @@ Noise
 
 ![](data:image/svg+xml;base64,PHN2ZyBpZD0idjEtY2RmIiB2aWV3Ym94PSIwIDAgMzAwIDIyMCIgY2xhc3M9ImNwcG8tc3ZnIj48L3N2Zz4=)
 
-**3. Log odds ratio at y**dot = cutoff
+**3. Log odds ratio (Y ≤ y)**dot = cutoff
 
 ![](data:image/svg+xml;base64,PHN2ZyBpZD0idjEtbG9yIiB2aWV3Ym94PSIwIDAgMzAwIDIyMCIgY2xhc3M9ImNwcG8tc3ZnIj48L3N2Zz4=)
 
@@ -152,12 +155,12 @@ drift to large negative values such as $`-25`$, which is harmless.
 
 | `df` | Log-likelihood | Coefficient of drug | Standard error |
 |-----:|---------------:|--------------------:|---------------:|
-|    4 |         -617.7 |               0.725 |          0.157 |
-|    5 |         -614.9 |               0.721 |          0.157 |
-|    6 |         -614.7 |               0.721 |          0.157 |
-|    8 |         -613.2 |               0.721 |          0.157 |
-|   10 |         -612.0 |               0.719 |          0.157 |
-|   12 |         -611.3 |               0.719 |          0.157 |
+|    4 |         -617.7 |              -0.725 |          0.157 |
+|    5 |         -614.9 |              -0.721 |          0.157 |
+|    6 |         -614.7 |              -0.721 |          0.157 |
+|    8 |         -613.2 |              -0.721 |          0.157 |
+|   10 |         -612.0 |              -0.719 |          0.157 |
+|   12 |         -611.3 |              -0.719 |          0.157 |
 
 ### Comparison with the semiparametric estimator
 
@@ -165,10 +168,10 @@ drift to large negative values such as $`-25`$, which is harmless.
 proportional odds model with a separate intercept for each distinct
 outcome value. The smooth version gives practically the same answer:
 
-| Coefficient |    cppo |     SE | orm (sign reversed) |     SE |
-|:------------|--------:|-------:|--------------------:|-------:|
-| drug        |  0.7214 | 0.1573 |              0.7189 | 0.1573 |
-| baseline    | -0.8090 | 0.0982 |             -0.8054 | 0.0980 |
+| Coefficient |    cppo |     SE |     orm |     SE |
+|:------------|--------:|-------:|--------:|-------:|
+| drug        | -0.7214 | 0.1573 | -0.7189 | 0.1573 |
+| baseline    |  0.8090 | 0.0982 |  0.8054 | 0.0980 |
 
 Both owe their advantage over a logistic regression to the proportional
 odds structure. The spline adds a density, and with it a natural way to
@@ -245,7 +248,7 @@ With estimated $`\hat H(y \mid x, z)`$ and boundary knots $`\ell < u`$,
 | `"survival"` | $`1 - \operatorname{expit}\{\hat H(c)\}`$ |
 | `"quantile"` | The $`y`$ in $`[\ell, u]`$ that solves $`\hat H(y) = \operatorname{logit}(p)`$, or `NA` if there is none |
 | `"mean"` | $`\ell + \int_\ell^u \{1 - \hat F(y)\}\,dy`$ |
-| `"lp"` | $`x^\top\hat\beta`$, which equals $`\hat H`$ at the anchor |
+| `"lp"` | $`x^\top\hat\beta`$, which equals $`-\hat H`$ (the log odds of $`Y \ge y_0`$) at the anchor |
 
 The mean is that of $`\min\{\max(Y, \ell), u\}`$. Without censoring,
 $`\ell`$ and $`u`$ are the sample extremes and the distinction is

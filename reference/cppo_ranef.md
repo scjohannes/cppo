@@ -2,7 +2,7 @@
 
 For models with random intercepts, such as `(1 | site)`, returns the
 estimated effect of each group on the log odds scale. Positive values
-mean that lower outcomes are more likely in that group than on average.
+mean that higher outcomes are more likely in that group than on average.
 
 ## Usage
 
@@ -36,14 +36,14 @@ attribute `"sd"` holds the estimated standard deviations between groups.
 fit <- cppo(hba1c ~ arm + baseline + (1 | site), data = diabetes_trial, cutoff = 7)
 effects <- cppo_ranef(fit)
 sort(effects$site)
-#>           S04           S19           S11           S03           S09 
-#> -0.3201642195 -0.2906385575 -0.2432191483 -0.2324691143 -0.1732886279 
-#>           S13           S06           S18           S15           S05 
-#> -0.1469275165 -0.1446630176 -0.1238459547  0.0005052413  0.0242104429 
-#>           S10           S07           S08           S14           S12 
-#>  0.0389918445  0.0667854068  0.0725649241  0.0916980126  0.0989139676 
-#>           S02           S17           S20           S01           S16 
-#>  0.1527183033  0.2278414512  0.2395517088  0.2910904527  0.3703444004 
+#>           S16           S01           S20           S17           S02 
+#> -0.3703444004 -0.2910904527 -0.2395517088 -0.2278414512 -0.1527183033 
+#>           S12           S14           S08           S07           S10 
+#> -0.0989139676 -0.0916980126 -0.0725649241 -0.0667854068 -0.0389918445 
+#>           S05           S15           S18           S06           S13 
+#> -0.0242104429 -0.0005052413  0.1238459547  0.1446630176  0.1469275165 
+#>           S09           S03           S11           S19           S04 
+#>  0.1732886279  0.2324691143  0.2432191483  0.2906385575  0.3201642195 
 attr(effects, "sd")
 #>      site 
 #> 0.3053031 

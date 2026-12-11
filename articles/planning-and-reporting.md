@@ -332,8 +332,10 @@ shows.
 
 ### The coefficient has the “wrong” sign
 
-Positive means *lower* values are more likely. `polr()` and `orm()` have
-it the other way around.
+Positive means *higher* values are more likely, matching
+[`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html) and
+[`MASS::polr()`](https://rdrr.io/pkg/MASS/man/polr.html). A logistic
+regression for `y <= cutoff` has the opposite sign.
 
 ### The standard error is no smaller than with logistic regression
 

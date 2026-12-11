@@ -171,8 +171,8 @@ are dropped.</p></dd>
     <p>An object of class <code>cppo</code>. Useful next steps:</p><ul><li><p><code>marginaleffects::avg_comparisons(fit, variables = "arm")</code> for the
 difference in response rates, and <code><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions()</a></code> for the rates.</p></li>
 <li><p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> for coefficients. A <strong>positive</strong> coefficient means that
-<strong>lower</strong> outcomes are more likely. With <code>non_po</code>, the coefficient refers
-to the cutoff.</p></li>
+<strong>higher</strong> outcomes are more likely (matching <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>). With
+<code>non_po</code>, the coefficient refers to the cutoff.</p></li>
 <li><p><a href="predict.cppo.html">predict()</a> for probabilities, means and quantiles.</p></li>
 <li><p><a href="vcov.cppo.html">vcov()</a> for robust and clustered covariance matrices.</p></li>
 <li><p><code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">AIC()</a></code>, <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">BIC()</a></code>, <code><a href="https://rdrr.io/r/stats/logLik.html" class="external-link">logLik()</a></code>, <code><a href="https://rdrr.io/r/stats/nobs.html" class="external-link">nobs()</a></code>, <code><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted()</a></code> and <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> work as
@@ -197,12 +197,13 @@ errors can be badly wrong. Refit with a smaller <code>df</code>, for example <co
     <h2 id="the-model">The model<a class="anchor" aria-label="anchor" href="#the-model"></a></h2>
 
 
-<p>$$\mathrm{logit}\,P(Y \le y \mid x, z) = x^\top\beta + \sum_{j=1}^J
+<p>$$\mathrm{logit}\,P(Y \ge y \mid x, z) = x^\top\beta - \sum_{j=1}^J
 \exp\Big(\eta_j + \sum_k z_k d_{kj}\Big)\,\tilde I_j(y),$$
 where the \(\tilde I_j\) are increasing spline functions that are zero at
 <code>cutoff</code>, and \(z\) holds the <code>non_po</code> variables. The weights are positive for
-any parameter value, so fitted distribution functions always increase. See
-<code><a href="../articles/model-and-likelihood.html">vignette("model-and-likelihood")</a></code> and <code><a href="../articles/penalties-and-inference.html">vignette("penalties-and-inference")</a></code>.</p>
+any parameter value, so fitted exceedance functions always decrease (and fitted
+distribution functions always increase). See <code><a href="../articles/model-and-likelihood.html">vignette("model-and-likelihood")</a></code>
+and <code><a href="../articles/penalties-and-inference.html">vignette("penalties-and-inference")</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -222,9 +223,9 @@ any parameter value, so fitted distribution functions always increase. See
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Linear predictor coefficients (vcov = 'model'):</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             Estimate Std. Error z value Pr(&gt;|z|)    </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)   5.2734     0.7945   6.637 3.19e-11 ***</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> armdrug       0.7214     0.1573   4.586 4.53e-06 ***</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> baseline     -0.8090     0.0982  -8.238  &lt; 2e-16 ***</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)  -5.2734     0.7945  -6.637 3.19e-11 ***</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> armdrug      -0.7214     0.1573  -4.586 4.53e-06 ***</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> baseline      0.8090     0.0982   8.238  &lt; 2e-16 ***</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ---</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
@@ -260,7 +261,7 @@ any parameter value, so fitted distribution functions always increase. See
 <span class="r-out co"><span class="r-pr">#&gt;</span> 13.9391 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Linear predictor coefficients:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)     armdrug    baseline </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      4.6311      0.7381     -0.7534 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     -4.6311     -0.7381      0.7534 </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Use exact values only between 6 and 8</span></span></span>
 <span class="r-in"><span><span class="fu">cppo</span><span class="op">(</span><span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span>, cutoff <span class="op">=</span> <span class="fl">7</span>, window <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">6</span>, <span class="fl">8</span><span class="op">)</span><span class="op">)</span></span></span>
@@ -272,7 +273,7 @@ any parameter value, so fitted distribution functions always increase. See
 <span class="r-out co"><span class="r-pr">#&gt;</span> Window:  [6, 8]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Linear predictor coefficients:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)     armdrug    baseline </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      5.5057      0.7226     -0.8385 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     -5.5057     -0.7226      0.8385 </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A smooth effect of age and a random intercept for hospital</span></span></span>
 <span class="r-in"><span><span class="co"># \donttest{</span></span></span>
@@ -293,7 +294,7 @@ any parameter value, so fitted distribution functions always increase. See
 <span class="r-out co"><span class="r-pr">#&gt;</span> 32.3880 10.0403 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Linear predictor coefficients:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)     armdrug    baseline </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      5.6096      0.7612     -0.8558 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     -5.6096     -0.7612      0.8558 </span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>
     </div>
