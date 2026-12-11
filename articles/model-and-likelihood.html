@@ -295,13 +295,13 @@ guidance on using the package, see <a href="statistical-overview.html">cppo for 
 <p>Let
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 be a continuous outcome. <code>cppo</code> models its conditional
-distribution function on the logit scale,</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">{</mo><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo><mo>,</mo><mspace width="2.0em"></mspace><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>−</mi><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>+</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>J</mi></munderover><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">
-F(y \mid x, z) = \operatorname{expit}\{H(y \mid x, z)\}, \qquad
-H(y \mid x, z) = -x^\top\beta + \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y),
+exceedance probability on the logit scale,</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">{</mo><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo><mo>,</mo><mspace width="2.0em"></mspace><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>−</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>J</mi></munderover><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">
+S(y \mid x, z) = P(Y \ge y \mid x, z) = \operatorname{expit}\{H(y \mid x, z)\}, \qquad
+H(y \mid x, z) = x^\top\beta - \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y),
 </annotation></semantics></math></p>
-<p>or equivalently
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>−</mi><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>−</mo><msubsup><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>J</mi></msubsup><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\operatorname{logit} P(Y \ge y \mid x, z) = -H(y \mid x, z) = x^\top\beta - \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y)</annotation></semantics></math>,
+<p>so that the cumulative distribution function is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>F</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>1</mn><mo>−</mo><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">{</mo><mi>−</mi><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">F(y \mid x, z) = P(Y \le y \mid x, z) = 1 - S(y \mid x, z) = \operatorname{expit}\{-H(y \mid x, z)\}</annotation></semantics></math>,
 with weights that are positive by construction,</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo minsize="180%" maxsize="180%" stretchy="true" form="prefix">(</mo><msub><mi>η</mi><mi>j</mi></msub><mo>+</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>K</mi></munderover><msub><mi>z</mi><mi>k</mi></msub><msub><mi>d</mi><mrow><mi>k</mi><mi>j</mi></mrow></msub><mo minsize="180%" maxsize="180%" stretchy="true" form="postfix">)</mo><mo>&gt;</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">
 w_j(z) = \exp\Big(\eta_j + \sum_{k=1}^{K} z_k d_{kj}\Big) &gt; 0 .
@@ -337,14 +337,12 @@ shifts probability toward <em>higher</em> values
 </h3>
 <p>Without <code>non_po</code>, the weights do not depend on covariates
 and</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msubsup><mi>x</mi><mo>−</mo><mi>⊤</mi></msubsup><msub><mi>β</mi><mo>−</mo></msub><mo>,</mo></mrow><annotation encoding="application/x-tex">
-\operatorname{logit} P(Y \le y \mid x) = \alpha(y) - x_{-}^\top\beta_{-},
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msubsup><mi>x</mi><mo>−</mo><mi>⊤</mi></msubsup><msub><mi>β</mi><mo>−</mo></msub><mo>,</mo></mrow><annotation encoding="application/x-tex">
+\operatorname{logit} P(Y \ge y \mid x) = \alpha(y) + x_{-}^\top\beta_{-},
 </annotation></semantics></math></p>
-<p>or equivalently
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>−</mi><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msubsup><mi>x</mi><mo>−</mo><mi>⊤</mi></msubsup><msub><mi>β</mi><mo>−</mo></msub></mrow><annotation encoding="application/x-tex">\operatorname{logit} P(Y \ge y \mid x) = -\alpha(y) + x_{-}^\top\beta_{-}</annotation></semantics></math>,
-where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>
-collects the negated intercept and the spline, and
+<p>where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>β</mi><mn>0</mn></msub><mo>−</mo><msubsup><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>J</mi></msubsup><msup><mi>e</mi><msub><mi>η</mi><mi>j</mi></msub></msup><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y) = \beta_0 - \sum_{j=1}^{J} e^{\eta_j}\tilde I_j(y)</annotation></semantics></math>
+is a decreasing function collecting the intercept and the spline, and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mo>−</mo></msub><annotation encoding="application/x-tex">x_{-}</annotation></semantics></math>
 is
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>
@@ -384,14 +382,17 @@ are.</p>
 <p>The classical partial proportional odds model (Peterson and Harrell
 1990) adds covariate effects to the intercepts,
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><mi>γ</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mi>z</mi></mrow><annotation encoding="application/x-tex">\alpha(y) + \gamma(y) z</annotation></semantics></math>.
-Nothing then keeps the sum increasing in
+Nothing then keeps the sum decreasing in
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>.
-For some covariate values the fitted distribution function may decrease,
-which implies negative probabilities.</p>
+For some covariate values the fitted exceedance probability may increase
+(equivalently, the distribution function may decrease), which implies
+negative probabilities.</p>
 <p>Here, covariates multiply the <em>slopes</em> of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>
-by positive factors. Every parameter value gives a valid distribution
-function for every
+by positive factors, so
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>
+remains strictly decreasing. Every parameter value gives a valid
+distribution for every
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>,
 so no constraints are needed during fitting. Simulated parameter draws
 and finite-difference steps, as used by <code>marginaleffects</code>,
@@ -406,7 +407,7 @@ do.</p>
 <div class="cppo-viz" id="viz-act1">
   <div class="cppo-viz-title">How the deviations d<sub>j</sub> shape the treatment effect</div>
   <p class="cppo-viz-sub">
-    On control, the curve rises with slopes <code>e<sup>η<sub>j</sub></sup></code>, on the drug with
+    On control, the curve falls with slopes <code>e<sup>η<sub>j</sub></sup></code>, on the drug with
     <code>e<sup>η<sub>j</sub> + d<sub>j</sub></sup></code>. Pick a pattern, or drag the dots in panel 1. Up makes the drug curve steeper in that part of the outcome range, down makes it flatter. Schematic example.
   </p>
   <div class="cppo-viz-row">
@@ -426,13 +427,13 @@ do.</p>
 </div>
     <div>
       <div class="cppo-panel-head">
-<strong>2. P(Y ≤ y)</strong><span>always increasing</span>
+<strong>2. P(Y ≥ y)</strong><span>always decreasing</span>
 </div>
       <svg id="v1-cdf" viewbox="0 0 300 220" class="cppo-svg"></svg>
 </div>
     <div>
       <div class="cppo-panel-head">
-<strong>3. Log odds ratio (Y ≤ y)</strong><span>dot = cutoff</span>
+<strong>3. Log odds ratio (Y ≥ y)</strong><span>dot = cutoff</span>
 </div>
       <svg id="v1-lor" viewbox="0 0 300 220" class="cppo-svg"></svg>
 </div>
@@ -447,12 +448,12 @@ do.</p>
   const sig = x => 1 / (1 + Math.exp(-x));
   const Ibasis = (y, j) => sig((y - centers[j]) / (width * 0.42));
   const IatC = Array.from({ length: J }, (_, j) => Ibasis(cCut, j));
-  const alpha0 = -0.35, betaAtC = 0.55;
+  const alpha0 = 0.35, betaAtC = -0.55;
 
   function hVal(y, dVec, isTrt) {
     let s = alpha0 + (isTrt ? betaAtC : 0);
     for (let j = 0; j < J; j++) {
-      s += Math.exp(isTrt ? dVec[j] : 0) * (Ibasis(y, j) - IatC[j]) * 0.95;
+      s -= Math.exp(isTrt ? dVec[j] : 0) * (Ibasis(y, j) - IatC[j]) * 0.95;
     }
     return s;
   }
@@ -515,20 +516,20 @@ do.</p>
     });
     svgC.innerHTML = mC;
 
-    const lorMin = -1.6, lorMax = 2.6;
+    const lorMin = -2.6, lorMax = 1.6;
     const yL = v => pT + ((lorMax - Math.max(lorMin, Math.min(lorMax, v))) / (lorMax - lorMin)) * ph;
     const lPts = ys.map(y => `${xY(y).toFixed(1)},${yL(hVal(y, dVec, true) - hVal(y, dVec, false)).toFixed(1)}`).join(" ");
     let mL = `
       <line x1="${xY(cCut).toFixed(1)}" y1="${pT}" x2="${xY(cCut).toFixed(1)}" y2="${H - pB}" stroke="var(--cv-border)" stroke-dasharray="3 3"/>
       <line x1="${pL}" y1="${yL(betaAtC).toFixed(1)}" x2="${W - pR}" y2="${yL(betaAtC).toFixed(1)}" stroke="var(--cv-c3)" stroke-opacity="0.75" stroke-width="1.5" stroke-dasharray="5 3"/>
       <line x1="${pL}" y1="${yL(0).toFixed(1)}" x2="${W - pR}" y2="${yL(0).toFixed(1)}" stroke="var(--cv-border)" stroke-width="1"/>
-      <text x="${pL - 5}" y="${yL(2.0) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">+2</text>
+      <text x="${pL - 5}" y="${yL(1.0) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">+1</text>
       <text x="${pL - 5}" y="${yL(0.0) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">0</text>
-      <text x="${pL - 5}" y="${yL(-1.0) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">-1</text>
+      <text x="${pL - 5}" y="${yL(-2.0) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">-2</text>
       <polyline points="${lPts}" fill="none" stroke="var(--cv-c2)" stroke-width="2.6"/>
       <circle cx="${xY(cCut).toFixed(1)}" cy="${yL(betaAtC).toFixed(1)}" r="4.5" fill="var(--cv-c2)" stroke="var(--cv-bg)" stroke-width="1.5"/>
       <line x1="${pL + 4}" y1="13" x2="${pL + 20}" y2="13" stroke="var(--cv-c3)" stroke-width="1.6" stroke-dasharray="4 2"/>
-      <text x="${pL + 24}" y="17" font-size="11" fill="var(--cv-muted)">&minus;&beta;</text>
+      <text x="${pL + 24}" y="17" font-size="11" fill="var(--cv-muted)">&beta;</text>
     `;
     [5.5, 7, 8.5, 9.5].forEach(yt => {
       mL += `<text x="${xY(yt).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${yt === cCut ? 'var(--cv-fg)' : 'var(--cv-muted)'}">${yt}</text>`;
@@ -541,9 +542,9 @@ do.</p>
     if (maxAbs < 0.03) {
       note.innerHTML = "<strong>All d<sub>j</sub> = 0.</strong> Both curves have the same slopes, so the log odds ratio is constant: proportional odds.";
     } else if (rough < 0.04 && Math.abs(meanD) > 0.1) {
-      note.innerHTML = `<strong>All d<sub>j</sub> equal (about ${meanD.toFixed(2)}).</strong> The drug curve is ${meanD > 0 ? "steeper, so outcomes are less spread out" : "flatter, so outcomes are more spread out"} on the drug. The two arms may cross, but each curve keeps increasing.`;
+      note.innerHTML = `<strong>All d<sub>j</sub> equal (about ${meanD.toFixed(2)}).</strong> The drug curve is ${meanD > 0 ? "steeper, so outcomes are less spread out" : "flatter, so outcomes are more spread out"} on the drug. The two arms may cross, but each curve keeps decreasing.`;
     } else if (rough > 1.4) {
-      note.innerHTML = "<strong>Neighbors pull in opposite directions.</strong> The curves still increase, but the log odds ratio wobbles. Real effects rarely look like this; noise does. The penalty suppresses it.";
+      note.innerHTML = "<strong>Neighbors pull in opposite directions.</strong> The curves still decrease, but the log odds ratio wobbles. Real effects rarely look like this; noise does. The penalty suppresses it.";
     } else {
       note.innerHTML = "<strong>A local departure.</strong> Where d<sub>j</sub> is near zero the log odds ratio stays flat, and it bends where d<sub>j</sub> is not.";
     }
@@ -592,15 +593,17 @@ part of the range of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>.
 Their derivatives are quadratic M-splines,
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>I</mi><mi>j</mi><mo>′</mo></msubsup><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>M</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>≥</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">I_j'(y) = M_j(y) \ge 0</annotation></semantics></math>.
-With positive weights,</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>H</mi><mo>′</mo></msup><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>J</mi></munderover><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mi>M</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">
-H'(y \mid z) = \sum_{j=1}^J w_j(z)\,M_j(y) &gt; 0
+Because the spline is subtracted and the weights are positive,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>
+is strictly decreasing between the boundary knots, with</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>H</mi><mo>′</mo></msup><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>−</mi><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>J</mi></munderover><msub><mi>w</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mi>M</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>&lt;</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">
+H'(y \mid z) = -\sum_{j=1}^J w_j(z)\,M_j(y) &lt; 0 .
 </annotation></semantics></math></p>
-<p>between the boundary knots. The functions used in the model are
-shifted so that they vanish at the anchor
+<p>The functions used in the model are shifted so that they vanish at
+the anchor
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>y</mi><mn>0</mn></msub><annotation encoding="application/x-tex">y_0</annotation></semantics></math>:
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>I</mi><mo accent="true">̃</mo></mover><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\tilde I_j(y) = I_j(y) - I_j(y_0)</annotation></semantics></math>.</p>
-<p><img src="model-and-likelihood_files/figure-html/basis-1.png" class="r-plt" alt="Two panels over HbA1c. Top: eight I-spline functions, each rising from 0 to 1 over a different part of the range. Bottom: the fitted function H, an increasing curve, for a patient on control with a baseline of 8. Dotted vertical lines mark the knots and a dashed line the cutoff of 7." width="100%"></p>
+<p><img src="model-and-likelihood_files/figure-html/basis-1.png" class="r-plt" alt="Two panels over HbA1c. Top: eight I-spline functions, each rising from 0 to 1 over a different part of the range. Bottom: the fitted function H, a decreasing curve, for a patient on control with a baseline of 8. Dotted vertical lines mark the knots and a dashed line the cutoff of 7." width="100%"></p>
 <p><strong>Knots.</strong> There are
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>J</mi><mo>=</mo><mrow></mrow></mrow><annotation encoding="application/x-tex">J = {}</annotation></semantics></math>(number
 of interior knots)
@@ -721,9 +724,10 @@ natural way to penalize departures from proportional odds.</p>
 <p>Each observation is an interval
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[a, b]</annotation></semantics></math>.
 Writing
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>H</mi><mi>a</mi></msub><mo>=</mo><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>a</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">H_a = H(a \mid x, z)</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>H</mi><mi>a</mi></msub><mo>=</mo><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>a</mi><mo>∣</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">H_a = H(a \mid x, z)</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mi>a</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>H</mi><mi>a</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">S_a = \operatorname{expit}(H_a)</annotation></semantics></math>
 and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mi>a</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>H</mi><mi>a</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">F_a = \operatorname{expit}(H_a)</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mi>a</mi></msub><mo>=</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mi>a</mi></msub></mrow><annotation encoding="application/x-tex">F_a = 1 - S_a</annotation></semantics></math>,
 its contribution to the log-likelihood is:</p>
 <table class="table">
 <thead><tr class="header">
@@ -737,21 +741,21 @@ its contribution to the log-likelihood is:</p>
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>=</mo><mi>a</mi></mrow><annotation encoding="application/x-tex">Y = a</annotation></semantics></math>
 </td>
 <td align="left"><code>(a, a)</code></td>
-<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mi>F</mi><mi>a</mi></msub><mo>+</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>F</mi><mi>a</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>+</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msubsup><mi>H</mi><mi>a</mi><mo>′</mo></msubsup></mrow><annotation encoding="application/x-tex">\log F_a + \log(1 - F_a) + \log H'_a</annotation></semantics></math></td>
+<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mi>S</mi><mi>a</mi></msub><mo>+</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mi>a</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>+</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><msubsup><mi>H</mi><mi>a</mi><mo>′</mo></msubsup><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log S_a + \log(1 - S_a) + \log(-H'_a)</annotation></semantics></math></td>
 </tr>
 <tr class="even">
 <td align="left">Below
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math>
 </td>
 <td align="left"><code>(-Inf, b)</code></td>
-<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mi>F</mi><mi>b</mi></msub></mrow><annotation encoding="application/x-tex">\log F_b</annotation></semantics></math></td>
+<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mi>b</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mi>F</mi><mi>b</mi></msub></mrow><annotation encoding="application/x-tex">\log(1 - S_b) = \log F_b</annotation></semantics></math></td>
 </tr>
 <tr class="odd">
 <td align="left">Above
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math>
 </td>
 <td align="left"><code>(a, Inf)</code></td>
-<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>F</mi><mi>a</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log(1 - F_a)</annotation></semantics></math></td>
+<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mi>S</mi><mi>a</mi></msub></mrow><annotation encoding="application/x-tex">\log S_a</annotation></semantics></math></td>
 </tr>
 <tr class="even">
 <td align="left">Between
@@ -760,7 +764,7 @@ and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math>
 </td>
 <td align="left"><code>(a, b)</code></td>
-<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>F</mi><mi>b</mi></msub><mo>−</mo><msub><mi>F</mi><mi>a</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log(F_b - F_a)</annotation></semantics></math></td>
+<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>S</mi><mi>a</mi></msub><mo>−</mo><msub><mi>S</mi><mi>b</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>F</mi><mi>b</mi></msub><mo>−</mo><msub><mi>F</mi><mi>a</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log(S_a - S_b) = \log(F_b - F_a)</annotation></semantics></math></td>
 </tr>
 <tr class="odd">
 <td align="left">No information</td>
@@ -770,7 +774,9 @@ and
 </tbody>
 </table>
 <p>The interval term is evaluated as
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mi>F</mi><mi>b</mi></msub><mo>+</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>F</mi><mi>a</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>+</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">{</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mi>−</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>H</mi><mi>b</mi></msub><mo>−</mo><msub><mi>H</mi><mi>a</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow></msup><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\log F_b + \log(1 - F_a) + \log\{1 - e^{-(H_b - H_a)}\}</annotation></semantics></math>.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msub><mi>S</mi><mi>a</mi></msub><mo>+</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mi>b</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>+</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">{</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mi>−</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>H</mi><mi>a</mi></msub><mo>−</mo><msub><mi>H</mi><mi>b</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow></msup><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\log S_a + \log(1 - S_b) + \log\{1 - e^{-(H_a - H_b)}\}</annotation></semantics></math>,
+where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>H</mi><mi>a</mi></msub><mo>−</mo><msub><mi>H</mi><mi>b</mi></msub><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">H_a - H_b &gt; 0</annotation></semantics></math>.
 This identity holds for the logistic distribution and avoids subtracting
 nearly equal numbers. Contributions are multiplied by
 <code>weights</code> if these are given.</p>
@@ -883,14 +889,14 @@ and boundary knots
 <tr class="odd">
 <td align="left"><code>"cdf"</code></td>
 <td align="left">
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">{</mo><mover><mi>H</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\operatorname{expit}\{\hat H(c)\}</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">{</mo><mi>−</mi><mover><mi>H</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\operatorname{expit}\{-\hat H(c)\}</annotation></semantics></math>
 at each <code>cutoff</code>
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>
 </td>
 </tr>
 <tr class="even">
 <td align="left"><code>"survival"</code></td>
-<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">{</mo><mover><mi>H</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">1 - \operatorname{expit}\{\hat H(c)\}</annotation></semantics></math></td>
+<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">expit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">{</mo><mover><mi>H</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\operatorname{expit}\{\hat H(c)\}</annotation></semantics></math></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>"quantile"</code></td>
@@ -899,19 +905,19 @@ at each <code>cutoff</code>
 in
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>ℓ</mi><mo>,</mo><mi>u</mi><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[\ell, u]</annotation></semantics></math>
 that solves
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>H</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\hat H(y) = \operatorname{logit}(p)</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>H</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>−</mi><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\hat H(y) = -\operatorname{logit}(p)</annotation></semantics></math>,
 or <code>NA</code> if there is none</td>
 </tr>
 <tr class="even">
 <td align="left"><code>"mean"</code></td>
-<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ℓ</mi><mo>+</mo><msubsup><mo>∫</mo><mi>ℓ</mi><mi>u</mi></msubsup><mo stretchy="false" form="prefix">{</mo><mn>1</mn><mo>−</mo><mover><mi>F</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo><mspace width="0.167em"></mspace><mi>d</mi><mi>y</mi></mrow><annotation encoding="application/x-tex">\ell + \int_\ell^u \{1 - \hat F(y)\}\,dy</annotation></semantics></math></td>
+<td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ℓ</mi><mo>+</mo><msubsup><mo>∫</mo><mi>ℓ</mi><mi>u</mi></msubsup><mover><mi>S</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi><mi>y</mi></mrow><annotation encoding="application/x-tex">\ell + \int_\ell^u \hat S(y)\,dy</annotation></semantics></math></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>"lp"</code></td>
 <td align="left">
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>x</mi><mi>⊤</mi></msup><mover><mi>β</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">x^\top\hat\beta</annotation></semantics></math>,
 which equals
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mover><mi>H</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">-\hat H</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>H</mi><mo accent="true">̂</mo></mover><mo stretchy="false" form="prefix">(</mo><msub><mi>y</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\hat H(y_0)</annotation></semantics></math>
 (the log odds of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>≥</mo><msub><mi>y</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">Y \ge y_0</annotation></semantics></math>)
 at the anchor</td>

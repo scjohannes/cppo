@@ -304,44 +304,54 @@ become small, but never negative, so nothing can cross.</li>
 <h2 id="the-traditional-model-one-intercept-per-threshold">The traditional model: one intercept per threshold<a class="anchor" aria-label="anchor" href="#the-traditional-model-one-intercept-per-threshold"></a>
 </h2>
 <p>Start with an outcome in five ordered categories, 1 (best) to 5
-(worst). Between them are four thresholds. The proportional odds model
-has one linear predictor for each threshold
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>k</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>α</mi><mi>k</mi></msub><mo>−</mo><mi>β</mi><mi>x</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>α</mi><mn>1</mn></msub><mo>&lt;</mo><msub><mi>α</mi><mn>2</mn></msub><mo>&lt;</mo><msub><mi>α</mi><mn>3</mn></msub><mo>&lt;</mo><msub><mi>α</mi><mn>4</mn></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
-\operatorname{logit} P(Y \le k \mid x) = \alpha_k - \beta x, \qquad \alpha_1 &lt; \alpha_2 &lt; \alpha_3 &lt; \alpha_4 .
+(worst). Between them are four thresholds,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>2</mn><mo>,</mo><mn>3</mn><mo>,</mo><mn>4</mn><mo>,</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">k = 2, 3, 4, 5</annotation></semantics></math>.
+Matching <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>, the proportional odds model has one
+linear predictor for the odds of being in category
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>
+or worse:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>k</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>α</mi><mi>k</mi></msub><mo>+</mo><mi>β</mi><mi>x</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>α</mi><mn>2</mn></msub><mo>&gt;</mo><msub><mi>α</mi><mn>3</mn></msub><mo>&gt;</mo><msub><mi>α</mi><mn>4</mn></msub><mo>&gt;</mo><msub><mi>α</mi><mn>5</mn></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\operatorname{logit} P(Y \ge k \mid x) = \alpha_k + \beta x, \qquad \alpha_2 &gt; \alpha_3 &gt; \alpha_4 &gt; \alpha_5 .
 </annotation></semantics></math></p>
 <p>Here
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>
-is 0 for control and 1 for the drug; a negative
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
-shifts patients toward lower (better) categories, matching
-<code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code> and <code><a href="https://rdrr.io/pkg/MASS/man/polr.html" class="external-link">MASS::polr()</a></code>. Think of the
-linear predictors in one arm as the rungs of a ladder:</p>
-<p><img src="parameterization_files/figure-html/ladder-po-1.png" class="r-plt" alt="Two ladders with four rungs each. The rungs are the linear predictors at the four thresholds. The ladder of the drug arm is the control ladder moved up by minus beta, with the same distances between the rungs. Four parallel dashed lines connect the rungs." width="100%"></p>
+is 0 for control and 1 for the drug; because lower categories are
+better, a helpful drug has
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>&lt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\beta &lt; 0</annotation></semantics></math>
+and lowers the probability of worse categories. Think of the linear
+predictors in one arm as the rungs of a ladder:</p>
+<p><img src="parameterization_files/figure-html/ladder-po-1.png" class="r-plt" alt="Two ladders with four rungs each, numbered 2 at the top to 5 at the bottom. The rungs are the linear predictors at the four thresholds. The ladder of the drug arm is the control ladder moved down by beta, with the same distances between the rungs. Four parallel dashed lines connect the rungs." width="100%"></p>
 <p><strong>Proportional odds means that the drug moves the whole
 ladder</strong> by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>β</mi></mrow><annotation encoding="application/x-tex">-\beta</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>,
 without changing the distances between rungs. The dashed lines are
 parallel. This is why the assumption is also called <em>parallel
 lines</em>.</p>
-<p><strong>The rungs must stay in order.</strong> The probability of a
-category is the difference between two neighboring thresholds,</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>=</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>k</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">
-P(Y = k) = P(Y \le k) - P(Y \le k - 1),
+<p><strong>The rungs must stay in order</strong> (top to bottom). The
+probability of a category is the difference between two neighboring
+thresholds,</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>=</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>k</mi><mo>+</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">
+P(Y = k) = P(Y \ge k) - P(Y \ge k + 1),
 </annotation></semantics></math></p>
-<p>so if rung 2 were below rung 1, category 2 would have a negative
+<p>with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">P(Y \ge 1) = 1</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mn>6</mn><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">P(Y \ge 6) = 0</annotation></semantics></math>,
+so if rung 3 were above rung 2, category 2 would have a negative
 probability.</p>
 </div>
 <div class="section level2">
 <h2 id="the-same-model-written-with-gaps">The same model, written with gaps<a class="anchor" aria-label="anchor" href="#the-same-model-written-with-gaps"></a>
 </h2>
 <p>Instead of four heights, we can describe the ladder by the height of
-the first rung and the three gaps. To make sure that the gaps are
-positive, we write each as an exponential:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>α</mi><mi>k</mi></msub><mo>=</mo><msub><mi>α</mi><mn>1</mn></msub><mo>+</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>2</mn></mrow><mi>k</mi></munderover><msup><mi>e</mi><msub><mi>η</mi><mi>j</mi></msub></msup><mi>.</mi></mrow><annotation encoding="application/x-tex">
-\alpha_k = \alpha_1 + \sum_{j=2}^{k} e^{\eta_j} .
+the top rung
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>α</mi><mn>2</mn></msub><annotation encoding="application/x-tex">\alpha_2</annotation></semantics></math>)
+and the three downward gaps. To make sure that the gaps are positive, we
+write each as an exponential:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>α</mi><mi>k</mi></msub><mo>=</mo><msub><mi>α</mi><mn>2</mn></msub><mo>−</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>3</mn></mrow><mi>k</mi></munderover><msup><mi>e</mi><msub><mi>η</mi><mi>j</mi></msub></msup><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\alpha_k = \alpha_2 - \sum_{j=3}^{k} e^{\eta_j} .
 </annotation></semantics></math></p>
-<p><img src="parameterization_files/figure-html/ladder-gaps-1.png" class="r-plt" alt="The control ladder twice. On the left, four arrows from zero to each rung show the four intercepts. On the right, one arrow from zero to the first rung is followed by three stacked arrows for the gaps between the rungs." width="100%"></p>
+<p><img src="parameterization_files/figure-html/ladder-gaps-1.png" class="r-plt" alt="The control ladder twice. On the left, four arrows from zero to each rung show the four intercepts. On the right, one arrow from zero to the top rung is followed by three downward stacked arrows for the gaps between the rungs." width="100%"></p>
 <p>Both versions have four parameters and can describe exactly the same
 ladders. But the left version needs the rule that the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>α</mi><mi>k</mi></msub><annotation encoding="application/x-tex">\alpha_k</annotation></semantics></math>
@@ -354,23 +364,23 @@ are positive.</p>
 <div class="section level2">
 <h2 id="relaxing-proportional-odds-by-adding">Relaxing proportional odds by adding<a class="anchor" aria-label="anchor" href="#relaxing-proportional-odds-by-adding"></a>
 </h2>
-<p>Now suppose the drug works differently at threshold 2. The
+<p>Now suppose the drug works differently at threshold 3. The
 traditional <em>partial proportional odds</em> model (Peterson and
 Harrell 1990) adds a deviation
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>γ</mi><mi>k</mi></msub><annotation encoding="application/x-tex">\gamma_k</annotation></semantics></math>
 to the linear predictor:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>k</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>α</mi><mi>k</mi></msub><mo>−</mo><mi>β</mi><mi>x</mi><mo>+</mo><msub><mi>γ</mi><mi>k</mi></msub><mi>x</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">
-\operatorname{logit} P(Y \le k \mid x) = \alpha_k - \beta x + \gamma_k x .
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>k</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>α</mi><mi>k</mi></msub><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mi>β</mi><mo>+</mo><msub><mi>γ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>x</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\operatorname{logit} P(Y \ge k \mid x) = \alpha_k + (\beta + \gamma_k)\, x .
 </annotation></semantics></math></p>
 <p>This moves a single rung in the drug arm. If it moves too far, it
 passes its neighbor. Here,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>γ</mi><mn>2</mn></msub><mo>=</mo><mi>−</mi><mn>1.1</mn></mrow><annotation encoding="application/x-tex">\gamma_2 = -1.1</annotation></semantics></math>:</p>
-<p><img src="parameterization_files/figure-html/ladder-cross-1.png" class="r-plt" alt="Three pairs of ladders. Left, proportional odds: the drug ladder is the control ladder moved up. Middle, a deviation is added to rung 2 of the drug arm: rung 2 is now below rung 1, and the dashed lines of thresholds 1 and 2 cross. Right, the gap between rungs 1 and 2 is multiplied by a small factor: rung 2 is just above rung 1, and rungs 3 and 4 have moved down with it." width="100%"></p>
-<p>In the middle panel, rung 2 is below rung 1. The model now claims
-that 40.1% of patients on the drug are in category 1, but only 33.2% are
-in category 1 <em>or</em> 2. Category 2 would have a probability of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>γ</mi><mn>3</mn></msub><mo>=</mo><mn>1.1</mn></mrow><annotation encoding="application/x-tex">\gamma_3 = 1.1</annotation></semantics></math>:</p>
+<p><img src="parameterization_files/figure-html/ladder-cross-1.png" class="r-plt" alt="Three pairs of ladders. Left, proportional odds: the drug ladder is the control ladder moved down. Middle, a deviation is added to rung 3 of the drug arm: rung 3 is now above rung 2, and the dashed lines of thresholds 2 and 3 cross. Right, the gap between rungs 2 and 3 is multiplied by a small factor: rung 3 is just below rung 2, and rungs 4 and 5 have moved up with it." width="100%"></p>
+<p>In the middle panel, rung 3 is above rung 2. The model now claims
+that 59.9% of patients on the drug are in category 2 or worse, but 66.8%
+are in category 3 or worse. Category 2 would have a probability of
 −7.0%:</p>
-<p><img src="parameterization_files/figure-html/bars-1.png" class="r-plt" alt="Probabilities of the five categories in the drug arm. When a deviation is added to rung 2, category 2 has a negative probability. When gap 2 is shrunk, category 2 has a small positive probability." width="100%"></p>
+<p><img src="parameterization_files/figure-html/bars-1.png" class="r-plt" alt="Probabilities of the five categories in the drug arm. When a deviation is added to rung 3, category 2 has a negative probability. When gap 3 is shrunk, category 2 has a small positive probability." width="100%"></p>
 <p>To prevent this, the software has to check that every pair of
 neighbors is in order, in every arm and for every patient, while it
 searches for the estimates. Some programs do not check.</p>
@@ -402,50 +412,50 @@ the gap is narrower on the drug. Even at
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>j</mi></msub><mo>=</mo><mi>−</mi><mn>5</mn></mrow><annotation encoding="application/x-tex">d_j = -5</annotation></semantics></math>,
 it is still 0.7% of the original gap.</li>
 </ul>
-<p>In the right panels above, gap 2 is multiplied by 0.2. Category 2
-becomes rare, but its probability stays positive. Rungs 3 and 4 move
-down as well, because they stand on top of gap 2.</p>
+<p>In the right panels above, gap 3 is multiplied by 0.2. Category 2
+becomes rare, but its probability stays positive. Rungs 4 and 5 move up
+as well, because they hang below gap 3.</p>
 <p>Try to break both models:</p>
 <div class="cppo-viz" id="viz-ladder">
   <div class="cppo-viz-title">Try to make the rungs cross</div>
   <p class="cppo-viz-sub">
-    Both models start from the same two ladders. The left slider adds to rung 2 in the drug arm. The right slider multiplies
-    gap 2, the distance between rungs 1 and 2. Schematic example.
+    Both models start from the same two ladders. The left slider adds to rung 3 in the drug arm. The right slider multiplies
+    gap 3, the distance between rungs 2 and 3. Schematic example.
   </p>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;">
     <div>
       <div class="cppo-panel-head">
-<strong>Add to rung 2</strong><span class="cppo-mono" id="vl-add-val"></span>
+<strong>Add to rung 3</strong><span class="cppo-mono" id="vl-add-val"></span>
 </div>
-      <input type="range" id="vl-add" min="-2" max="1.2" step="0.05" value="-0.5" aria-label="Deviation added to rung 2" style="width:100%;accent-color:var(--cv-primary);"><svg id="vl-add-lad" viewbox="0 0 300 230" class="cppo-svg" role="img" aria-label="Ladders, deviation added to rung 2"></svg><svg id="vl-add-bar" viewbox="0 0 300 140" class="cppo-svg" style="margin-top:8px;" role="img" aria-label="Category probabilities, deviation added to rung 2"></svg><div class="cppo-note" id="vl-add-note" aria-live="polite"></div>
+      <input type="range" id="vl-add" min="-1.2" max="2" step="0.05" value="0.5" aria-label="Deviation added to rung 3" style="width:100%;accent-color:var(--cv-primary);"><svg id="vl-add-lad" viewbox="0 0 300 230" class="cppo-svg" role="img" aria-label="Ladders, deviation added to rung 3"></svg><svg id="vl-add-bar" viewbox="0 0 300 140" class="cppo-svg" style="margin-top:8px;" role="img" aria-label="Category probabilities, deviation added to rung 3"></svg><div class="cppo-note" id="vl-add-note" aria-live="polite"></div>
     </div>
     <div>
       <div class="cppo-panel-head">
-<strong>Multiply gap 2 (cppo)</strong><span class="cppo-mono" id="vl-mul-val"></span>
+<strong>Multiply gap 3 (cppo)</strong><span class="cppo-mono" id="vl-mul-val"></span>
 </div>
-      <input type="range" id="vl-mul" min="-5" max="1" step="0.05" value="-1" aria-label="Deviation d2 of gap 2" style="width:100%;accent-color:var(--cv-primary);"><svg id="vl-mul-lad" viewbox="0 0 300 230" class="cppo-svg" role="img" aria-label="Ladders, gap 2 multiplied"></svg><svg id="vl-mul-bar" viewbox="0 0 300 140" class="cppo-svg" style="margin-top:8px;" role="img" aria-label="Category probabilities, gap 2 multiplied"></svg><div class="cppo-note" id="vl-mul-note" aria-live="polite"></div>
+      <input type="range" id="vl-mul" min="-5" max="1" step="0.05" value="-1" aria-label="Deviation d3 of gap 3" style="width:100%;accent-color:var(--cv-primary);"><svg id="vl-mul-lad" viewbox="0 0 300 230" class="cppo-svg" role="img" aria-label="Ladders, gap 3 multiplied"></svg><svg id="vl-mul-bar" viewbox="0 0 300 140" class="cppo-svg" style="margin-top:8px;" role="img" aria-label="Category probabilities, gap 3 multiplied"></svg><div class="cppo-note" id="vl-mul-note" aria-live="polite"></div>
     </div>
   </div>
 </div>
 <script>
 (function() {
-  const alpha = [-1.2, -0.4, 0.9, 2.0], beta = 0.8;
+  const alpha = [1.2, 0.4, -0.9, -2.0], beta = -0.8;
   const gaps = [0.8, 1.3, 1.1];
   const sig = x => 1 / (1 + Math.exp(-x));
   const el = id => document.getElementById(id);
   const num = (v, d) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(d);
   const probs = eta => {
-    const F = [0].concat(eta.map(sig), [1]);
-    return F.slice(1).map((v, i) => v - F[i]);
+    const S = [1].concat(eta.map(sig), [0]);
+    return S.slice(0, -1).map((v, i) => v - S[i + 1]);
   };
 
   function ladders(svg, eta) {
-    const lo = -2.2, hi = 4.6, T = 22, B = 212;
+    const lo = -4.6, hi = 2.2, T = 22, B = 212;
     const Y = v => T + (hi - v) / (hi - lo) * (B - T);
     const x0 = 95, x1 = 215, w = 30;
-    const crossed = eta[1] <= eta[0] || eta[2] <= eta[1];
+    const crossed = eta[1] >= eta[0] || eta[2] >= eta[1];
     let m = "";
-    [-2, 0, 2, 4].forEach(v => {
+    [-4, -2, 0, 2].forEach(v => {
       m += `<line x1="30" x2="292" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--cv-border)" stroke-opacity="0.5"/>`;
       m += `<text x="25" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--cv-muted)">${num(v, 0)}</text>`;
     });
@@ -459,9 +469,9 @@ down as well, because they stand on top of gap 2.</p>
       m += `<line x1="${x0 + w}" x2="${x1 - w}" y1="${Y(alpha[k])}" y2="${Y(v)}" stroke="${bad ? "var(--cv-err)" : "var(--cv-muted)"}" stroke-dasharray="4 3" stroke-opacity="0.8"/>`;
       m += `<line x1="${x0 - w}" x2="${x0 + w}" y1="${Y(alpha[k])}" y2="${Y(alpha[k])}" stroke="var(--cv-muted)" stroke-width="4"/>`;
       m += `<line x1="${x1 - w}" x2="${x1 + w}" y1="${Y(v)}" y2="${Y(v)}" stroke="${bad ? "var(--cv-err)" : "var(--cv-c1)"}" stroke-width="4"/>`;
-      m += `<text x="${x0 - w - 8}" y="${Y(alpha[k]) + 4}" text-anchor="end" font-size="12" fill="var(--cv-fg)">${k + 1}</text>`;
+      m += `<text x="${x0 - w - 8}" y="${Y(alpha[k]) + 4}" text-anchor="end" font-size="12" fill="var(--cv-fg)">${k + 2}</text>`;
       // two label columns, so that labels of close rungs do not overlap
-      m += `<text x="${x1 + w + (k === 1 ? 22 : 8)}" y="${Y(v) + 4}" font-size="12" font-weight="${bad ? 700 : 400}" fill="${bad ? "var(--cv-err)" : "var(--cv-fg)"}">${k + 1}</text>`;
+      m += `<text x="${x1 + w + (k === 1 ? 22 : 8)}" y="${Y(v) + 4}" font-size="12" font-weight="${bad ? 700 : 400}" fill="${bad ? "var(--cv-err)" : "var(--cv-fg)"}">${k + 2}</text>`;
     });
     m += `<text x="${x0}" y="226" text-anchor="middle" font-size="11" fill="var(--cv-muted)">Control</text>`;
     m += `<text x="${x1}" y="226" text-anchor="middle" font-size="11" fill="var(--cv-muted)">Drug</text>`;
@@ -487,26 +497,26 @@ down as well, because they stand on top of gap 2.</p>
   function render() {
     const g = +el("vl-add").value, d = +el("vl-mul").value;
     const eAdd = alpha.map((a, k) => a + beta + (k === 1 ? g : 0));
-    const g2 = gaps[0] * Math.exp(d);
+    const g3 = gaps[0] * Math.exp(d);
     const eMul = [alpha[0] + beta];
-    [g2, gaps[1], gaps[2]].forEach((v, i) => eMul.push(eMul[i] + v));
+    [g3, gaps[1], gaps[2]].forEach((v, i) => eMul.push(eMul[i] - v));
     const pAdd = probs(eAdd), pMul = probs(eMul);
-    el("vl-add-val").innerHTML = `&gamma;<sub>2</sub> = ${num(g, 2)}`;
-    el("vl-mul-val").innerHTML = `d<sub>2</sub> = ${num(d, 2)}`;
+    el("vl-add-val").innerHTML = `&gamma;<sub>3</sub> = ${num(g, 2)}`;
+    el("vl-mul-val").innerHTML = `d<sub>3</sub> = ${num(d, 2)}`;
     ladders(el("vl-add-lad"), eAdd); bars(el("vl-add-bar"), pAdd);
     ladders(el("vl-mul-lad"), eMul); bars(el("vl-mul-bar"), pMul);
-    const gap = gaps[0] + g;
-    const sum = `Gap 2 is 0.80 ${g < 0 ? "\u2212" : "+"} ${Math.abs(g).toFixed(2)} = ${num(gap, 2)}.`;
+    const gap = gaps[0] - g;
+    const sum = `Gap 3 is 0.80 ${g < 0 ? "+" : "\u2212"} ${Math.abs(g).toFixed(2)} = ${num(gap, 2)}.`;
     if (Math.abs(gap) < 1e-9) {
       el("vl-add-note").innerHTML = `${sum} <strong>The rungs meet.</strong> Category 2 has probability zero.`;
     } else if (gap < 0) {
-      el("vl-add-note").innerHTML = `${sum} <strong>Rung 2 has passed rung 1.</strong> Category 2 has a negative probability.`;
+      el("vl-add-note").innerHTML = `${sum} <strong>Rung 3 has passed rung 2.</strong> Category 2 has a negative probability.`;
     } else {
-      el("vl-add-note").innerHTML = `${sum} <strong>Still in order.</strong> Move the slider below \u22120.80.`;
+      el("vl-add-note").innerHTML = `${sum} <strong>Still in order.</strong> Move the slider above +0.80.`;
     }
-    const digits = g2 < 0.1 ? 3 : 2;
-    el("vl-mul-note").innerHTML = `Gap 2 is 0.80 &times; ${Math.exp(d).toFixed(digits)} = ${g2.toFixed(digits)}. <strong>${
-      d < -2.5 ? "Tiny, but still positive." : "Always positive."}</strong> Rungs 3 and 4 move with rung 2.`;
+    const digits = g3 < 0.1 ? 3 : 2;
+    el("vl-mul-note").innerHTML = `Gap 3 is 0.80 &times; ${Math.exp(d).toFixed(digits)} = ${g3.toFixed(digits)}. <strong>${
+      d < -2.5 ? "Tiny, but still positive." : "Always positive."}</strong> Rungs 4 and 5 move with rung 3.`;
   }
   el("vl-add").addEventListener("input", render);
   el("vl-mul").addEventListener("input", render);
@@ -520,10 +530,10 @@ somewhere<a class="anchor" aria-label="anchor" href="#with-a-continuous-covariat
 </h2>
 <p>With two arms, crossing is only a risk. With a continuous covariate
 such as age, it is a certainty. Each threshold has its own line
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>α</mi><mi>k</mi></msub><mo>−</mo><mi>β</mi><mi>x</mi><mo>+</mo><msub><mi>γ</mi><mi>k</mi></msub><mi>x</mi></mrow><annotation encoding="application/x-tex">\alpha_k - \beta x + \gamma_k x</annotation></semantics></math>.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>α</mi><mi>k</mi></msub><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mi>β</mi><mo>+</mo><msub><mi>γ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mi>x</mi></mrow><annotation encoding="application/x-tex">\alpha_k + (\beta + \gamma_k) x</annotation></semantics></math>.
 Lines that are not parallel meet somewhere:</p>
-<p><img src="parameterization_files/figure-html/lines-1.png" class="r-plt" alt="Linear predictors of four thresholds against a continuous covariate. Left, proportional odds: four parallel lines. Middle, a deviation is added to the slope of threshold 2: its line crosses that of threshold 1 at the right, and the region beyond is marked as impossible. It also approaches threshold 3 at the left. Right, the gaps are multiplied: the curve of threshold 2 approaches that of threshold 1 but never reaches it." width="100%"></p>
-<p>In the middle panel, thresholds 1 and 2 meet at
+<p><img src="parameterization_files/figure-html/lines-1.png" class="r-plt" alt="Linear predictors of four thresholds against a continuous covariate. Left, proportional odds: four parallel lines. Middle, a deviation is added to the slope of threshold 3: its line crosses that of threshold 2 at the right, and the region beyond is marked as impossible. It also approaches threshold 4 at the left. Right, the gaps are multiplied: the curve of threshold 3 approaches that of threshold 2 but never reaches it." width="100%"></p>
+<p>In the middle panel, thresholds 2 and 3 meet at
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">x = 2</annotation></semantics></math>.
 Beyond that point the model is impossible. If no patient in the data is
 there, the fit may look fine, and a prediction for a new patient may not
@@ -538,7 +548,7 @@ a collision, the curves on the right only come closer together.
 and again never makes it zero.</p>
 <p>The same property has a downside. Gaps that widen also do so by a
 percentage, so far from the data they can become very large, as between
-thresholds 2 and 3 on the right of the panel. Do not extrapolate either
+thresholds 3 and 4 on the right of the panel. Do not extrapolate either
 model. The penalty keeps the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>j</mi></msub><annotation encoding="application/x-tex">d_j</annotation></semantics></math>
 small unless the data clearly support more.</p>
@@ -548,18 +558,18 @@ small unless the data clearly support more.</p>
 </h2>
 <p>Have we given anything up? For a comparison of two arms, no. Every
 <em>valid</em> set of added deviations has an exact counterpart. The gap
-below rung
+above rung
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>
 on the drug is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><msub><mi>η</mi><mi>k</mi></msub></msup><mo>+</mo><msub><mi>γ</mi><mi>k</mi></msub><mo>−</mo><msub><mi>γ</mi><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></msub></mrow><annotation encoding="application/x-tex">e^{\eta_k} + \gamma_k - \gamma_{k-1}</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><msub><mi>η</mi><mi>k</mi></msub></msup><mo>−</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>γ</mi><mi>k</mi></msub><mo>−</mo><msub><mi>γ</mi><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">e^{\eta_k} - (\gamma_k - \gamma_{k-1})</annotation></semantics></math>
 in one model and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>e</mi><mrow><msub><mi>η</mi><mi>k</mi></msub><mo>+</mo><msub><mi>d</mi><mi>k</mi></msub></mrow></msup><annotation encoding="application/x-tex">e^{\eta_k + d_k}</annotation></semantics></math>
 in the other, so</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mfrac><mrow><msub><mi>γ</mi><mi>k</mi></msub><mo>−</mo><msub><mi>γ</mi><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></msub></mrow><msup><mi>e</mi><msub><mi>η</mi><mi>k</mi></msub></msup></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>γ</mi><mn>1</mn></msub><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">
-d_k = \log\left(1 + \frac{\gamma_k - \gamma_{k-1}}{e^{\eta_k}}\right), \qquad \gamma_1 = 0 .
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><mfrac><mrow><msub><mi>γ</mi><mi>k</mi></msub><mo>−</mo><msub><mi>γ</mi><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></msub></mrow><msup><mi>e</mi><msub><mi>η</mi><mi>k</mi></msub></msup></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>γ</mi><mn>2</mn></msub><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">
+d_k = \log\left(1 - \frac{\gamma_k - \gamma_{k-1}}{e^{\eta_k}}\right), \qquad \gamma_2 = 0 .
 </annotation></semantics></math></p>
 <p>The logarithm exists exactly if the gap is positive, that is, if the
-rungs are in order. Here is what it takes to move only rung 2:</p>
+rungs are in order. Here is what it takes to move only rung 3:</p>
 <table class="table">
 <colgroup>
 <col width="35%">
@@ -569,44 +579,44 @@ rungs are in order. Here is what it takes to move only rung 2:</p>
 <col width="17%">
 </colgroup>
 <thead><tr class="header">
-<th align="right">Added to rung 2
-(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>γ</mi><mn>2</mn></msub><annotation encoding="application/x-tex">\gamma_2</annotation></semantics></math>)</th>
-<th align="right">Gap 2 on the drug</th>
-<th align="right"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mn>2</mn></msub><annotation encoding="application/x-tex">d_2</annotation></semantics></math></th>
+<th align="right">Added to rung 3
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>γ</mi><mn>3</mn></msub><annotation encoding="application/x-tex">\gamma_3</annotation></semantics></math>)</th>
+<th align="right">Gap 3 on the drug</th>
 <th align="right"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mn>3</mn></msub><annotation encoding="application/x-tex">d_3</annotation></semantics></math></th>
+<th align="right"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mn>4</mn></msub><annotation encoding="application/x-tex">d_4</annotation></semantics></math></th>
 <th align="right">P(category 2)</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td align="right">0.50</td>
+<td align="right">−0.50</td>
 <td align="right">1.30</td>
 <td align="right">0.49</td>
 <td align="right">−0.49</td>
 <td align="right">31.0%</td>
 </tr>
 <tr class="even">
-<td align="right">−0.40</td>
+<td align="right">0.40</td>
 <td align="right">0.40</td>
 <td align="right">−0.69</td>
 <td align="right">0.27</td>
 <td align="right">9.9%</td>
 </tr>
 <tr class="odd">
-<td align="right">−0.70</td>
+<td align="right">0.70</td>
 <td align="right">0.10</td>
 <td align="right">−2.08</td>
 <td align="right">0.43</td>
 <td align="right">2.4%</td>
 </tr>
 <tr class="even">
-<td align="right">−0.79</td>
+<td align="right">0.79</td>
 <td align="right">0.01</td>
 <td align="right">−4.38</td>
 <td align="right">0.47</td>
 <td align="right">0.2%</td>
 </tr>
 <tr class="odd">
-<td align="right">−1.10</td>
+<td align="right">1.10</td>
 <td align="right">−0.30</td>
 <td align="right">does not exist</td>
 <td align="right">0.61</td>
@@ -614,8 +624,8 @@ rungs are in order. Here is what it takes to move only rung 2:</p>
 </tr>
 </tbody>
 </table>
-<p>As rung 2 approaches rung 1,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mn>2</mn></msub><annotation encoding="application/x-tex">d_2</annotation></semantics></math>
+<p>As rung 3 approaches rung 2,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mn>3</mn></msub><annotation encoding="application/x-tex">d_3</annotation></semantics></math>
 runs off toward
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>∞</mi></mrow><annotation encoding="application/x-tex">-\infty</annotation></semantics></math>.
 The impossible model in the last row has no counterpart. <strong>So for
@@ -633,7 +643,7 @@ because the gaps on both sides change. Changing one gap takes one
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>
 but several
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>γ</mi><annotation encoding="application/x-tex">\gamma</annotation></semantics></math>’s,
-because all rungs above move. This matters once <a href="penalties-and-inference.html">a penalty</a> pulls the deviations
+because all rungs below move. This matters once <a href="penalties-and-inference.html">a penalty</a> pulls the deviations
 toward zero.</li>
 <li>
 <strong>Continuous covariates.</strong> The log odds ratio at a
@@ -646,45 +656,44 @@ crossing.</li>
 <div class="section level2">
 <h2 id="the-ladder-starts-at-the-cutoff">The ladder starts at the cutoff<a class="anchor" aria-label="anchor" href="#the-ladder-starts-at-the-cutoff"></a>
 </h2>
-<p>So far, the first rung was the starting point. <code>cppo</code>
-starts at your <code>cutoff</code> and stacks the gaps upward and
-downward from there. The main coefficient
+<p>So far, the top rung was the starting point. <code>cppo</code> starts
+at your <code>cutoff</code> and stacks the gaps upward and downward from
+there. The main coefficient
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
-is then the log odds ratio (for higher values, so
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>β</mi></mrow><annotation encoding="application/x-tex">-\beta</annotation></semantics></math>
-for
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>≤</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">Y \le c</annotation></semantics></math>)
+is then the log odds ratio
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>≥</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">Y \ge c</annotation></semantics></math>)
 <em>at the cutoff</em>, whatever the deviations are. Each deviation only
 affects the odds ratios on the far side of its gap:</p>
-<p><img src="parameterization_files/figure-html/anchor-1.png" class="r-plt" alt="Log odds ratio for Y at or below each of seven thresholds, with the cutoff at threshold 4. Left: all deviations are zero, and the log odds ratio is 0.8 everywhere. Middle: the gap between thresholds 5 and 6 is wider on the drug, and the log odds ratio is higher at thresholds 6 and 7 only. Right: the gap between thresholds 2 and 3 is wider on the drug, and the log odds ratio is lower at thresholds 1 and 2 only. At the cutoff it is always 0.8." width="100%"></p>
+<p><img src="parameterization_files/figure-html/anchor-1.png" class="r-plt" alt="Log odds ratio for Y at or above each of seven thresholds, with the cutoff at threshold 4. Left: all deviations are zero, and the log odds ratio is minus 0.8 everywhere. Middle: the gap between thresholds 5 and 6 is wider on the drug, and the log odds ratio is lower at thresholds 6 and 7 only. Right: the gap between thresholds 2 and 3 is wider on the drug, and the log odds ratio is higher at thresholds 1 and 2 only. At the cutoff it is always minus 0.8." width="100%"></p>
 </div>
 <div class="section level2">
 <h2 id="from-rungs-to-a-smooth-curve">From rungs to a smooth curve<a class="anchor" aria-label="anchor" href="#from-rungs-to-a-smooth-curve"></a>
 </h2>
 <p>A continuous outcome has a threshold at every value, so the ladder
-has very many rungs. <code>cppo</code> replaces them by a smooth curve
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">H(y)</annotation></semantics></math>,
+has very many rungs. <code>cppo</code> replaces them by a smooth
+decreasing curve
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">H(y) = \operatorname{logit} P(Y \ge y)</annotation></semantics></math>,
 and the gaps by a few <em>ramps</em>. Each ramp
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">I_j(y)</annotation></semantics></math>
 climbs from 0 to 1 over its own part of the outcome range and stays
 there. Its weight
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>e</mi><msub><mi>η</mi><mi>j</mi></msub></msup><annotation encoding="application/x-tex">e^{\eta_j}</annotation></semantics></math>
-is how much it adds to the curve:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mtext mathvariant="normal">start</mtext><mo>−</mo><mi>β</mi><mi>x</mi><mo>+</mo><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>η</mi><mi>j</mi></msub><mo>+</mo><msub><mi>d</mi><mi>j</mi></msub><mi>x</mi></mrow></msup><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">{</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
-H(y \mid x) = \text{start} - \beta x + \sum_j e^{\eta_j + d_j x}\, \{I_j(y) - I_j(c)\} .
+is how much it subtracts from the curve:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mtext mathvariant="normal">start</mtext><mo>+</mo><mi>β</mi><mi>x</mi><mo>−</mo><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>η</mi><mi>j</mi></msub><mo>+</mo><msub><mi>d</mi><mi>j</mi></msub><mi>x</mi></mrow></msup><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">{</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>I</mi><mi>j</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="false" form="postfix">}</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">
+H(y \mid x) = \text{start} + \beta x - \sum_j e^{\eta_j + d_j x}\, \{I_j(y) - I_j(c)\} .
 </annotation></semantics></math></p>
-<p>This is the same construction as before: a positive amount for each
-part of the range, multiplied by
+<p>This is the same construction as before: a positive amount subtracted
+for each part of the range, multiplied by
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>e</mi><msub><mi>d</mi><mi>j</mi></msub></msup><annotation encoding="application/x-tex">e^{d_j}</annotation></semantics></math>
 on the drug. Here it is for glucose in the example trial, with
-<code>non_po = ~arm</code>. Each band is one ramp, and they are stacked
-from the lowest value up, which gives the same curve as starting at the
+<code>non_po = ~arm</code>. Each band is one ramp, stacked downward from
+the lowest value, which gives the same curve as starting at the
 cutoff:</p>
-<p><img src="parameterization_files/figure-html/stack-1.png" class="r-plt" alt="Stacked bands for control and drug over glucose from 5 to 14. Each band is one ramp multiplied by its weight, and the upper edge of the stack is the fitted curve. All bands have positive height, so both curves only increase. The stack is higher on the drug." width="100%"></p>
-<p>Each band has a positive height everywhere, in both arms. So their
-sum can only go up, and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \le y)</annotation></semantics></math>
-can only increase with
+<p><img src="parameterization_files/figure-html/stack-1.png" class="r-plt" alt="Stacked bands for control and drug over glucose from 5 to 14. Each band is one ramp multiplied by its weight and subtracted downward, and the lower edge of the stack is the fitted curve H(y). All bands have positive height, so both curves only decrease. The curve is lower on the drug." width="100%"></p>
+<p>Each band has a positive height everywhere, in both arms. So
+subtracting them can only go down, and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \ge y)</annotation></semantics></math>
+can only decrease with
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>.
 On the drug, the bands are thicker or thinner by the factors
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>e</mi><msub><mi>d</mi><mi>j</mi></msub></msup><annotation encoding="application/x-tex">e^{d_j}</annotation></semantics></math>.</p>
@@ -693,11 +702,12 @@ On the drug, the bands are thicker or thinner by the factors
 to the linear predictor instead has the same problem as adding to a
 rung. Where
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>γ</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\gamma(y)</annotation></semantics></math>
-falls faster than
+rises faster than
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>
-rises, the distribution function goes down, and the density is
-negative:</p>
-<p><img src="parameterization_files/figure-html/curve-cross-1.png" class="r-plt" alt="Four panels for a schematic outcome. Top row, linear predictor: with an added deviation, the drug curve dips in the middle; with multiplied slopes, it flattens there but keeps increasing. Bottom row, density in the drug arm: with the added deviation it is negative in the dip; with multiplied slopes it is close to zero but positive." width="100%"></p>
+falls,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \ge y)</annotation></semantics></math>
+goes up, and the density is negative:</p>
+<p><img src="parameterization_files/figure-html/curve-cross-1.png" class="r-plt" alt="Four panels for a schematic outcome. Top row, linear predictor: with an added deviation, the drug curve rises in the middle; with multiplied slopes, it flattens there but keeps decreasing. Bottom row, density in the drug arm: with the added deviation it is negative where the curve rises; with multiplied slopes it is close to zero but positive." width="100%"></p>
 </div>
 <div class="section level2">
 <h2 id="summary">Summary<a class="anchor" aria-label="anchor" href="#summary"></a>
@@ -726,7 +736,7 @@ negative:</p>
 <tr class="even">
 <td align="left">Proportional odds</td>
 <td align="left">The ladder moves by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>β</mi></mrow><annotation encoding="application/x-tex">-\beta</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
 </td>
 <td align="left">The same</td>
 </tr>
@@ -750,9 +760,12 @@ negative:</p>
 <td align="left">Meaning of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
 </td>
-<td align="left">Log odds ratio (for higher values) at thresholds
-without a deviation</td>
-<td align="left">Log odds ratio (for higher values) at the cutoff</td>
+<td align="left">Log odds ratio
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>≥</mo><mi>k</mi></mrow><annotation encoding="application/x-tex">Y \ge k</annotation></semantics></math>)
+at thresholds without a deviation</td>
+<td align="left">Log odds ratio
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>≥</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">Y \ge c</annotation></semantics></math>)
+at the cutoff</td>
 </tr>
 <tr class="odd">
 <td align="left">Log odds ratio, continuous covariate</td>

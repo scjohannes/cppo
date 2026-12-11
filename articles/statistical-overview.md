@@ -14,16 +14,16 @@ inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md
 cumulative logit model to a continuous outcome,
 
 ``` math
-\operatorname{logit} P(Y \le y \mid x) = \alpha(y) - x^\top\beta,
+\operatorname{logit} P(Y \ge y \mid x) = \alpha(y) + x^\top\beta,
 ```
 
-or equivalently
-$`\operatorname{logit} P(Y \ge y \mid x) = -\alpha(y) + x^\top\beta`$,
-matching [`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html). It has
-two parts:
+matching the sign convention of
+[`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html) and
+[`MASS::polr()`](https://rdrr.io/pkg/MASS/man/polr.html) (so
+$`P(Y \le y \mid x) = 1 - P(Y \ge y \mid x)`$). It has two parts:
 
 - **$`\alpha(y)`$ describes the shape of the outcome distribution.** It
-  can be any smooth increasing function, so the outcome may be skewed or
+  can be any smooth decreasing function, so the outcome may be skewed or
   have long tails. `cppo` represents it by a monotone spline. There are
   other ways, and [the next section](#why-a-spline) explains the choice.
 - **$`\beta`$ describes the effects of treatment and covariates**, as
@@ -47,11 +47,12 @@ You do not need a spline to analyze a continuous outcome with a
 cumulative logit model. To see the alternatives, write the model as
 
 ``` math
-\alpha(Y) = x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
+-\alpha(Y) = x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
 ```
 
-It is a linear model for a *transformed* outcome, and $`\alpha`$ is the
-transformation. The question is how much we want to assume about it.
+It is a linear model for a *transformed* outcome, where $`-\alpha`$ is
+an increasing transformation (so $`\alpha`$ decreases with $`y`$). The
+question is how much we want to assume about it.
 
 ### The alternatives
 
@@ -63,12 +64,12 @@ are arbitrary, and you only get probabilities at their limits.
 
 **One intercept for every distinct value**, as in
 [`rms::orm()`](https://rdrr.io/pkg/rms/man/orm.html). $`\alpha`$ is then
-a step function that jumps at each observed value (Liu and colleagues
-2017). Nothing is assumed about the shape, no information is lost, and
-the estimated odds ratio does not change if you transform the outcome.
-The price is hundreds of parameters.
+a decreasing step function that jumps down at each observed value (Liu
+and colleagues 2017). Nothing is assumed about the shape, no information
+is lost, and the estimated odds ratio does not change if you transform
+the outcome. The price is hundreds of parameters.
 
-**A monotone spline**, as in `cppo`. $`\alpha`$ is a smooth increasing
+**A monotone spline**, as in `cppo`. $`\alpha`$ is a smooth decreasing
 curve with a handful of parameters, 8 by default and an intercept. It
 adapts to the shape of the distribution, with no need to pick a
 transformation.
@@ -78,7 +79,7 @@ very skewed and has detection limits. The model adjusts for arm and
 baseline, and the target is 30 or lower:
 
 ![Estimated alpha of y for urine albumin from 5 to 150. The step
-function with one intercept per value rises steeply at first and then
+function with one intercept per value falls steeply at first and then
 flattens. The spline follows it
 closely.](statistical-overview_files/figure-html/alpha-figure-1.png)
 
@@ -118,11 +119,12 @@ describe $`\alpha(y)`$ also describe how the effect departs from a
 constant, and the penalty acts on their coefficients.
 
 **Valid probabilities.** Once effects vary,
-$`\alpha(y) - x^\top\beta(y)`$ has to increase in $`y`$ for every
-patient. Otherwise the model claims that fewer patients are below 8 than
-below 7. If varying effects are simply added to separate intercepts,
-nothing prevents this. The spline is built from increasing functions
-with positive weights, so it cannot happen. [The parameterization in
+$`\alpha(y) + x^\top\beta(y)`$ has to decrease in $`y`$ for every
+patient. Otherwise the model claims that more patients are above 8 than
+above 7 (equivalently, fewer are below 8 than below 7). If varying
+effects are simply added to separate intercepts, nothing prevents this.
+The spline is built from increasing functions subtracted with positive
+weights, so it cannot happen. [The parameterization in
 pictures](https://scjohannes.github.io/cppo/articles/parameterization.md)
 shows how this works.
 

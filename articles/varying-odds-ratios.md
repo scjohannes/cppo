@@ -24,9 +24,10 @@ library(ggplot2)
 ```
 
 ![Observed percentage of patients at or below each fasting glucose
-cutoff, by arm. The two curves coincide below about 6.2 mmol/L and
-separate more and more above it, with the drug curve
-higher.](varying-odds-ratios_files/figure-html/ecdf-1.png)
+cutoff, by arm, with the true curves as dashed lines. The two curves
+coincide below about 6.2 mmol/L and separate more and more above it,
+with the drug curve higher. The observed curves follow the true ones
+closely.](varying-odds-ratios_files/figure-html/ecdf-1.png)
 
 The gap is small at low cutoffs and wide at high ones. We simulated the
 drug to lower high glucose and to leave low glucose alone. The picture
@@ -111,7 +112,14 @@ p_or +
 glucose cutoffs. They rise steadily from around 1 at the lowest cutoffs
 to about 6 at a cutoff of 10. The single cppo odds ratio is a horizontal
 line that passes above the points on the left and below those on the
-right.](varying-odds-ratios_files/figure-html/check-plot-1.png)
+right. A dashed line shows the true odds ratio: 1 up to 6.2, then rising
+to about 5 at 10. The points scatter around
+it.](varying-odds-ratios_files/figure-html/check-plot-1.png)
+
+The dashed line is the true odds ratio, which we know because the data
+are simulated. The drug leaves glucose below 6.2 alone and shrinks the
+distance above 6.2 by 38%. So the true odds ratio is 1 up to 6.2, and
+from there it rises, to 1.9 at the target and 4.7 at 10 mmol/L.
 
 On the HbA1c outcome, the points scattered around the line. Here they
 climb. Look for a trend rather than for single points off the line:
@@ -167,11 +175,15 @@ p_or + geom_line(data = curve, color = "#257de0", linewidth = 1)
 
 ![The odds ratio fitted by cppo with non_po, as a curve over glucose
 cutoffs. It rises smoothly from about 1.5 near 6 mmol/L to about 5 near
-10, close to the points from the separate logistic
-regressions.](varying-odds-ratios_files/figure-html/or-curve-1.png)
+10, close to the points from the separate logistic regressions and close
+to the dashed true
+curve.](varying-odds-ratios_files/figure-html/or-curve-figure-1.png)
 
 The curve follows the trend in the points without chasing each one. It
-puts the odds ratio at 2.1 at the target and at 5.3 at 10 mmol/L.
+puts the odds ratio at 2.1 at the target and at 5.3 at 10 mmol/L, where
+the true values are 1.9 and 4.7. Below 6.2, it does not quite come down
+to the true value of 1. The penalty pulls the curve toward a single odds
+ratio, and with few patients below 6.2 there is little to pull against.
 
 ### How flexible is it?
 
@@ -224,6 +236,8 @@ The second approach is to ignore what happens far away. A `window` keeps
 exact values inside a range around the target. Beyond it, the model only
 uses the fact that a patient was below or above the range.
 
+### What the model sees
+
 It helps when the trouble is confined to a tail. To show this, go back
 to HbA1c, where one odds ratio works well, and spoil it. Suppose the
 drug had badly harmed the sickest patients, adding 3 points to every
@@ -235,6 +249,24 @@ of this, so the effect *at the target* is untouched.
 spoiled <- diabetes_trial
 harmed <- spoiled$arm == "drug" & spoiled$hba1c > 8
 spoiled$hba1c[harmed] <- spoiled$hba1c[harmed] + 3
+```
+
+Here is every patient, before and after, as the model sees them with and
+without a window from 6 to 8:
+
+![Dot plots of HbA1c by arm in four panels: original and spoiled data,
+each with exact values and with a window from 6 to 8. In the spoiled
+data the drug patients above 8 move far to the right, up to about 15.
+With the window, all patients above 8 are stacked at the right edge of
+the shaded window and all patients below 6 at its left edge, so the
+original and spoiled data look the
+same.](varying-odds-ratios_files/figure-html/window-strip-1.png)
+
+With exact values, the harm is plain to see. With the window, every
+patient above 8 sits at the edge, and the two data sets look alike. The
+estimates agree with this:
+
+``` r
 
 rd <- function(data, ...) {
   fit <- cppo(hba1c ~ arm + baseline, data = data, cutoff = 7, ...)
@@ -253,25 +285,72 @@ data.frame(
 
 The default model is thrown off by something that happened far from the
 target. The model with a window does not move at all, because a patient
-above 8 counts as “above 8” whether the value is 9 or 12.
+above 8 counts as “above 8” whether the value is 9 or 12. The true
+difference is 12.8 points.
 
 **That is right for the question about the target, and only for that.**
 Harm in the sickest patients is a finding in itself. Always look at the
 whole distribution in each arm, and report what you see.
 
-A window has limits:
+### Where the window ends matters
 
-- **It does not help if the odds ratio changes inside the window.** For
-  glucose it changes right through the target, and a window of 6 to 8
-  still gives 16.4 points. That calls for `non_po`.
+The window protects only against what happens outside it. Here the lower
+end stays at 6 and the upper end moves from 7.5 to 10:
+
+![Estimated risk difference with 95 percent confidence interval against
+the upper end of the window, for the original and the spoiled data. For
+the original data the estimates stay between 13.6 and 14.1 points. For
+the spoiled data they are the same while the window ends at 8 or lower,
+then fall to about 9 points as the window reaches 10, close to the 8.5
+points without a window. A dashed line marks the truth at 12.8
+points.](varying-odds-ratios_files/figure-html/window-sweep-1.png)
+
+While the window ends at 8 or lower, the harm does not reach the model.
+Once the window reaches into the harmed range, the estimate slides
+toward the one without a window. So the window has to end before the
+trouble starts. You cannot know where that is from the data at hand,
+which is why the window has to be chosen in advance, on clinical
+grounds.
+
+### A window cannot fix a change at the target
+
+For glucose, the odds ratio changes right through the target. A narrower
+window reduces the problem only slowly, and makes the estimate less
+precise:
+
+![Estimated risk difference for glucose with 95 percent confidence
+intervals, for four windows from none to 6.5 to 7.5, with one odds ratio
+and with non_po. With one odds ratio, the estimate falls from 18 to 15
+points as the window narrows, still above the truth of 12. With non_po
+it stays near 14 points. The intervals widen as the window
+narrows.](varying-odds-ratios_files/figure-html/window-glucose-1.png)
+
+With one odds ratio, the estimate falls from 18.0 to 15.0 points as the
+window narrows, still above the true 12.0. Its standard error rises from
+2.8 to 3.2 points. With `non_po`, the estimate stays between 13.4 and
+14.5 points with any of these windows.
+
+### What else to know
+
 - **It costs precision**, because exact values outside the window are no
   longer used.
 - **It cannot answer questions about cutoffs outside the window.** These
-  return `NA`, and means are not available.
+  return `NA`, with a warning, and means are not available:
 
-Choose the window on clinical grounds and wide enough to hold a good
-share of the patients, say half or more. You can combine it with
-`non_po`.
+``` r
+
+fit_win <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7, window = c(6, 8))
+predict(fit_win, newdata = diabetes_trial[1, ], cutoff = c(6.5, 7, 9))
+#> Warning: Requested `cutoff` value(s) outside the fitted window [6, 8] are
+#> unidentified and returned as NA.
+#>       y=6.5  y=7.0 y=9.0
+#> [1,] 0.0531 0.2325    NA
+```
+
+- **Choose the window on clinical grounds** and wide enough to hold a
+  good share of the patients, say half or more.
+- **You can combine it with `non_po`**, for trouble both near and far
+  from the target.
 
 ## Which one should I use?
 

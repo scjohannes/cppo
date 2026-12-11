@@ -137,14 +137,19 @@ The continuous partial proportional odds model follows the
 proportional odds convention, parameterizing the conditional exceedance
 (survival) probability as:
 ``` math
-S(y \mid x, z) = P(Y \ge y \mid x, z) = \operatorname{expit}\!\big(g(y \mid x, z)\big), \qquad g(y \mid x, z) = x_{\text{lp}}^\top \beta - \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y),
+S(y \mid x, z) = P(Y \ge y \mid x, z) = \operatorname{expit}\!\big(H(y \mid x, z)\big), \qquad H(y \mid x, z) = x_{\text{lp}}^\top \beta - \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y),
 ```
 with positive spline weights
 $`w_j(z) = \exp\!\left(\eta_j + \sum_{k=1}^{K_{\text{npo}}} Z_{ik}\, d_{k,j}\right) > 0`$.
 Equivalently, the conditional cumulative distribution function (CDF) is:
 ``` math
-F(y \mid x, z) = P(Y \le y \mid x, z) = 1 - S(y \mid x, z) = \operatorname{expit}\!\big(h(y \mid x, z)\big), \qquad h(y \mid x, z) = -g(y \mid x, z) = -x_{\text{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\, \tilde{I}_j(y).
+F(y \mid x, z) = P(Y \le y \mid x, z) = 1 - S(y \mid x, z) = \operatorname{expit}\!\big(-H(y \mid x, z)\big).
 ```
+(Internally, `src/cppo_solver.cpp` and `R/oracle.R` evaluate the negated
+CDF linear predictor
+$`h(y \mid x, z) = -H(y \mid x, z) = -x_{\text{lp}}^\top \beta + \sum_{j=1}^J w_j(z)\,\tilde{I}_j(y)`$
+so that $`F(y) = \operatorname{expit}(h(y))`$ and
+$`h'(y) = -H'(y) > 0`$.)
 
 Here: - Positive linear predictor coefficients $`\beta_k > 0`$ (and
 positive 1D smooths / random intercepts) shift the distribution of
@@ -161,9 +166,11 @@ range, else interior reference point) so the intercept $`\beta_0`$
 directly represents the exceedance log-odds
 $`\operatorname{logit}\,P(Y \ge y_0 \mid x_- = 0)`$ at $`y_0`$, and
 `predict(fit, type = "lp")` equals
-$`\operatorname{logit}\,P(Y \ge y_0 \mid x, z)`$. -
-$`h'(y \mid x, z) = \frac{\partial}{\partial y} h(y \mid x, z) = -g'(y \mid x, z) = \sum_{j=1}^J w_j(z)\, M_j(y) > 0`$
-on $`(L_{\text{knot}}, U_{\text{knot}})`$.
+$`H(y_0 \mid x, z) = \operatorname{logit}\,P(Y \ge y_0 \mid x, z)`$. -
+$`H(y \mid x, z)`$ is strictly **decreasing** on
+$`(L_{\text{knot}}, U_{\text{knot}})`$ with derivative
+$`H'(y \mid x, z) = -\sum_{j=1}^J w_j(z)\, M_j(y) < 0`$ and positive
+slope magnitude $`-H'(y \mid x, z) = \sum_{j=1}^J w_j(z)\, M_j(y) > 0`$.
 
 ### Smooth covariate terms
 
@@ -291,10 +298,10 @@ non-negative `weights[i]`, and basis rows `It_a[i, ]`, `M_a[i, ]`,
 
 | `obs_type` | Meaning | Log-Likelihood $`\ell_i`$ |
 |----|----|----|
-| `0` | Exact $`Y_i = a_i`$ | $`\log F(a_i) + \log(1 - F(a_i)) + \log h'(a_i)`$ |
-| `1` | Left-censored $`Y_i \le b_i`$ | $`\log F(b_i)`$ |
-| `2` | Right-censored $`Y_i \ge a_i`$ | $`\log(1 - F(a_i))`$ |
-| `3` | Interval-censored $`Y_i \in [a_i, b_i]`$ | $`\log\big(F(b_i) - F(a_i)\big)`$ via sign-stable `log1p(-exp(...))` |
+| `0` | Exact $`Y_i = a_i`$ | $`\log S(a_i) + \log\big(1 - S(a_i)\big) + \log\big(-H'(a_i)\big)`$ |
+| `1` | Left-censored $`Y_i \le b_i`$ | $`\log F(b_i) = \log\big(1 - S(b_i)\big)`$ |
+| `2` | Right-censored $`Y_i \ge a_i`$ | $`\log S(a_i)`$ |
+| `3` | Interval-censored $`Y_i \in [a_i, b_i]`$ | $`\log\big(S(a_i) - S(b_i)\big) = \log\big(F(b_i) - F(a_i)\big)`$ via sign-stable `log1p(-exp(...))` |
 | `4` | Uninformative $`(-\infty, +\infty)`$ | $`0`$ |
 
 When `window = c(L, U)` is supplied, boundary knots are placed at `L`
@@ -324,8 +331,9 @@ $`a'_i < b'_i \implies`$`3` (interval)
 ### Numerical design
 
 - **Exact Analytic Derivatives**: Exact gradient and Hessian for all 5
-  `obs_type`s, including second derivatives of $`\log h'(a_i)`$ and
-  numerically stable interval-censored second derivatives.
+  `obs_type`s, including second derivatives of
+  $`\log\big(-H'(a_i)\big)`$ and numerically stable interval-censored
+  second derivatives.
 - **Curved Separation Valley Retraction**: Uses exact linear-spacing
   retraction $`u_j + \log(1 + \alpha \delta_j)`$ when
   $`\alpha \delta_j > -0.5`$ on $`\eta`$ with Armijo step-halving and

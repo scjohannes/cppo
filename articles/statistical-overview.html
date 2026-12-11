@@ -99,17 +99,18 @@ full technical specification is in <a href="model-and-likelihood.html">Model and
 </h2>
 <p><code><a href="../reference/cppo.html">cppo()</a></code> fits a cumulative logit model to a continuous
 outcome,</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>,</mo></mrow><annotation encoding="application/x-tex">
-\operatorname{logit} P(Y \le y \mid x) = \alpha(y) - x^\top\beta,
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>,</mo></mrow><annotation encoding="application/x-tex">
+\operatorname{logit} P(Y \ge y \mid x) = \alpha(y) + x^\top\beta,
 </annotation></semantics></math></p>
-<p>or equivalently
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>−</mi><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi></mrow><annotation encoding="application/x-tex">\operatorname{logit} P(Y \ge y \mid x) = -\alpha(y) + x^\top\beta</annotation></semantics></math>,
-matching <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>. It has two parts:</p>
+<p>matching the sign convention of <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code> and
+<code><a href="https://rdrr.io/pkg/MASS/man/polr.html" class="external-link">MASS::polr()</a></code> (so
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>1</mn><mo>−</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \le y \mid x) = 1 - P(Y \ge y \mid x)</annotation></semantics></math>).
+It has two parts:</p>
 <ul>
 <li>
 <strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y)</annotation></semantics></math>
 describes the shape of the outcome distribution.</strong> It can be any
-smooth increasing function, so the outcome may be skewed or have long
+smooth decreasing function, so the outcome may be skewed or have long
 tails. <code>cppo</code> represents it by a monotone spline. There are
 other ways, and <a href="#why-a-spline">the next section</a> explains
 the choice.</li>
@@ -141,13 +142,16 @@ the model has no way to adapt.</p>
 </h2>
 <p>You do not need a spline to analyze a continuous outcome with a
 cumulative logit model. To see the alternatives, write the model as</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>+</mo><mi>ε</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>ε</mi><mo>∼</mo><mtext mathvariant="normal">logistic</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">
-\alpha(Y) = x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>+</mo><mi>ε</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>ε</mi><mo>∼</mo><mtext mathvariant="normal">logistic</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">
+-\alpha(Y) = x^\top\beta + \varepsilon, \qquad \varepsilon \sim \text{logistic}.
 </annotation></semantics></math></p>
-<p>It is a linear model for a <em>transformed</em> outcome, and
+<p>It is a linear model for a <em>transformed</em> outcome, where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>α</mi></mrow><annotation encoding="application/x-tex">-\alpha</annotation></semantics></math>
+is an increasing transformation (so
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
-is the transformation. The question is how much we want to assume about
-it.</p>
+decreases with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>).
+The question is how much we want to assume about it.</p>
 <div class="section level3">
 <h3 id="the-alternatives">The alternatives<a class="anchor" aria-label="anchor" href="#the-alternatives"></a>
 </h3>
@@ -158,19 +162,19 @@ are arbitrary, and you only get probabilities at their limits.</p>
 <p><strong>One intercept for every distinct value</strong>, as in
 <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>.
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
-is then a step function that jumps at each observed value (Liu and
-colleagues 2017). Nothing is assumed about the shape, no information is
-lost, and the estimated odds ratio does not change if you transform the
-outcome. The price is hundreds of parameters.</p>
+is then a decreasing step function that jumps down at each observed
+value (Liu and colleagues 2017). Nothing is assumed about the shape, no
+information is lost, and the estimated odds ratio does not change if you
+transform the outcome. The price is hundreds of parameters.</p>
 <p><strong>A monotone spline</strong>, as in <code>cppo</code>.
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
-is a smooth increasing curve with a handful of parameters, 8 by default
+is a smooth decreasing curve with a handful of parameters, 8 by default
 and an intercept. It adapts to the shape of the distribution, with no
 need to pick a transformation.</p>
 <p>Here are all three for the urine albumin of the example trial, which
 is very skewed and has detection limits. The model adjusts for arm and
 baseline, and the target is 30 or lower:</p>
-<p><img src="statistical-overview_files/figure-html/alpha-figure-1.png" class="r-plt" alt="Estimated alpha of y for urine albumin from 5 to 150. The step function with one intercept per value rises steeply at first and then flattens. The spline follows it closely." width="100%"></p>
+<p><img src="statistical-overview_files/figure-html/alpha-figure-1.png" class="r-plt" alt="Estimated alpha of y for urine albumin from 5 to 150. The step function with one intercept per value falls steeply at first and then flattens. The spline follows it closely." width="100%"></p>
 <table class="table">
 <colgroup>
 <col width="30%">
@@ -250,13 +254,14 @@ same spline functions that describe
 also describe how the effect departs from a constant, and the penalty
 acts on their coefficients.</p>
 <p><strong>Valid probabilities.</strong> Once effects vary,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y) - x^\top\beta(y)</annotation></semantics></math>
-has to increase in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\alpha(y) + x^\top\beta(y)</annotation></semantics></math>
+has to decrease in
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
-for every patient. Otherwise the model claims that fewer patients are
-below 8 than below 7. If varying effects are simply added to separate
-intercepts, nothing prevents this. The spline is built from increasing
-functions with positive weights, so it cannot happen. <a href="parameterization.html">The parameterization in pictures</a> shows
+for every patient. Otherwise the model claims that more patients are
+above 8 than above 7 (equivalently, fewer are below 8 than below 7). If
+varying effects are simply added to separate intercepts, nothing
+prevents this. The spline is built from increasing functions subtracted
+with positive weights, so it cannot happen. <a href="parameterization.html">The parameterization in pictures</a> shows
 how this works.</p>
 <p><strong>A density.</strong> A smooth distribution function has a
 derivative. Exact values contribute their density to the likelihood, and

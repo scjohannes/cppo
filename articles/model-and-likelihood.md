@@ -9,15 +9,15 @@ statisticians](https://scjohannes.github.io/cppo/articles/statistical-overview.m
 ## The model
 
 Let $`Y`$ be a continuous outcome. `cppo` models its conditional
-distribution function on the logit scale,
+exceedance probability on the logit scale,
 
 ``` math
-F(y \mid x, z) = \operatorname{expit}\{H(y \mid x, z)\}, \qquad
-H(y \mid x, z) = -x^\top\beta + \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y),
+S(y \mid x, z) = P(Y \ge y \mid x, z) = \operatorname{expit}\{H(y \mid x, z)\}, \qquad
+H(y \mid x, z) = x^\top\beta - \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y),
 ```
 
-or equivalently
-$`\operatorname{logit} P(Y \ge y \mid x, z) = -H(y \mid x, z) = x^\top\beta - \sum_{j=1}^{J} w_j(z)\,\tilde I_j(y)`$,
+so that the cumulative distribution function is
+$`F(y \mid x, z) = P(Y \le y \mid x, z) = 1 - S(y \mid x, z) = \operatorname{expit}\{-H(y \mid x, z)\}`$,
 with weights that are positive by construction,
 
 ``` math
@@ -42,12 +42,11 @@ $`\beta`$ shifts probability toward *higher* values ($`Y \ge y`$).
 Without `non_po`, the weights do not depend on covariates and
 
 ``` math
-\operatorname{logit} P(Y \le y \mid x) = \alpha(y) - x_{-}^\top\beta_{-},
+\operatorname{logit} P(Y \ge y \mid x) = \alpha(y) + x_{-}^\top\beta_{-},
 ```
 
-or equivalently
-$`\operatorname{logit} P(Y \ge y \mid x) = -\alpha(y) + x_{-}^\top\beta_{-}`$,
-where $`\alpha(y)`$ collects the negated intercept and the spline, and
+where $`\alpha(y) = \beta_0 - \sum_{j=1}^{J} e^{\eta_j}\tilde I_j(y)`$
+is a decreasing function collecting the intercept and the spline, and
 $`x_{-}`$ is $`x`$ without the intercept. The log odds ratio between two
 covariate values is the same at every $`y`$. This is the cumulative
 logit model, with a smooth $`\alpha(y)`$ in place of one intercept per
@@ -70,16 +69,17 @@ ratio *at the cutoff* whatever the $`d_j`$ are.
 
 The classical partial proportional odds model (Peterson and Harrell
 1990) adds covariate effects to the intercepts,
-$`\alpha(y) + \gamma(y) z`$. Nothing then keeps the sum increasing in
-$`y`$. For some covariate values the fitted distribution function may
-decrease, which implies negative probabilities.
+$`\alpha(y) + \gamma(y) z`$. Nothing then keeps the sum decreasing in
+$`y`$. For some covariate values the fitted exceedance probability may
+increase (equivalently, the distribution function may decrease), which
+implies negative probabilities.
 
-Here, covariates multiply the *slopes* of $`H`$ by positive factors.
-Every parameter value gives a valid distribution function for every
-$`z`$, so no constraints are needed during fitting. Simulated parameter
-draws and finite-difference steps, as used by `marginaleffects`, are
-always valid too. The price is that the log odds ratio is no longer
-linear in a continuous $`z`$.
+Here, covariates multiply the *slopes* of $`H`$ by positive factors, so
+$`H`$ remains strictly decreasing. Every parameter value gives a valid
+distribution for every $`z`$, so no constraints are needed during
+fitting. Simulated parameter draws and finite-difference steps, as used
+by `marginaleffects`, are always valid too. The price is that the log
+odds ratio is no longer linear in a continuous $`z`$.
 
 [The parameterization in
 pictures](https://scjohannes.github.io/cppo/articles/parameterization.md)
@@ -88,7 +88,7 @@ what the $`d_j`$ do.
 
 How the deviations d_(j) shape the treatment effect
 
-On control, the curve rises with slopes `e`^(`η`_(`j`)), on the drug
+On control, the curve falls with slopes `e`^(`η`_(`j`)), on the drug
 with `e`^(`η`_(`j`)` + d`_(`j`)). Pick a pattern, or drag the dots in
 panel 1. Up makes the drug curve steeper in that part of the outcome
 range, down makes it flatter. Schematic example.
@@ -105,11 +105,11 @@ Noise
 
 ![](data:image/svg+xml;base64,PHN2ZyBpZD0idjEtZCIgdmlld2JveD0iMCAwIDMwMCAyMjAiIGNsYXNzPSJjcHBvLXN2ZyI+PC9zdmc+)
 
-**2. P(Y ≤ y)**always increasing
+**2. P(Y ≥ y)**always decreasing
 
 ![](data:image/svg+xml;base64,PHN2ZyBpZD0idjEtY2RmIiB2aWV3Ym94PSIwIDAgMzAwIDIyMCIgY2xhc3M9ImNwcG8tc3ZnIj48L3N2Zz4=)
 
-**3. Log odds ratio (Y ≤ y)**dot = cutoff
+**3. Log odds ratio (Y ≥ y)**dot = cutoff
 
 ![](data:image/svg+xml;base64,PHN2ZyBpZD0idjEtbG9yIiB2aWV3Ym94PSIwIDAgMzAwIDIyMCIgY2xhc3M9ImNwcG8tc3ZnIj48L3N2Zz4=)
 
@@ -117,19 +117,20 @@ Noise
 
 The $`I_j`$ are the cubic I-splines of Ramsay (1988). Each rises from 0
 to 1 over part of the range of $`y`$. Their derivatives are quadratic
-M-splines, $`I_j'(y) = M_j(y) \ge 0`$. With positive weights,
+M-splines, $`I_j'(y) = M_j(y) \ge 0`$. Because the spline is subtracted
+and the weights are positive, $`H`$ is strictly decreasing between the
+boundary knots, with
 
 ``` math
-H'(y \mid z) = \sum_{j=1}^J w_j(z)\,M_j(y) > 0
+H'(y \mid z) = -\sum_{j=1}^J w_j(z)\,M_j(y) < 0 .
 ```
 
-between the boundary knots. The functions used in the model are shifted
-so that they vanish at the anchor $`y_0`$:
-$`\tilde I_j(y) = I_j(y) - I_j(y_0)`$.
+The functions used in the model are shifted so that they vanish at the
+anchor $`y_0`$: $`\tilde I_j(y) = I_j(y) - I_j(y_0)`$.
 
 ![Two panels over HbA1c. Top: eight I-spline functions, each rising from
 0 to 1 over a different part of the range. Bottom: the fitted function
-H, an increasing curve, for a patient on control with a baseline of 8.
+H, a decreasing curve, for a patient on control with a baseline of 8.
 Dotted vertical lines mark the knots and a dashed line the cutoff of
 7.](model-and-likelihood_files/figure-html/basis-1.png)
 
@@ -180,22 +181,22 @@ penalize departures from proportional odds.
 ## The likelihood
 
 Each observation is an interval $`[a, b]`$. Writing
-$`H_a = H(a \mid x, z)`$ and $`F_a = \operatorname{expit}(H_a)`$, its
-contribution to the log-likelihood is:
+$`H_a = H(a \mid x, z)`$, $`S_a = \operatorname{expit}(H_a)`$ and
+$`F_a = 1 - S_a`$, its contribution to the log-likelihood is:
 
 | Observation | `cens_y(lower, upper)` | Contribution |
 |:---|:---|:---|
-| Exact, $`Y = a`$ | `(a, a)` | $`\log F_a + \log(1 - F_a) + \log H'_a`$ |
-| Below $`b`$ | `(-Inf, b)` | $`\log F_b`$ |
-| Above $`a`$ | `(a, Inf)` | $`\log(1 - F_a)`$ |
-| Between $`a`$ and $`b`$ | `(a, b)` | $`\log(F_b - F_a)`$ |
+| Exact, $`Y = a`$ | `(a, a)` | $`\log S_a + \log(1 - S_a) + \log(-H'_a)`$ |
+| Below $`b`$ | `(-Inf, b)` | $`\log(1 - S_b) = \log F_b`$ |
+| Above $`a`$ | `(a, Inf)` | $`\log S_a`$ |
+| Between $`a`$ and $`b`$ | `(a, b)` | $`\log(S_a - S_b) = \log(F_b - F_a)`$ |
 | No information | `(-Inf, Inf)` | $`0`$ |
 
 The interval term is evaluated as
-$`\log F_b + \log(1 - F_a) + \log\{1 - e^{-(H_b - H_a)}\}`$. This
-identity holds for the logistic distribution and avoids subtracting
-nearly equal numbers. Contributions are multiplied by `weights` if these
-are given.
+$`\log S_a + \log(1 - S_b) + \log\{1 - e^{-(H_a - H_b)}\}`$, where
+$`H_a - H_b > 0`$. This identity holds for the logistic distribution and
+avoids subtracting nearly equal numbers. Contributions are multiplied by
+`weights` if these are given.
 
 The usual condition applies: given the covariates, the censoring
 mechanism must carry no further information about the outcome. Fixed
@@ -244,11 +245,11 @@ With estimated $`\hat H(y \mid x, z)`$ and boundary knots $`\ell < u`$,
 
 | `type` | Quantity |
 |:---|:---|
-| `"cdf"` | $`\operatorname{expit}\{\hat H(c)\}`$ at each `cutoff` $`c`$ |
-| `"survival"` | $`1 - \operatorname{expit}\{\hat H(c)\}`$ |
-| `"quantile"` | The $`y`$ in $`[\ell, u]`$ that solves $`\hat H(y) = \operatorname{logit}(p)`$, or `NA` if there is none |
-| `"mean"` | $`\ell + \int_\ell^u \{1 - \hat F(y)\}\,dy`$ |
-| `"lp"` | $`x^\top\hat\beta`$, which equals $`-\hat H`$ (the log odds of $`Y \ge y_0`$) at the anchor |
+| `"cdf"` | $`\operatorname{expit}\{-\hat H(c)\}`$ at each `cutoff` $`c`$ |
+| `"survival"` | $`\operatorname{expit}\{\hat H(c)\}`$ |
+| `"quantile"` | The $`y`$ in $`[\ell, u]`$ that solves $`\hat H(y) = -\operatorname{logit}(p)`$, or `NA` if there is none |
+| `"mean"` | $`\ell + \int_\ell^u \hat S(y)\,dy`$ |
+| `"lp"` | $`x^\top\hat\beta`$, which equals $`\hat H(y_0)`$ (the log odds of $`Y \ge y_0`$) at the anchor |
 
 The mean is that of $`\min\{\max(Y, \ell), u\}`$. Without censoring,
 $`\ell`$ and $`u`$ are the sample extremes and the distinction is

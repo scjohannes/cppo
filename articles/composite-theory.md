@@ -88,7 +88,7 @@ difference.
 ## Computation
 
 **Integral.** Between the lower boundary knot $`\ell`$ and the cutoff,
-the density is available in closed form, $`f = F(1 - F)H'`$. The
+the density is available in closed form, $`f = F(1 - F)(-H')`$. The
 integral is computed by Gauss-Legendre quadrature on each interval
 between knots, where the density is smooth, with at least `n_quad` nodes
 in total. The probability below $`\ell`$ is treated as a point mass at

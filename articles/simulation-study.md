@@ -167,6 +167,40 @@ with 500 patients and 1.1 points with 200.
 most 1.1 points anywhere, including E. The price is a smaller gain when
 one odds ratio does apply, worth 23% more patients in A.
 
+### The odds ratios behind the estimates
+
+Each method also estimates an odds ratio at every cutoff, and the risk
+difference at the target follows from it. Click through the scenarios
+and methods to see how much of the true curve each method finds:
+
+What does each method find?
+
+The odds ratio of drug versus control at every cutoff, as each method
+estimates it. Dashed: the truth. Thick: the average over all simulated
+trials (on the log scale). Thin: individual trials.
+
+![](data:image/svg+xml;base64,PHN2ZyBpZD0idmMtcGxvdCIgdmlld2JveD0iMCAwIDY0MCAzNjAiIGNsYXNzPSJjcHBvLXN2ZyIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJFc3RpbWF0ZWQgb2RkcyByYXRpbyBjdXJ2ZXMiPjwvc3ZnPg==)
+
+With 500 patients, the figure shows where the bias in the table above
+comes from:
+
+- **One odds ratio** draws a flat line, a compromise between all
+  cutoffs. In D it puts the odds ratio at the target at 1.59 on average,
+  where the truth is 1.
+- **`non_po`** follows the true curve on average near the target in B, C
+  and D, and flattens it toward the ends, where few patients are. In E,
+  it rounds off the bend at the target: the average odds ratio there is
+  1.80, where the truth is 2.01. That is its bias in E.
+- **With the fixed penalty**, the average follows the bend more closely,
+  at 1.94. The curves of single trials vary more.
+- **Logistic regression** is right on average wherever it gives an
+  estimate, but single trials scatter widely, and near the ends many
+  trials give no estimate at all.
+
+With 200 patients, the estimated penalty pulls harder toward a single
+odds ratio. In B, the average odds ratio of `non_po` at a cutoff of 10
+is 8.75, against 10.24 with 500 patients and a true 14.69.
+
 ## Mean squared error
 
 A biased but precise estimate can be closer to the truth than an
@@ -403,7 +437,9 @@ the default model this happened in 0.0% of fits.
   practice, some are more likely than others. There will be others in
   which the fixed penalty does worse than here.
 - The authors of the package ran the study. The code is in
-  [`data-raw/simulation-study.R`](https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-study.R).
+  [`data-raw/simulation-study.R`](https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-study.R),
+  and the curves in the interactive figure come from
+  [`data-raw/simulation-curves.R`](https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-curves.R).
   You can change the scenarios and run it yourself.
 
 ## Reference

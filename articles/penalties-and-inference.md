@@ -80,7 +80,7 @@ Overall strength **λ** 2.0 Roughness share **κ** 1.0
 
 ![](data:image/svg+xml;base64,PHN2ZyBpZD0idjItc3ByaW5ncyIgdmlld2JveD0iMCAwIDQ2MCAyNDUiIGNsYXNzPSJjcHBvLXN2ZyI+PC9zdmc+)
 
-**Implied log odds ratio at y**dashed: unpenalized
+**Implied log odds ratio (Y ≥ y)**dashed: unpenalized
 
 ![](data:image/svg+xml;base64,PHN2ZyBpZD0idjItbG9yIiB2aWV3Ym94PSIwIDAgMzIwIDI0NSIgY2xhc3M9ImNwcG8tc3ZnIj48L3N2Zz4=)
 
@@ -132,7 +132,7 @@ surface to be equally smooth along age and along the outcome.
 
 Three ways for age to enter the model
 
-The surface shows the effect of age on the log odds of being at or below
+The surface shows the effect of age on the log odds of being at or above
 y, for every age and every y. Drag to rotate it, and move the sliders to
 cut through it. Schematic example.
 
