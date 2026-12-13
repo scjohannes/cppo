@@ -997,6 +997,7 @@ inline InnerResult solve_inner_newton(const ModelData& data,
          rel_grad < tol && delta_norm < tol && nll_gap <= nll_gap_tol) ||
         (it > 0 && dec.min_corr_eval > -1e-8 &&
          (grad_norm < tol || rel_grad < tol) &&
+         delta_norm < tol &&
          nll_gap <= 1e-14 * (1.0 + std::abs(cur.nll)))) {
       conv = true;
       break;
@@ -1137,6 +1138,7 @@ inline InnerResult solve_inner_newton(const ModelData& data,
         (dec.min_corr_eval > -1e-8 &&
          rel_dnll < 1e-14 &&
          nll_gap <= nll_gap_tol &&
+         step_inf < 10.0 * tol &&
          (grad_norm < std::max(100.0 * tol, 1e-5) ||
           (rel_grad < std::max(100.0 * tol, 1e-5) &&
            delta_norm < std::max(1000.0 * tol, 1e-4))))) {

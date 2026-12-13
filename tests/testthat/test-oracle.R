@@ -265,7 +265,9 @@ test_that("2D overlapping-penalty non_po = ~ s(x0, k = 6) computes exact connect
       S_list = S_list, S_starts = S_starts, lambdas = lambdas
     )$grad
   }
-  expect_lt(max(abs(ev_res$grad - oracle_num_grad(fn_2d, theta_test))), 1e-7)
+  g_num_2d <- oracle_num_grad(fn_2d, theta_test)
+  expect_lt(max(abs(ev_res$grad - g_num_2d)) / max(1.0, max(abs(ev_res$grad))), 1e-8)
+  expect_lt(max(abs(ev_res$grad - g_num_2d)), 5e-7)
   expect_lt(max(abs(ev_res$hess - oracle_num_hess_from_grad(gfn_2d, theta_test))), 1e-7)
 
   # 3. Full Laplace-REML fit with 2D overlapping penalties + Wood unconditional vcov
