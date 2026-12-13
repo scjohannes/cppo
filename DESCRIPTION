@@ -31,6 +31,7 @@ Imports:
 LinkingTo:
     cpp11
 Suggests:
+    collapse (>= 1.9.0),
     data.table,
     ggplot2,
     insight,
