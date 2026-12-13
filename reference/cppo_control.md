@@ -77,7 +77,7 @@ cppo(
 #> Cutoff:  7
 #> Smoothing parameters (REML):
 #> npo:arm 
-#> 33.4288 
+#> 33.4289 
 #> Linear predictor coefficients:
 #> (Intercept)     armdrug    baseline 
 #>     -4.6349     -0.7292      0.7530 

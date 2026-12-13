@@ -219,11 +219,11 @@ fit_npo
 #> Continuous Partial Proportional Odds (cppo) Model
 #> Formula: glucose ~ arm + baseline
 #> Non-PO:  ~arm
-#> Obs: 500 | Basis J: 8 | EDF: 13.6817 | LogLik: -847.9042
+#> Obs: 500 | Basis J: 8 | EDF: 13.6816 | LogLik: -847.9043
 #> Cutoff:  7
 #> Smoothing parameters (REML):
 #> npo:arm 
-#> 13.9391 
+#> 13.9401 
 #> Linear predictor coefficients:
 #> (Intercept)     armdrug    baseline 
 #>     -4.6311     -0.7381      0.7534 

@@ -396,12 +396,12 @@ knitr::kable(
 
 | Prior   | Parameter      |   Mean |    SD |   Q2.5 |  Q97.5 | Div |
 |:--------|:---------------|-------:|------:|-------:|-------:|----:|
-| Default | armdrug        | -0.714 | 0.173 | -1.038 | -0.386 |   0 |
-| Default | baseline       |  0.808 | 0.099 |  0.619 |  1.007 |   0 |
-| Default | tau\[npo:arm\] |  0.119 | 0.116 |  0.003 |  0.416 |   0 |
-| Tight   | armdrug        | -0.723 | 0.159 | -1.032 | -0.402 |   0 |
-| Tight   | baseline       |  0.808 | 0.097 |  0.618 |  0.994 |   0 |
-| Tight   | tau\[npo:arm\] |  0.094 | 0.082 |  0.004 |  0.301 |   0 |
+| Default | armdrug        | -0.712 | 0.171 | -1.049 | -0.370 |   0 |
+| Default | baseline       |  0.810 | 0.099 |  0.616 |  1.000 |   0 |
+| Default | tau\[npo:arm\] |  0.115 | 0.118 |  0.003 |  0.424 |   0 |
+| Tight   | armdrug        | -0.722 | 0.154 | -1.035 | -0.422 |   0 |
+| Tight   | baseline       |  0.808 | 0.096 |  0.619 |  1.006 |   0 |
+| Tight   | tau\[npo:arm\] |  0.088 | 0.076 |  0.002 |  0.297 |   0 |
 
 With $`n = 500`$, the treatment and baseline posteriors move only
 slightly under the tighter prior, while the upper tail of
@@ -430,16 +430,20 @@ fit_full <- bcppo(
   iter_sampling = 500,
   seed = 201
 )
+#> Warning: `bcppo()` encountered 1 divergent transition(s) after warmup. Consider
+#> increasing `adapt_delta` (e.g., `adapt_delta = 0.95` or `0.99`) or reducing `df`.
+#> Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.011).
+#> Consider increasing `iter_warmup` and `iter_sampling`.
 
 bcppo_diagnostics(fit_full)
 #> bcppo MCMC Diagnostics
 #>   Chains: 4 | Warmup: 500 | Sampling: 500 (2000 total draws)
-#>   Divergences:   0 (per chain: 0, 0, 0, 0)
+#>   Divergences:   1 (per chain: 0, 0, 0, 1)
 #>   Max treedepth: 0 hits at depth 10
-#>   E-BFMI:        min = 0.660 (per chain: 0.754, 0.735, 0.854, 0.660)
-#>   Max R-hat:     1.007 | Min ESS bulk: 720.8 | Min ESS tail: 653.8
-#>   Step size:     0.121, 0.130, 0.129, 0.161 | Metric: diag_e
-#>   Wall time:     2.56s (warmup max 1.80s, sampling max 0.82s)
+#>   E-BFMI:        min = 0.690 (per chain: 0.756, 0.805, 0.853, 0.690)
+#>   Max R-hat:     1.011 | Min ESS bulk: 552.1 | Min ESS tail: 482.4
+#>   Step size:     0.136, 0.144, 0.144, 0.137 | Metric: diag_e
+#>   Wall time:     3.35s (warmup max 2.32s, sampling max 1.12s)
 summary(fit_full)
 #> Bayesian Continuous Partial Proportional Odds (bcppo) Model Summary
 #> Formula: hba1c ~ arm + baseline + s(age, k = 6) + (1 | site)
@@ -448,27 +452,27 @@ summary(fit_full)
 #> 
 #> Linear predictor coefficients:
 #>             Estimate Est.Error l-95% CI u-95% CI  Rhat Bulk_ESS Tail_ESS
-#> (Intercept)   -5.626     0.836   -7.289   -4.009 1.004     3662     1410
-#> armdrug       -0.755     0.170   -1.093   -0.413 1.004     3937     1347
-#> baseline       0.858     0.102    0.664    1.055 1.002     3570     1247
+#> (Intercept)   -5.647     0.828   -7.254   -3.960 1.006     3012     1546
+#> armdrug       -0.750     0.169   -1.077   -0.422 1.002     2666     1518
+#> baseline       0.860     0.101    0.657    1.054 1.005     2985     1673
 #> 
 #> Random effects (Gaussian intercept SDs):
 #>  Group Levels Estimate Est.Error l-95% CI u-95% CI  Rhat Bulk_ESS Tail_ESS
-#>   site     20    0.331     0.133    0.071    0.603 1.001      722      654
+#>   site     20    0.316     0.135     0.06    0.603 1.007      552      482
 #> 
 #> Smoothing & non-PO scale parameters (tau = 1 / sqrt(lambda)):
 #>         Estimate Est.Error l-95% CI u-95% CI  Rhat Bulk_ESS Tail_ESS fixed
-#> s(age)     0.584     0.439    0.055    1.738 1.001      721      660 FALSE
-#> npo:arm    0.122     0.127    0.003    0.451 1.002      988      734 FALSE
+#> s(age)     0.625     0.529    0.085    1.897 1.006      747     1007 FALSE
+#> npo:arm    0.119     0.129    0.004    0.445 1.002     1003     1313 FALSE
 #>         lambda_med
-#> s(age)       4.377
-#> npo:arm    134.629
+#> s(age)       4.028
+#> npo:arm    150.291
 #> 
 #> MCMC Diagnostics:
 #>   Chains: 4 | Warmup: 500 | Sampling: 500 | Total draws: 2000
-#>   Divergences: 0 | Max treedepth hits: 0 | Min E-BFMI: 0.660
-#>   Max Rhat: 1.007 | Min Bulk ESS: 721 | Min Tail ESS: 654
-#>   Timing: 2.56s total
+#>   Divergences: 1 | Max treedepth hits: 0 | Min E-BFMI: 0.690
+#>   Max Rhat: 1.011 | Min Bulk ESS: 552 | Min Tail ESS: 482
+#>   Timing: 3.35s total
 #> Obs: 500 | Basis J: 8 | Non-PO cols: 1
 ```
 
@@ -493,7 +497,7 @@ c(
   prob_npo_sd_gt_0.2 = mean(draws_df[["tau:npo:arm"]] > 0.2)
 )
 #>   prob_drug_benefit prob_site_sd_gt_0.1  prob_npo_sd_gt_0.2 
-#>              0.9995              0.9565              0.1860
+#>              1.0000              0.9465              0.1800
 ```
 
 Population-averaged treatment effects at the clinical cutoff
@@ -510,7 +514,7 @@ deviations—without a delta-method approximation:
 avg_comparisons(fit_full, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>     0.141 0.0785  0.203
+#>      0.14 0.0799    0.2
 #> 
 #> Term: arm
 #> Type: response
@@ -520,7 +524,7 @@ avg_comparisons(fit_full, variables = "arm")
 avg_comparisons(fit_full, variables = "arm", comparison = "ratioavg")
 #> 
 #>  Estimate 2.5 % 97.5 %
-#>      1.62   1.3   2.02
+#>      1.62  1.31      2
 #> 
 #> Term: arm
 #> Type: response
@@ -530,7 +534,7 @@ avg_comparisons(fit_full, variables = "arm", comparison = "ratioavg")
 avg_comparisons(fit_full, variables = "arm", comparison = "lnoravg", transform = exp)
 #> 
 #>  Estimate 2.5 % 97.5 %
-#>      1.98  1.46   2.71
+#>      1.97  1.46   2.65
 #> 
 #> Term: arm
 #> Type: response
@@ -623,10 +627,10 @@ bcppo_diagnostics(fit_uacr_2d)
 #>   Chains: 4 | Warmup: 500 | Sampling: 500 (2000 total draws)
 #>   Divergences:   0 (per chain: 0, 0, 0, 0)
 #>   Max treedepth: 0 hits at depth 10
-#>   E-BFMI:        min = 0.771 (per chain: 1.004, 0.933, 0.771, 0.924)
-#>   Max R-hat:     1.006 | Min ESS bulk: 599.3 | Min ESS tail: 782.6
-#>   Step size:     0.133, 0.163, 0.136, 0.151 | Metric: diag_e
-#>   Wall time:     5.15s (warmup max 3.47s, sampling max 1.78s)
+#>   E-BFMI:        min = 0.822 (per chain: 0.838, 0.822, 0.868, 0.865)
+#>   Max R-hat:     1.008 | Min ESS bulk: 727.1 | Min ESS tail: 791.2
+#>   Step size:     0.151, 0.157, 0.196, 0.153 | Metric: diag_e
+#>   Wall time:     7.27s (warmup max 5.08s, sampling max 2.28s)
 summary(fit_uacr_2d)
 #> Bayesian Continuous Partial Proportional Odds (bcppo) Model Summary
 #> Formula: cens_y(lower, upper) ~ arm + baseline
@@ -636,23 +640,23 @@ summary(fit_uacr_2d)
 #> 
 #> Linear predictor coefficients:
 #>             Estimate Est.Error l-95% CI u-95% CI  Rhat Bulk_ESS Tail_ESS
-#> (Intercept)   -4.328     0.835   -5.975   -2.695 1.000     3176     1452
-#> armdrug       -0.409     0.160   -0.730   -0.101 1.003     4273     1270
-#> baseline       0.478     0.101    0.277    0.673 1.000     3212     1419
+#> (Intercept)   -4.343     0.863   -6.018   -2.631 1.001     3669     1457
+#> armdrug       -0.407     0.164   -0.742   -0.096 1.002     4487     1017
+#> baseline       0.479     0.103    0.269    0.680 1.001     3430     1562
 #> 
 #> Smoothing & non-PO scale parameters (tau = 1 / sqrt(lambda)):
 #>                   Estimate Est.Error l-95% CI u-95% CI  Rhat Bulk_ESS Tail_ESS
-#> npo:s(baseline):y    0.473     0.355    0.036    1.376 1.002      599      883
-#> npo:s(baseline):x    0.630     0.545    0.024    1.978 1.000     1481      783
+#> npo:s(baseline):y    0.496     0.362    0.041    1.403 1.005      727     1083
+#> npo:s(baseline):x    0.626     0.562    0.020    2.053 1.001     1763      791
 #>                   fixed lambda_med
-#> npo:s(baseline):y FALSE      6.662
-#> npo:s(baseline):x FALSE      4.256
+#> npo:s(baseline):y FALSE      5.768
+#> npo:s(baseline):x FALSE      5.121
 #> 
 #> MCMC Diagnostics:
 #>   Chains: 4 | Warmup: 500 | Sampling: 500 | Total draws: 2000
-#>   Divergences: 0 | Max treedepth hits: 0 | Min E-BFMI: 0.771
-#>   Max Rhat: 1.006 | Min Bulk ESS: 599 | Min Tail ESS: 783
-#>   Timing: 5.15s total
+#>   Divergences: 0 | Max treedepth hits: 0 | Min E-BFMI: 0.822
+#>   Max Rhat: 1.008 | Min Bulk ESS: 727 | Min Tail ESS: 791
+#>   Timing: 7.27s total
 #> Obs: 500 | Basis J: 8 | Non-PO cols: 4
 ```
 
@@ -684,8 +688,8 @@ loo_2d <- loo::loo(ll_2d, r_eff = loo::relative_eff(exp(ll_2d), chain_id = chain
 
 loo::loo_compare(list(po = loo_po, non_po_2d = loo_2d))
 #>      model elpd_diff se_diff p_worse       diag_diff diag_elpd
-#>  non_po_2d       0.0     0.0      NA                          
-#>         po      -0.2     1.5    0.54 |elpd_diff| < 4
+#>         po       0.0     0.0      NA                          
+#>  non_po_2d      -0.6     1.5    0.66 |elpd_diff| < 4
 ```
 
 Both models show all Pareto-$`k`$ diagnostics below $`0.7`$ and
