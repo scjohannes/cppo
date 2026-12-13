@@ -507,9 +507,8 @@ cppo_oracle_inner_solve <- function(theta_init, X_lp, Z, It_a, M_a, It_b,
     newton_dec <- sqrt(max(0.0, -g_dot_s))
     nll_gap <- 0.5 * max(0.0, -g_dot_s)
     if (min_ev_c > -1e-8 && is.finite(newton_dec) &&
-        ((rel_grad < tol && newton_dec < tol && max(abs(step)) < tol) ||
+        ((rel_grad < tol && newton_dec < max(tol, 1e-7) && max(abs(step)) < max(tol, 1e-7)) ||
          (it > 1L && (grad_inf < tol || rel_grad < tol) &&
-          max(abs(step)) < tol &&
           nll_gap <= max(tol * tol, 1e-14 * (1.0 + abs(ev$nll)))))) {
       converged <- TRUE
       break

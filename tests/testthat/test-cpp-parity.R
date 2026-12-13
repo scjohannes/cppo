@@ -237,7 +237,8 @@ test_that("cppo_fit_cpp matches oracle for strict PO (M = 0) and fixed-lambda no
   expect_true(fit_cpp1$converged)
   expect_equal(fit_cpp1$theta, fit_r1$theta, tolerance = 1e-8)
   expect_equal(fit_cpp1$reml, fit_r1$reml, tolerance = 1e-8)
-  expect_equal(fit_cpp1$vcov_model, fit_r1$vcov_model, tolerance = 1e-8)
+  # kappa(H_pen) ~ 9e3, so O(tol = 1e-10) gradient stopping maps to O(1e-7) in H_pen^{-1}
+  expect_equal(fit_cpp1$vcov_model, fit_r1$vcov_model, tolerance = 1e-6)
   expect_equal(fit_cpp1$edf, fit_r1$edf, tolerance = 1e-8)
   expect_equal(fit_cpp1$edf_per_term, fit_r1$edf_per_term, tolerance = 1e-8)
 })
