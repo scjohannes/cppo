@@ -172,8 +172,11 @@ percentage.** Halving a number again and again never makes it zero.
 The same property has a downside. Gaps that widen also do so by a
 percentage, so far from the data they can become very large, as between
 thresholds 3 and 4 on the right of the panel. Do not extrapolate either
-model. The penalty keeps the $`d_j`$ small unless the data clearly
-support more.
+model. The penalty in
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) (or the
+corresponding prior in
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)) keeps
+the $`d_j`$ small unless the data clearly support more.
 
 ## Both can describe the same two arms
 
@@ -210,6 +213,8 @@ Two things do differ:
   takes one $`d`$ but several $`\gamma`$’s, because all rungs below
   move. This matters once [a
   penalty](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md)
+  (or
+  [prior](https://scjohannes.github.io/cppo/articles/bayesian-model.md))
   pulls the deviations toward zero.
 - **Continuous covariates.** The log odds ratio at a threshold is no
   longer a straight line in $`x`$, as the right panel above shows. This
@@ -291,7 +296,11 @@ odds ratio by cutoff, as in [When the effect differs across
 cutoffs](https://scjohannes.github.io/cppo/articles/varying-odds-ratios.md).
 How strongly the $`d_j`$ are pulled toward zero is explained in
 [Penalties and
-inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md).
+inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md)
+for [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[Bayesian model and
+sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md)
+for [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md).
 
 ## Reference
 

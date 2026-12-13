@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -97,8 +98,9 @@ repeated hypoglycemia. So success is defined as <em>on target and
 without the event</em>.</p>
 <p>The usual analysis codes this as yes or no and runs a logistic
 regression. That is valid, but it discards the measured values again.
-Here you will combine a model for the event with a <code>cppo</code>
-model for the measurement and get the success rate from both.</p>
+Here you will combine a model for the event with a <code><a href="../reference/cppo.html">cppo()</a></code>
+or <code><a href="../reference/bcppo.html">bcppo()</a></code> model for the measurement and get the success
+rate from both.</p>
 <p>The page assumes you have read <a href="cppo.html">Get started with
 cppo</a>.</p>
 <div class="section level2">
@@ -223,12 +225,120 @@ instead of 3.8.</p>
 avoid rescue medication. That is no longer a randomized comparison, and
 it ignores the patients the drug kept off rescue medication.</p>
 <div class="section level3">
+<h3 id="bayesian-composite-analysis-with-bcppo">Bayesian composite analysis with <code>bcppo()</code><a class="anchor" aria-label="anchor" href="#bayesian-composite-analysis-with-bcppo"></a>
+</h3>
+<p>For a Bayesian composite analysis, fit <code><a href="../reference/bcppo.html">bcppo()</a></code> to the
+conditional continuous outcome (in patients without rescue) and combine
+its posterior draws with a conjugate Beta posterior for the probability
+of avoiding rescue in each arm.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">no_rescue</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">diabetes_trial</span>, <span class="va">rescue</span> <span class="op">==</span> <span class="fl">0</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">outcome_model_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">no_rescue</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">7</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Posterior draws of P(HbA1c &lt;= 7 | no rescue, arm, baseline) averaged over patients</span></span>
+<span><span class="co"># without rescue under each treatment assignment</span></span>
+<span><span class="va">d_ctrl</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">no_rescue</span>, arm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="st">"control"</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/levels.html" class="external-link">levels</a></span><span class="op">(</span><span class="va">arm</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">d_drug</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">no_rescue</span>, arm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="st">"drug"</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/levels.html" class="external-link">levels</a></span><span class="op">(</span><span class="va">arm</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">p_cond_ctrl</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowMeans</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">outcome_model_b</span>, newdata <span class="op">=</span> <span class="va">d_ctrl</span>, type <span class="op">=</span> <span class="st">"cdf"</span>, summary <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">p_cond_drug</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowMeans</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">outcome_model_b</span>, newdata <span class="op">=</span> <span class="va">d_drug</span>, type <span class="op">=</span> <span class="st">"cdf"</span>, summary <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Conjugate Beta(1, 1) posterior for P(no rescue | arm)</span></span>
+<span><span class="va">S</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">p_cond_ctrl</span><span class="op">)</span></span>
+<span><span class="va">n_ctrl</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">diabetes_trial</span><span class="op">$</span><span class="va">arm</span> <span class="op">==</span> <span class="st">"control"</span><span class="op">)</span></span>
+<span><span class="va">nr_ctrl</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">diabetes_trial</span><span class="op">$</span><span class="va">arm</span> <span class="op">==</span> <span class="st">"control"</span> <span class="op">&amp;</span> <span class="va">diabetes_trial</span><span class="op">$</span><span class="va">rescue</span> <span class="op">==</span> <span class="fl">0</span><span class="op">)</span></span>
+<span><span class="va">n_drug</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">diabetes_trial</span><span class="op">$</span><span class="va">arm</span> <span class="op">==</span> <span class="st">"drug"</span><span class="op">)</span></span>
+<span><span class="va">nr_drug</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">diabetes_trial</span><span class="op">$</span><span class="va">arm</span> <span class="op">==</span> <span class="st">"drug"</span> <span class="op">&amp;</span> <span class="va">diabetes_trial</span><span class="op">$</span><span class="va">rescue</span> <span class="op">==</span> <span class="fl">0</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">7</span><span class="op">)</span></span>
+<span><span class="va">p_no_rescue_ctrl</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">rbeta</a></span><span class="op">(</span><span class="va">S</span>, <span class="fl">1</span> <span class="op">+</span> <span class="va">nr_ctrl</span>, <span class="fl">1</span> <span class="op">+</span> <span class="va">n_ctrl</span> <span class="op">-</span> <span class="va">nr_ctrl</span><span class="op">)</span></span>
+<span><span class="va">p_no_rescue_drug</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">rbeta</a></span><span class="op">(</span><span class="va">S</span>, <span class="fl">1</span> <span class="op">+</span> <span class="va">nr_drug</span>, <span class="fl">1</span> <span class="op">+</span> <span class="va">n_drug</span> <span class="op">-</span> <span class="va">nr_drug</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Full Bayesian composite response probabilities and risk difference</span></span>
+<span><span class="va">p_comp_ctrl</span> <span class="op">&lt;-</span> <span class="va">p_no_rescue_ctrl</span> <span class="op">*</span> <span class="va">p_cond_ctrl</span></span>
+<span><span class="va">p_comp_drug</span> <span class="op">&lt;-</span> <span class="va">p_no_rescue_drug</span> <span class="op">*</span> <span class="va">p_cond_drug</span></span>
+<span><span class="va">rd_comp</span> <span class="op">&lt;-</span> <span class="va">p_comp_drug</span> <span class="op">-</span> <span class="va">p_comp_ctrl</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
+<span>  control <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">p_comp_ctrl</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">p_comp_ctrl</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.025</span>, <span class="fl">0.975</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  drug    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">p_comp_drug</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">p_comp_drug</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.025</span>, <span class="fl">0.975</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  diff    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">rd_comp</span><span class="op">)</span>,     <span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">rd_comp</span>,     <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.025</span>, <span class="fl">0.975</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt;           mean    2.5%  97.5%</span></span>
+<span><span class="co">#&gt; control 0.2006 0.16087 0.2430</span></span>
+<span><span class="co">#&gt; drug    0.3281 0.28114 0.3775</span></span>
+<span><span class="co">#&gt; diff    0.1275 0.06963 0.1848</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">rd_comp</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 1</span></span></code></pre></div>
+<p>Because every posterior draw multiplies a draw of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">no rescue</mtext><mo>∣</mo><mtext mathvariant="normal">arm</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(\text{no rescue} \mid \text{arm})</annotation></semantics></math>
+by a draw of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">HbA1c</mtext><mo>≤</mo><mn>7</mn><mo>∣</mo><mtext mathvariant="normal">no rescue</mtext><mo>,</mo><mtext mathvariant="normal">arm</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(\text{HbA1c} \le 7 \mid \text{no rescue}, \text{arm})</annotation></semantics></math>,
+the uncertainty from both components propagates directly into the
+composite risk difference and its 95% credible interval. The estimate
+and interval closely track <code><a href="../reference/two_part_responder.html">two_part_responder()</a></code> above. If
+the event rate depends strongly on covariates (or for a
+<code>"dependent_ae"</code> event), you can replace the Beta draws with
+posterior probability draws from a Bayesian logistic regression and
+multiply the patient-level draw matrices draw by draw.</p>
+<div class="section level4">
+<h4 id="customizing-priors-for-the-composite-analysis">Customizing priors for the composite analysis<a class="anchor" aria-label="anchor" href="#customizing-priors-for-the-composite-analysis"></a>
+</h4>
+<p>Both pieces of the Bayesian composite analysis accept explicit
+priors. Pass <code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code> to <code><a href="../reference/bcppo.html">bcppo()</a></code> for the
+continuous outcome component—for example, a skeptical prior on the
+treatment log-odds ratio (<code>armdrug ~ Normal(0, 1)</code>) and
+tighter baseline spline scale—and adjust the Beta prior counts for the
+rescue-free rate (for instance, <code>Beta(8, 2)</code>, centered at 80%
+rescue-free with the weight of 10 patients):</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">priors_comp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo_priors.html">bcppo_priors</a></span><span class="op">(</span></span>
+<span>  beta_prior <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>armdrug <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1.0</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  eta_sd <span class="op">=</span> <span class="fl">1.5</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">outcome_model_b2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">no_rescue</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  priors <span class="op">=</span> <span class="va">priors_comp</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">7</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">p_cond_ctrl2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowMeans</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">outcome_model_b2</span>, newdata <span class="op">=</span> <span class="va">d_ctrl</span>, type <span class="op">=</span> <span class="st">"cdf"</span>, summary <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">p_cond_drug2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowMeans</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">outcome_model_b2</span>, newdata <span class="op">=</span> <span class="va">d_drug</span>, type <span class="op">=</span> <span class="st">"cdf"</span>, summary <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">7</span><span class="op">)</span></span>
+<span><span class="va">p_nr_ctrl2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">rbeta</a></span><span class="op">(</span><span class="va">S</span>, <span class="fl">8</span> <span class="op">+</span> <span class="va">nr_ctrl</span>, <span class="fl">2</span> <span class="op">+</span> <span class="va">n_ctrl</span> <span class="op">-</span> <span class="va">nr_ctrl</span><span class="op">)</span></span>
+<span><span class="va">p_nr_drug2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">rbeta</a></span><span class="op">(</span><span class="va">S</span>, <span class="fl">8</span> <span class="op">+</span> <span class="va">nr_drug</span>, <span class="fl">2</span> <span class="op">+</span> <span class="va">n_drug</span> <span class="op">-</span> <span class="va">nr_drug</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">rd_comp2</span> <span class="op">&lt;-</span> <span class="va">p_nr_drug2</span> <span class="op">*</span> <span class="va">p_cond_drug2</span> <span class="op">-</span> <span class="va">p_nr_ctrl2</span> <span class="op">*</span> <span class="va">p_cond_ctrl2</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">rd_comp2</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">rd_comp2</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.025</span>, <span class="fl">0.975</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   mean   2.5%  97.5% </span></span>
+<span><span class="co">#&gt; 0.1242 0.0646 0.1818</span></span></code></pre></div>
+<p>See <a href="bayesian-model.html">Bayesian model and sampling</a> for
+the full list of <code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code> options.</p>
+</div>
+</div>
+<div class="section level3">
 <h3 id="dropout">Dropout<a class="anchor" aria-label="anchor" href="#dropout"></a>
 </h3>
 <p>If leaving the study counts as failure, the same recipe applies. The
 outcome of those who left can be missing, because it is never used. With
 <code>trial</code> standing for your own data:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">trial</span><span class="op">$</span><span class="va">failed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">rescue</span> <span class="op">==</span> <span class="fl">1</span> <span class="op">|</span> <span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">hba1c</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">event_model</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">failed</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, family <span class="op">=</span> <span class="va">binomial</span>, data <span class="op">=</span> <span class="va">trial</span><span class="op">)</span></span>
@@ -247,7 +357,7 @@ about missing data, and a different one.</p>
 </h2>
 <p>Now define success as an HbA1c of 7.0% or lower without a
 hypoglycemic event. This is a different kind of problem:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># How often did the event occur, below and above the target?</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">diabetes_trial</span>, <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">hypo</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>arm <span class="op">=</span> <span class="va">arm</span>, on_target <span class="op">=</span> <span class="va">hba1c</span> <span class="op">&lt;=</span> <span class="fl">7</span><span class="op">)</span>, <span class="va">mean</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;          on_target</span></span>
@@ -260,7 +370,7 @@ and harm are tied together, and the analysis has to respect that.</p>
 <p>HbA1c was measured in everyone and means the same with or without the
 event. So the <code>cppo</code> model uses all patients, and the event
 model includes HbA1c as a predictor:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">event_model</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">hypo</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span> <span class="op">+</span> <span class="va">hba1c</span>, family <span class="op">=</span> <span class="va">binomial</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span><span class="op">)</span></span>
 <span><span class="va">outcome_model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span>, cutoff <span class="op">=</span> <span class="fl">7</span><span class="op">)</span></span>
 <span></span>
@@ -290,7 +400,7 @@ those on target.</p>
 matters more for the event on the drug than on control. Here is a model
 that allows for this, and the logistic regression on the yes/no
 endpoint:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">event_model_2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">hypo</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">*</span> <span class="va">hba1c</span> <span class="op">+</span> <span class="va">baseline</span>, family <span class="op">=</span> <span class="va">binomial</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span><span class="op">)</span></span>
 <span><span class="va">success_2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/two_part_responder.html">two_part_responder</a></span><span class="op">(</span><span class="va">event_model_2</span>, <span class="va">outcome_model</span>, type <span class="op">=</span> <span class="st">"dependent_ae"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">success_2</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
@@ -330,7 +440,7 @@ it a good check.</p>
 <p>For hypoglycemia, the two-part model gave 7.4 points and the logistic
 regression 3.9, a gap of 3.5 points. Is that a lot? As a rough
 yardstick, the gap has a standard error of</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">two_part</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">success</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="va">logistic</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">safe_success</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, family <span class="op">=</span> <span class="va">binomial</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span><span class="op">)</span>,</span>

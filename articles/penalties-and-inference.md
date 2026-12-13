@@ -2,8 +2,19 @@
 
 This article continues [Model and
 likelihood](https://scjohannes.github.io/cppo/articles/model-and-likelihood.md)
-and uses its notation. The parameters $`\theta = (\beta, \eta, d)`$
-maximize a penalized log-likelihood,
+and uses its notation. The exact same penalty matrices $`S_m`$ serve
+both estimation engines in `cppo`: in
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md), they
+define the penalized log-likelihood maximized under Laplace REML
+(covered below); in
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md), they
+define the Gaussian prior precision matrices $`\lambda_m S_m`$ for
+Hamiltonian Monte Carlo sampling (covered in [Bayesian model and
+sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md)).
+
+In [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md), the
+parameters $`\theta = (\beta, \eta, d)`$ maximize a penalized
+log-likelihood,
 
 ``` math
 \ell_p(\theta, \lambda) = \ell(\theta) -
@@ -116,6 +127,15 @@ factor of 2.3 are only one prior standard deviation from proportional
 odds. That is a weak prior. With `non_po_sp = 50`, one standard
 deviation is a difference of about 18%.
 
+In [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md),
+this correspondence is explicit:
+$`d \mid \tau \sim N(0, \tau^2 S_y^{-1})`$ with $`\lambda = 1/\tau^2`$.
+Fixing `non_po_sp` sets $`\tau = \text{non\_po\_sp}^{-1/2}`$ identically
+to [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md),
+while leaving it unset places a prior on $`\tau`$ and samples it jointly
+with $`\theta`$ via HMC (see [Bayesian model and
+sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md)).
+
 ### Smooth terms in `non_po`
 
 `non_po = ~ s(age, k = K + 1)` represents the departure by $`K`$ spline
@@ -127,8 +147,10 @@ $`K \times J`$ coefficients are penalized in both directions:
 ```
 
 where $`S_x`$ is the penalty of the age spline. The two smoothing
-parameters are estimated separately, because there is no reason for the
-surface to be equally smooth along age and along the outcome.
+parameters are estimated separately (or given separate scale priors in
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)),
+because there is no reason for the surface to be equally smooth along
+age and along the outcome.
 
 Three ways for age to enter the model
 
@@ -218,7 +240,14 @@ for (y in c("hba1c", "glucose")) {
 ```
 
 If proportional odds holds, expect this in more than half of all
-samples, as for other variance components whose true value is zero.
+samples, as for other variance components whose true value is zero. By
+contrast,
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) does
+not fix $`\lambda`$ at a single point estimate; it places a continuous
+prior on $`\tau_m = \lambda_m^{-1/2}`$ and integrates over it jointly
+with $`\theta`$, so uncertainty about the departure scale is carried
+into the posterior (see [Bayesian model and
+sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md)).
 
 ## Effective degrees of freedom and AIC
 
@@ -246,12 +275,18 @@ Changing `window` changes the data.
 
 ## Covariance matrices
 
-`vcov(fit, type = )` offers the following. In `marginaleffects`, the
-`vcov` argument accepts `"model"`, `"HC0"`, `"HC1"` and a cluster
-formula. The type `"unconditional"` is already the default there when a
-smoothing parameter was estimated. Do not ask for it by name:
-`marginaleffects` uses the word for something else and stops with an
-error.
+For frequentist
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) fits,
+`vcov(fit, type = )` offers the following (for
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) fits,
+[`vcov()`](https://rdrr.io/r/stats/vcov.html) returns the posterior
+sample covariance of $`\theta`$ and `marginaleffects` propagates
+posterior draws directly without a Wald approximation). In
+`marginaleffects`, the `vcov` argument accepts `"model"`, `"HC0"`,
+`"HC1"` and a cluster formula. The type `"unconditional"` is already the
+default there when a smoothing parameter was estimated. Do not ask for
+it by name: `marginaleffects` uses the word for something else and stops
+with an error.
 
 | `type` | Formula | Accounts for |
 |:---|:---|:---|
@@ -331,13 +366,27 @@ $`\hat\lambda^{-1/2}`$, and
 [`cppo_ranef()`](https://scjohannes.github.io/cppo/reference/cppo_ranef.md)
 returns the modes $`\hat u_g`$.
 
-The marginal likelihood is computed by a Laplace approximation, as
+In [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md), the
+marginal likelihood is computed by a Laplace approximation, as
 `lme4::glmer()` does by default. This works well when groups are
 reasonably large. With two or three observations per group, variance
 estimates can be too small. The solver uses dense matrices, so fitting
-becomes slow beyond a few hundred groups.
+becomes slow beyond a few hundred groups. For small cluster sizes or
+full uncertainty over $`\tau_{\text{re}}`$,
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+samples $`u_g`$ and $`\tau_{\text{re}}`$ jointly via HMC using a
+non-centered parameterization, without a Laplace approximation.
 
 ## Numerical notes
+
+The notes below apply to
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)’s
+Newton/REML solver; for
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)’s HMC
+sampler and
+[`bcppo_diagnostics()`](https://scjohannes.github.io/cppo/reference/bcppo_diagnostics.md),
+see [Bayesian model and
+sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md).
 
 - `fit$converged` is `TRUE` if the Newton iterations reached the
   tolerance at the selected $`\lambda`$. The search for $`\lambda`$

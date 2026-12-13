@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -549,7 +550,8 @@ and again never makes it zero.</p>
 <p>The same property has a downside. Gaps that widen also do so by a
 percentage, so far from the data they can become very large, as between
 thresholds 3 and 4 on the right of the panel. Do not extrapolate either
-model. The penalty keeps the
+model. The penalty in <code><a href="../reference/cppo.html">cppo()</a></code> (or the corresponding prior in
+<code><a href="../reference/bcppo.html">bcppo()</a></code>) keeps the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>j</mi></msub><annotation encoding="application/x-tex">d_j</annotation></semantics></math>
 small unless the data clearly support more.</p>
 </div>
@@ -643,8 +645,8 @@ because the gaps on both sides change. Changing one gap takes one
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>
 but several
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>γ</mi><annotation encoding="application/x-tex">\gamma</annotation></semantics></math>’s,
-because all rungs below move. This matters once <a href="penalties-and-inference.html">a penalty</a> pulls the deviations
-toward zero.</li>
+because all rungs below move. This matters once <a href="penalties-and-inference.html">a penalty</a> (or <a href="bayesian-model.html">prior</a>) pulls the deviations toward
+zero.</li>
 <li>
 <strong>Continuous covariates.</strong> The log odds ratio at a
 threshold is no longer a straight line in
@@ -783,7 +785,9 @@ at the cutoff</td>
 one by one. Plot the odds ratio by cutoff, as in <a href="varying-odds-ratios.html">When the effect differs across
 cutoffs</a>. How strongly the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>d</mi><mi>j</mi></msub><annotation encoding="application/x-tex">d_j</annotation></semantics></math>
-are pulled toward zero is explained in <a href="penalties-and-inference.html">Penalties and inference</a>.</p>
+are pulled toward zero is explained in <a href="penalties-and-inference.html">Penalties and inference</a> for
+<code><a href="../reference/cppo.html">cppo()</a></code> and <a href="bayesian-model.html">Bayesian model and
+sampling</a> for <code><a href="../reference/bcppo.html">bcppo()</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="reference">Reference<a class="anchor" aria-label="anchor" href="#reference"></a>

@@ -7,7 +7,7 @@ mean that higher outcomes are more likely in that group than on average.
 ## Usage
 
 ``` r
-cppo_ranef(object, ...)
+cppo_ranef(object, summary = TRUE, prob = 0.95, ...)
 ```
 
 ## Arguments
@@ -15,7 +15,23 @@ cppo_ranef(object, ...)
 - object:
 
   A fitted
-  [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) model.
+  [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) or
+  [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+  model.
+
+- summary:
+
+  Logical (for
+  [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) fits
+  only); if `TRUE` (default), returns posterior summaries (mean, SD, and
+  equal-tailed credible interval) per group level. If `FALSE`, returns
+  raw posterior draw matrices.
+
+- prob:
+
+  Credible interval probability for
+  [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+  summaries (default `0.95`).
 
 - ...:
 
@@ -23,8 +39,15 @@ cppo_ranef(object, ...)
 
 ## Value
 
-A list with one named numeric vector per grouping variable. The
-attribute `"sd"` holds the estimated standard deviations between groups.
+For [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)
+models, a list with one named numeric vector per grouping variable and
+attribute `"sd"` holding the estimated standard deviations between
+groups. For
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+models, a list with one posterior summary matrix (or draw matrix when
+`summary = FALSE`) per grouping variable, with attribute `"sd"` holding
+the posterior mean group standard deviations (or draw matrix) and
+`"sd_summary"` holding their summaries.
 
 ## See also
 

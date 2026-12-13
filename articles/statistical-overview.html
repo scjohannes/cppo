@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -93,12 +94,14 @@
 <p>This page is for readers who are deciding whether <code>cppo</code>
 is appropriate for an analysis, or who have to defend that decision. It
 assumes familiarity with regression modeling and ordinal models. The
-full technical specification is in <a href="model-and-likelihood.html">Model and likelihood</a> and <a href="penalties-and-inference.html">Penalties and inference</a>.</p>
+full technical specification is in <a href="model-and-likelihood.html">Model and likelihood</a>, <a href="penalties-and-inference.html">Penalties and inference</a>, and <a href="bayesian-model.html">Bayesian model and sampling</a>.</p>
 <div class="section level2">
 <h2 id="in-short">In short<a class="anchor" aria-label="anchor" href="#in-short"></a>
 </h2>
-<p><code><a href="../reference/cppo.html">cppo()</a></code> fits a cumulative logit model to a continuous
-outcome,</p>
+<p><code>cppo</code> fits a cumulative logit model to a continuous
+outcome — by penalized likelihood and Laplace REML
+(<code><a href="../reference/cppo.html">cppo()</a></code>), or by Bayesian Hamiltonian Monte Carlo via
+<code>stanli</code> (<code><a href="../reference/bcppo.html">bcppo()</a></code>):</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">logit</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≥</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>α</mi><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><msup><mi>x</mi><mi>⊤</mi></msup><mi>β</mi><mo>,</mo></mrow><annotation encoding="application/x-tex">
 \operatorname{logit} P(Y \ge y \mid x) = \alpha(y) + x^\top\beta,
 </annotation></semantics></math></p>
@@ -122,8 +125,10 @@ ratios. By default they are the same at every
 (proportional odds). For variables in <code>non_po</code>, the effect
 may vary smoothly with
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>.
-This variation is shrunk toward zero by a penalty, whose size is
-estimated by REML or fixed by you.</li>
+This variation is shrunk toward zero by a penalty (estimated by REML or
+fixed by you in <code><a href="../reference/cppo.html">cppo()</a></code>) or the corresponding Gaussian prior
+(with its scale sampled jointly in <code><a href="../reference/bcppo.html">bcppo()</a></code>, or fixed by
+you).</li>
 </ul>
 <p>The model is then used to estimate
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>≤</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(Y \le c)</annotation></semantics></math>
@@ -272,11 +277,12 @@ event depends on the outcome, where the model averages over all values
 up to the cutoff. Step functions can handle censoring too, but ranges
 that overlap need special algorithms.</p>
 <p><strong>Few parameters.</strong> Standard errors of risk differences,
-clustered covariance matrices and the estimation of the penalty all work
-with the matrix of all parameters. It is small here, and stays small as
-the trial grows. <code>marginaleffects</code> also recomputes the
-predictions for each parameter, so about ten are more convenient than
-several hundred.</p>
+clustered covariance matrices, estimation of the penalty, and
+Hamiltonian Monte Carlo sampling in <code><a href="../reference/bcppo.html">bcppo()</a></code> all work with
+the vector of all parameters. It is small here, and stays small as the
+trial grows. <code>marginaleffects</code> also recomputes the
+predictions for each parameter (or posterior draw), so about ten
+parameters are far more convenient than several hundred.</p>
 <p><strong>Any cutoff.</strong> The estimated probability changes
 smoothly between observed values.</p>
 </div>
@@ -305,8 +311,10 @@ The knots are quantiles, which keeps the difference small.</li>
 <strong>It says nothing beyond the observed range.</strong> The
 curve is constant there. The same is true of the step function.</li>
 <li>
-<strong>Fitting is harder.</strong> Models with <code>non_po</code>
-sometimes do not converge at the first attempt.</li>
+<strong>Fitting is harder.</strong> In <code><a href="../reference/cppo.html">cppo()</a></code>, models
+with <code>non_po</code> sometimes do not converge at the first attempt.
+<code><a href="../reference/bcppo.html">bcppo()</a></code> explores the full posterior with HMC and takes
+longer to run.</li>
 </ul>
 </div>
 </div>
@@ -653,7 +661,7 @@ in 83% of trials.</p>
 <div class="section level3">
 <h3 id="remedies">Remedies<a class="anchor" aria-label="anchor" href="#remedies"></a>
 </h3>
-<p>There are three.</p>
+<p>There are four.</p>
 <p><strong>A penalized departure (<code>non_po = ~arm</code>).</strong>
 The estimator is a compromise between the efficient and the unbiased
 one, with weights determined by the data. Like every shrinkage
@@ -674,6 +682,19 @@ patients was equivalent to 20% to 26% more patients.</p>
 <p><strong>A window.</strong> This removes the influence of the exact
 values in the tails. The numbers of patients there still count. It helps
 when departures are confined to the tails.</p>
+<p><strong>Full Bayesian averaging (<code><a href="../reference/bcppo.html">bcppo()</a></code>).</strong>
+Instead of fixing the smoothing parameter at its REML mode — where a
+boundary estimate at
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mi>∞</mi></mrow><annotation encoding="application/x-tex">\lambda = \infty</annotation></semantics></math>
+collapses the model onto proportional odds — <code><a href="../reference/bcppo.html">bcppo()</a></code> places
+a prior on the departure scale
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><mn>1</mn><mi>/</mi><msqrt><mi>λ</mi></msqrt></mrow><annotation encoding="application/x-tex">\tau = 1/\sqrt{\lambda}</annotation></semantics></math>
+and integrates over it jointly with the other parameters via Hamiltonian
+Monte Carlo. Uncertainty about whether proportional odds holds then
+flows directly into posterior credible intervals, and domain priors on
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>
+or the departure scale can be set with <code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code>. See
+<a href="bayesian-model.html">Bayesian model and sampling</a>.</p>
 <p>Avoid testing proportional odds and then choosing the model. The test
 has little power against departures that matter for
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo stretchy="false" form="prefix">(</mo><mi>c</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Delta(c)</annotation></semantics></math>,
@@ -689,8 +710,8 @@ response rates.</p>
 </h2>
 <table class="table">
 <colgroup>
-<col width="51%">
-<col width="48%">
+<col width="47%">
+<col width="52%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Situation</th>
@@ -717,8 +738,17 @@ want the model to adapt if it is wrong</td>
 <tr class="odd">
 <td align="left">Small trial (under about 100 per arm)</td>
 <td align="left">
-<code>non_po = ~arm, non_po_sp = 2</code>. The data can
-hardly show whether one odds ratio applies</td>
+<code>non_po = ~arm, non_po_sp = 2</code> (or
+<code><a href="../reference/bcppo.html">bcppo()</a></code>). The data can hardly show whether one odds ratio
+applies</td>
+</tr>
+<tr class="even">
+<td align="left">You want full posterior uncertainty over departures or
+informative priors</td>
+<td align="left">
+<code>bcppo(..., non_po = ~arm)</code> with
+<code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code>
+</td>
 </tr>
 </tbody>
 </table>
@@ -726,8 +756,9 @@ hardly show whether one odds ratio applies</td>
 logistic regression alongside. These suggestions are based on our <a href="simulation-study.html">simulation study</a>.</p>
 </div>
 <div class="section level2">
-<h2 id="standard-errors">Standard errors<a class="anchor" aria-label="anchor" href="#standard-errors"></a>
+<h2 id="standard-errors-and-credible-intervals">Standard errors and credible intervals<a class="anchor" aria-label="anchor" href="#standard-errors-and-credible-intervals"></a>
 </h2>
+<p>For frequentist <code><a href="../reference/cppo.html">cppo()</a></code> fits:</p>
 <ul>
 <li>If no smoothing parameter was estimated, the default is the inverse
 of the observed information, including the penalty if you fixed
@@ -744,6 +775,19 @@ With few clusters, prefer a random intercept.</li>
 <li>Intervals are of Wald type on the scale you ask for. For response
 rates near 0 or 1, transform, as with <code>lnratioavg</code> or
 <code>lnoravg</code> above.</li>
+</ul>
+<p>For Bayesian <code><a href="../reference/bcppo.html">bcppo()</a></code> fits:</p>
+<ul>
+<li>Uncertainty comes directly from posterior draws rather than a Wald
+approximation. <code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code> and
+<code><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions()</a></code> propagate every posterior draw through
+the standardization formula to return posterior summaries and credible
+intervals on any scale (risk differences, risk ratios, or odds
+ratios).</li>
+<li>
+<code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code> returns the posterior covariance matrix of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>θ</mi><annotation encoding="application/x-tex">\theta</annotation></semantics></math>,
+and <code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code> returns posterior credible intervals.</li>
 </ul>
 </div>
 <div class="section level2">
@@ -791,9 +835,12 @@ order</td>
 </tr>
 <tr class="even">
 <td align="left"><code>rmsb::blrm()</code></td>
-<td align="left">Bayesian partial proportional odds, with priors on the
-departure. Its argument <code>cppo</code>, for <em>constrained</em>
-partial proportional odds, is unrelated to this package</td>
+<td align="left">Bayesian semiparametric partial proportional odds
+(step-function baseline with priors on cutpoints and departures).
+Comparable in spirit to <code><a href="../reference/bcppo.html">bcppo()</a></code>, which uses the monotone
+I-spline slope parameterization. <code>blrm()</code>’s argument
+<code>cppo</code> (<em>constrained</em> partial proportional odds) is
+unrelated to this package</td>
 </tr>
 <tr class="odd">
 <td align="left">
@@ -801,8 +848,9 @@ partial proportional odds, is unrelated to this package</td>
 </td>
 <td align="left">Conditional transformation models (Hothorn, Möst and
 Bühlmann 2018). A close relative: <code>cppo</code> belongs to this
-class, with I-splines for Bernstein polynomials and a REML penalty on
-the departure</td>
+class, with I-splines in place of Bernstein polynomials and either a
+REML penalty (<code><a href="../reference/cppo.html">cppo()</a></code>) or hierarchical prior
+(<code><a href="../reference/bcppo.html">bcppo()</a></code>) on the departure</td>
 </tr>
 <tr class="even">
 <td align="left">Linear regression</td>
@@ -827,9 +875,10 @@ continuous part (Wason and Seaman 2013). See <a href="composite-theory.html">Com
 <strong>Logit link only.</strong> Proportional hazards and probit
 models are not available.</li>
 <li>
-<strong>Random intercepts only</strong>, estimated by a Laplace
-approximation. Standardized estimates use the estimated group effects
-and do not integrate over new groups.</li>
+<strong>Random intercepts only.</strong> <code><a href="../reference/cppo.html">cppo()</a></code>
+estimates them by a Laplace approximation, whereas <code><a href="../reference/bcppo.html">bcppo()</a></code>
+samples them jointly via HMC. Standardized estimates use the fitted
+group effects and do not integrate over new groups.</li>
 <li>
 <strong>No extrapolation.</strong> The model is silent about
 outcomes outside the observed or measurable range.</li>
@@ -838,17 +887,21 @@ outcomes outside the observed or measurable range.</li>
 different model. See <a href="detection-limits.html#rounded-values">Detection limits, ranges and
 rounding</a>.</li>
 <li>
-<strong>Convergence</strong> fails in a small percentage of fits
-with <code>non_po</code>. There is a warning, and a smaller
-<code>df</code> nearly always helps.</li>
+<strong>Convergence</strong> in <code><a href="../reference/cppo.html">cppo()</a></code> fails in a small
+percentage of fits with <code>non_po</code>. There is a warning, and a
+smaller <code>df</code> nearly always helps. For <code><a href="../reference/bcppo.html">bcppo()</a></code>,
+inspect <code><a href="../reference/bcppo_diagnostics.html">bcppo_diagnostics()</a></code> for divergences,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>R</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat R</annotation></semantics></math>,
+and effective sample sizes.</li>
 <li>
 <strong>Clustered standard errors for composite endpoints</strong>
 need an event model from <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>.</li>
 <li>
 <strong>Maturity.</strong> The package is new and was written with
 AI assistance. The likelihood and its derivatives are tested against an
-independent implementation, and proportional odds fits against
-<code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>.</li>
+independent implementation, proportional odds fits against
+<code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>, and <code><a href="../reference/bcppo.html">bcppo()</a></code> posterior modes
+against <code><a href="../reference/cppo.html">cppo()</a></code>.</li>
 </ul>
 </div>
 <div class="section level2">

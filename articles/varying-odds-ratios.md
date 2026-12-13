@@ -34,8 +34,10 @@ drug to lower high glucose and to leave low glucose alone. The picture
 alone cannot show that, because such curves always meet at 0% and at
 100%. The check further down can.
 
-Here is what logistic regression and the default `cppo` model make of
-it:
+Here is what logistic regression and the default
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) models
+make of it:
 
 ``` r
 
@@ -62,7 +64,33 @@ avg_comparisons(fit_po, variables = "arm")
 #> Comparison: drug - control
 ```
 
-The two disagree: 13.5 against 18.0 percentage points. The `cppo`
+``` r
+
+fit_po_b <- bcppo(
+  glucose ~ arm + baseline,
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 10
+)
+
+avg_comparisons(fit_po_b, variables = "arm")
+#> 
+#>  Estimate 2.5 % 97.5 %
+#>     0.179 0.125  0.236
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+The two disagree: 13.5 against 18.0 percentage points (and Bayesian
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) with a
+single odds ratio agrees with
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md), because
+both share the same proportional odds assumption). The proportional odds
 interval is narrower, as before, but narrow is only useful if it is in
 the right place. Because these data are simulated, we know the true
 difference is about 12 points. The default model overshoots.
@@ -129,7 +157,10 @@ together, and the ones at the ends are always noisy.
 ## Let the odds ratio vary
 
 Name the treatment in `non_po` (“not proportional odds”) and its odds
-ratio is allowed to change smoothly with the cutoff:
+ratio is allowed to change smoothly with the cutoff. The same argument
+works in both
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md):
 
 ``` r
 
@@ -150,10 +181,36 @@ avg_comparisons(fit_npo, variables = "arm")
 #> Comparison: drug - control
 ```
 
-The estimate is now 13.4 points, next to the logistic regression. Its
-standard error is 3.4, between that of the default model (2.8) and that
-of logistic regression (3.8). That is the trade: more flexibility, less
-borrowing between cutoffs, less of a gain in precision.
+``` r
+
+fit_npo_b <- bcppo(
+  glucose ~ arm + baseline,
+  non_po = ~arm,
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 11
+)
+
+avg_comparisons(fit_npo_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.132 0.0648    0.2
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+The frequentist estimate is now 13.4 points, next to the logistic
+regression, and the Bayesian posterior estimate and 95% credible
+interval agree closely while also propagating uncertainty in how much
+the odds ratio varies across cutoffs. The frequentist standard error is
+3.4, between that of the default model (2.8) and that of logistic
+regression (3.8). That is the trade: more flexibility, less borrowing
+between cutoffs, less of a gain in precision.
 
 Keep the variable in the main formula as well. `non_po` adds flexibility
 on top of it.
@@ -201,7 +258,9 @@ that of the default model, and its confidence interval can be too
 narrow.
 
 If you would rather guarantee some flexibility, fix the penalty yourself
-with `non_po_sp`:
+with `non_po_sp` — in either
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) or
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md):
 
 ``` r
 
@@ -223,12 +282,126 @@ avg_comparisons(fit_fixed, variables = "arm")
 #> Comparison: drug - control
 ```
 
+``` r
+
+fit_fixed_b <- bcppo(
+  glucose ~ arm + baseline,
+  non_po = ~arm,
+  non_po_sp = 2,
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 12
+)
+
+avg_comparisons(fit_fixed_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.125 0.0557  0.194
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
 Small values mean more flexibility. With a value around 2, the model
 hardly resists a change in the odds ratio, while its curve is still kept
 smooth. You are unlikely to miss a departure, but you also keep less of
 the gain in precision. The value does not depend on the units of the
 outcome. Why 2 is a weak penalty is explained in [Penalties and
 inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md).
+
+### Controlling non-PO shrinkage with priors
+
+When `non_po_sp` is left at `NULL`,
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+estimates the non-PO deviation scale $`\tau = 1 / \sqrt{\lambda}`$ from
+the data under a hierarchical prior controlled by
+`bcppo_priors(npo_sd = ..., npo_df = ...)`:
+
+- **Default (`npo_sd = 1.0, npo_df = Inf`)**: a half-Normal(0, 1) prior
+  on $`\tau`$. It allows substantial departures from proportional odds
+  when the data support them while reining in extreme excursions in
+  sparse tails.
+- **Tighter `npo_sd` (e.g., `0.1`)**: expresses stronger prior belief in
+  proportional odds, pulling $`\tau`$ toward zero and shifting the risk
+  difference closer to the strict proportional odds fit.
+- **Larger `npo_sd` or finite `npo_df` (e.g.,
+  `npo_sd = 1.5, npo_df = 3`)**: a heavier-tailed half-Student-t prior
+  that permits sharper changes in the odds ratio across cutoffs.
+
+Compare these prior choices on fasting glucose:
+
+``` r
+
+fit_npo_tight <- bcppo(
+  glucose ~ arm + baseline,
+  non_po = ~arm,
+  data = diabetes_trial,
+  cutoff = 7,
+  priors = bcppo_priors(npo_sd = 0.1),
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 13
+)
+
+fit_npo_loose <- bcppo(
+  glucose ~ arm + baseline,
+  non_po = ~arm,
+  data = diabetes_trial,
+  cutoff = 7,
+  priors = bcppo_priors(npo_sd = 1.5, npo_df = 3),
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  adapt_delta = 0.95,
+  seed = 14
+)
+#> Warning: `bcppo()` encountered 1 divergent transition(s) after warmup. Consider
+#> increasing `adapt_delta` (e.g., `adapt_delta = 0.95` or `0.99`) or reducing `df`.
+
+bayes_row <- function(label, fit) {
+  a <- avg_comparisons(fit, variables = "arm")
+  tau_val <- if (length(fit$taus) > 0) sprintf("%.2f", fit$taus[1]) else "0 (PO)"
+  data.frame(
+    Specification = label,
+    RD = paste(pp(a$estimate), "points"),
+    CrI = paste(pp(a$conf.low), "to", pp(a$conf.high)),
+    Tau = tau_val
+  )
+}
+
+knitr::kable(
+  rbind(
+    bayes_row("Strict PO (no non_po)", fit_po_b),
+    bayes_row("Tight prior: npo_sd = 0.1", fit_npo_tight),
+    bayes_row("Default prior: npo_sd = 1.0", fit_npo_b),
+    bayes_row("Heavy-tailed: npo_sd = 1.5, npo_df = 3", fit_npo_loose),
+    bayes_row("Fixed weak penalty: non_po_sp = 2", fit_fixed_b)
+  ),
+  col.names = c("Bayesian specification", "Risk difference", "95% CrI", "Mean tau")
+)
+```
+
+| Bayesian specification | Risk difference | 95% CrI | Mean tau |
+|:---|:---|:---|:---|
+| Strict PO (no non_po) | 17.9 points | 12.5 to 23.6 | 0 (PO) |
+| Tight prior: npo_sd = 0.1 | 14.6 points | 8.2 to 20.6 | 0.16 |
+| Default prior: npo_sd = 1.0 | 13.2 points | 6.5 to 20.0 | 0.38 |
+| Heavy-tailed: npo_sd = 1.5, npo_df = 3 | 13.2 points | 6.8 to 19.7 | 0.39 |
+| Fixed weak penalty: non_po_sp = 2 | 12.5 points | 5.6 to 19.4 | 0.71 |
+
+Tightening `npo_sd` shrinks $`\tau`$ and pulls the estimate partway back
+toward strict proportional odds; the default `npo_sd = 1.0` and
+heavier-tailed `npo_df = 3` priors let the data bend the odds-ratio
+curve freely toward the true effect of 12 points. See [Bayesian model
+and
+sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md)
+([`vignette("bayesian-model")`](https://scjohannes.github.io/cppo/articles/bayesian-model.md))
+for the exact penalty and prior parameterization.
 
 ## Look only near the target
 
@@ -287,6 +460,51 @@ The default model is thrown off by something that happened far from the
 target. The model with a window does not move at all, because a patient
 above 8 counts as “above 8” whether the value is 9 or 12. The true
 difference is 12.8 points.
+
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+behaves the exact same way with `window = c(6, 8)`:
+
+``` r
+
+fit_win_orig_b <- bcppo(
+  hba1c ~ arm + baseline,
+  data = diabetes_trial,
+  cutoff = 7,
+  window = c(6, 8),
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 15
+)
+
+fit_win_spoiled_b <- bcppo(
+  hba1c ~ arm + baseline,
+  data = spoiled,
+  cutoff = 7,
+  window = c(6, 8),
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 15
+)
+
+avg_comparisons(fit_win_orig_b, variables = "arm")
+#> 
+#>  Estimate 2.5 % 97.5 %
+#>     0.139 0.079  0.199
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+avg_comparisons(fit_win_spoiled_b, variables = "arm")
+#> 
+#>  Estimate 2.5 % 97.5 %
+#>     0.139 0.079  0.199
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
 
 **That is right for the question about the target, and only for that.**
 Harm in the sickest patients is a finding in itself. Always look at the
@@ -388,6 +606,12 @@ find out why before you believe the narrower one.
   ratio (for higher values) *at the cutoff*.
 - Do not use [`AIC()`](https://rdrr.io/r/stats/AIC.html) to choose
   between one odds ratio and `non_po`. It favors `non_po` too often.
+- `non_po`, `non_po_sp`, and `window` all work identically in
+  [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md);
+  prior shrinkage on `non_po` terms is controlled via
+  `bcppo_priors(npo_sd = ..., npo_df = ...)`, documented in [Bayesian
+  model and
+  sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md).
 - How the penalty works, with an interactive illustration: [Penalties
   and
   inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md).

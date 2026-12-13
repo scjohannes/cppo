@@ -18,7 +18,12 @@ no and fits a logistic regression, which throws away much of what was
 measured.
 
 `cppo` is for this situation. It estimates the same percentages from the
-number itself, which usually gives a more precise result.
+number itself, which usually gives a more precise result. You can fit
+the model with penalized likelihood
+([`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)) or in
+a Bayesian framework
+([`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md));
+both share the same model, formula syntax, and downstream workflow.
 
 This page walks through one complete analysis. If you can fit a logistic
 regression in R, you can follow it.
@@ -117,19 +122,51 @@ avg_comparisons(fit, variables = "arm")
 #> Comparison: drug - control
 ```
 
+To fit the exact same model in a Bayesian framework, swap
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) for
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+(powered by Hamiltonian Monte Carlo via `stanli`). The formula,
+`cutoff`, and `marginaleffects` calls stay identical:
+
+``` r
+
+fit_b <- bcppo(
+  hba1c ~ arm + baseline,
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 1
+)
+
+avg_comparisons(fit_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.139 0.0779  0.199
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
 (These values have two decimals. If yours are rounded to one, a 7.0
 stands for anything up to 7.05, and the cutoff should be 7.05. See
 [Rounded
 values](https://scjohannes.github.io/cppo/articles/detection-limits.html#rounded-values).)
 
 The question has not changed. This is still the difference in the
-percentage of patients at or below 7.0%. But the estimate is more
-precise:
+percentage of patients at or below 7.0%. Both
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) give
+essentially the same answer, and both are much more precise than
+logistic regression:
 
-| Analysis            | Risk difference | 95% CI      | Standard error |
-|:--------------------|:----------------|:------------|:---------------|
-| Logistic regression | 12.2 points     | 4.5 to 20.0 | 3.9            |
-| cppo                | 14.0 points     | 8.1 to 19.9 | 3.0            |
+| Analysis            | Risk difference | 95% CI / CrI | SE / Posterior SD |
+|:--------------------|:----------------|:-------------|:------------------|
+| Logistic regression | 12.2 points     | 4.5 to 20.0  | 3.9               |
+| cppo (frequentist)  | 14.0 points     | 8.1 to 19.9  | 3.0               |
+| bcppo (Bayesian)    | 13.9 points     | 7.8 to 19.9  | 3.0               |
 
 To get this precision from logistic regression, the trial would have
 needed about 70% more patients. The gain varies from study to study;
@@ -138,7 +175,8 @@ fail?](https://scjohannes.github.io/cppo/articles/simulation-study.md)
 shows what to expect.
 
 For the response rate in each arm, use
-[`avg_predictions()`](https://rdrr.io/pkg/marginaleffects/man/predictions.html):
+[`avg_predictions()`](https://rdrr.io/pkg/marginaleffects/man/predictions.html)
+on either model:
 
 ``` r
 
@@ -147,6 +185,17 @@ avg_predictions(fit, variables = "arm")
 #>      arm Estimate Std. Error    z Pr(>|z|)     S 2.5 % 97.5 %
 #>  control    0.227     0.0215 10.6   <0.001  84.2 0.185  0.269
 #>  drug       0.367     0.0259 14.2   <0.001 149.1 0.316  0.418
+#> 
+#> Type: response
+```
+
+``` r
+
+avg_predictions(fit_b, variables = "arm")
+#> 
+#>      arm Estimate 2.5 % 97.5 %
+#>  control    0.228 0.184  0.275
+#>  drug       0.365 0.316  0.417
 #> 
 #> Type: response
 ```
@@ -217,7 +266,9 @@ The points scatter around the line with no trend, so a single odds ratio
 is a fair summary. If they climbed or fell steadily, it would not be.
 
 You can also let the odds ratio change with the cutoff by adding one
-argument:
+argument, in both
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md):
 
 ``` r
 
@@ -238,9 +289,32 @@ avg_comparisons(fit_flexible, variables = "arm")
 #> Comparison: drug - control
 ```
 
-The model estimates from the data how much the odds ratio should vary.
-Here it found no reason for any variation and returned the same answer
-as before. It does not always.
+``` r
+
+fit_flexible_b <- bcppo(
+  hba1c ~ arm + baseline,
+  non_po = ~arm,
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 2
+)
+
+avg_comparisons(fit_flexible_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>      0.14 0.0762  0.201
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+Both models estimate from the data how much the odds ratio should vary.
+Here they found little reason for variation and returned nearly the same
+answer as before. They do not always.
 
 **In a trial, choose between the two models in the protocol, before you
 see the data.** Which one to plan for is discussed under [Which one
@@ -274,6 +348,32 @@ summary(fit)
 #> Obs: 500 | Basis J: 8 | EDF: 11.000 | LogLik: -613.207 | Converged: TRUE
 ```
 
+The Bayesian summary reports the same parameters with posterior means
+(`Estimate`), posterior standard deviations (`Est.Error`), 95% credible
+intervals, and MCMC convergence diagnostics (`Rhat`, `Bulk_ESS`,
+`Tail_ESS`):
+
+``` r
+
+summary(fit_b)
+#> Bayesian Continuous Partial Proportional Odds (bcppo) Model Summary
+#> Formula: hba1c ~ arm + baseline
+#> Cutoff:  7
+#> 
+#> Linear predictor coefficients:
+#>             Estimate Est.Error l-95% CI u-95% CI  Rhat Bulk_ESS Tail_ESS
+#> (Intercept)   -5.302     0.795   -6.849   -3.649 1.001     2016     1409
+#> armdrug       -0.716     0.161   -1.042   -0.396 1.002     2082     1183
+#> baseline       0.812     0.098    0.616    1.008 1.000     1924     1408
+#> 
+#> MCMC Diagnostics:
+#>   Chains: 4 | Warmup: 500 | Sampling: 500 | Total draws: 2000
+#>   Divergences: 0 | Max treedepth hits: 0 | Min E-BFMI: 0.805
+#>   Max Rhat: 1.008 | Min Bulk ESS: 792 | Min Tail ESS: 654
+#>   Timing: 1.22s total
+#> Obs: 500 | Basis J: 8 | Non-PO cols: 0
+```
+
 - `armdrug` is the log odds ratio. Exponentiated, it says the odds of
   being at or above any given cutoff are 0.49 times as high on the drug
   (equivalently, 2.1 times as high for being at or below it).
@@ -283,17 +383,159 @@ summary(fit)
   `armdrug` is negative, which is good news because lower HbA1c is
   better. For an outcome where higher is better, a positive coefficient
   is good news.
-- `Converged: TRUE` is what you want to see. If
+- For [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md),
+  `Converged: TRUE` is what you want to see. If
   [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) warns
   that it did not converge, do not use the results until you have read
   [what to do about
   it](https://scjohannes.github.io/cppo/articles/planning-and-reporting.html#when-something-looks-wrong).
 
+## Setting priors
+
+By default,
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) uses
+weakly informative priors designed to keep inference stable without
+imposing strong assumptions on the treatment effect. Inspect the
+defaults with
+[`bcppo_priors()`](https://scjohannes.github.io/cppo/reference/bcppo_priors.md):
+
+``` r
+
+bcppo_priors()
+#> bcppo prior specification:
+#>   Centered intercept : Normal(0, 5)
+#>   Parametric slopes  : Normal(0, 2.5) [autoscaled]
+#>   Baseline eta       : Normal(log(8/J), 2.5)
+#>   1D smooth SD (tau) : Half-Student-t(df = 3)(0, 1.5)
+#>   Random effect SD   : Half-Student-t(df = 3)(0, 1)
+#>   Non-PO SD (tau)    : Half-Normal(0, 1)
+```
+
+A few practical points make it easy to customize priors when you need
+to:
+
+- **Covariate units are handled automatically (`autoscale = TRUE`).**
+  The default slope SD (`beta_sd = 2.5`) is divided by the sample
+  standard deviation of each continuous covariate (such as `baseline`),
+  while binary `0/1` indicators (such as `armdrug`) stay unscaled on the
+  log-odds scale. Rescaling a continuous covariate from mg/dL to mmol/L
+  does not change the prior.
+- **Override individual coefficients with `beta_prior`.** Entries in
+  `beta_prior` are always on the original log-odds scale (never
+  autoscaled). Pass a single positive SD for a sceptical zero-centered
+  prior, or `c(mean, sd)` inside a named list for an informative prior
+  centered away from zero.
+- **Adjust curve and flexibility scales with `eta_sd` and `npo_sd`.**
+  Tightening `eta_sd` (default `2.5`) regularizes the monotone baseline
+  spline when data are sparse or heavily censored; tightening `npo_sd`
+  (default `1.0`) pulls a `non_po` model closer to proportional odds
+  (see [When the effect differs across
+  cutoffs](https://scjohannes.github.io/cppo/articles/varying-odds-ratios.md)).
+
+For example, suppose a protocol specifies a sceptical prior on the
+treatment log odds ratio — `Normal(0, 0.35)`, which puts 95% prior
+probability on odds ratios between about 0.5 and 2.0 — together with a
+slightly tighter baseline prior (`eta_sd = 1.5`):
+
+``` r
+
+sceptical_priors <- bcppo_priors(
+  beta_prior = c(armdrug = 0.35),
+  eta_sd = 1.5
+)
+sceptical_priors
+#> bcppo prior specification:
+#>   Centered intercept : Normal(0, 5)
+#>   Parametric slopes  : Normal(0, 2.5) [autoscaled]
+#>   Slope overrides    : armdrug ~ Normal(0, 0.35)
+#>   Baseline eta       : Normal(log(8/J), 1.5)
+#>   1D smooth SD (tau) : Half-Student-t(df = 3)(0, 1.5)
+#>   Random effect SD   : Half-Student-t(df = 3)(0, 1)
+#>   Non-PO SD (tau)    : Half-Normal(0, 1)
+
+fit_sceptical <- bcppo(
+  hba1c ~ arm + baseline,
+  data = diabetes_trial,
+  cutoff = 7,
+  priors = sceptical_priors,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 3
+)
+
+avg_comparisons(fit_sceptical, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.117 0.0613  0.172
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+To center an informative prior away from zero — for instance
+`Normal(-0.5, 0.3)`, reflecting prior evidence of an odds ratio around
+1.65 for reaching target — pass a named list entry
+`list(armdrug = c(-0.5, 0.3))`:
+
+``` r
+
+fit_informative <- bcppo(
+  hba1c ~ arm + baseline,
+  data = diabetes_trial,
+  cutoff = 7,
+  priors = bcppo_priors(beta_prior = list(armdrug = c(-0.5, 0.3))),
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 4
+)
+
+avg_comparisons(fit_informative, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.131 0.0755  0.183
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+Always check sampler health on a
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) fit
+with
+[`bcppo_diagnostics()`](https://scjohannes.github.io/cppo/reference/bcppo_diagnostics.md):
+
+``` r
+
+bcppo_diagnostics(fit_b)
+#> bcppo MCMC Diagnostics
+#>   Chains: 4 | Warmup: 500 | Sampling: 500 (2000 total draws)
+#>   Divergences:   0 (per chain: 0, 0, 0, 0)
+#>   Max treedepth: 0 hits at depth 10
+#>   E-BFMI:        min = 0.805 (per chain: 0.805, 1.015, 0.822, 0.953)
+#>   Max R-hat:     1.008 | Min ESS bulk: 792.2 | Min ESS tail: 654.2
+#>   Step size:     0.157, 0.152, 0.189, 0.161 | Metric: diag_e
+#>   Wall time:     1.22s (warmup max 0.65s, sampling max 0.58s)
+```
+
+Look for `0` divergent transitions, `0` max treedepth hits, E-BFMI above
+`0.3`, max `R-hat` at or below `1.01`, and healthy bulk and tail
+effective sample sizes. If divergences occur, refitting with
+`adapt_delta = 0.95` usually resolves them. For the full mathematical
+specification of the priors, QR/spectral parameterization, and NUTS
+implementation, see [Bayesian model and
+sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md)
+([`vignette("bayesian-model")`](https://scjohannes.github.io/cppo/articles/bayesian-model.md)).
+
 ## Ask other questions of the same model
 
 The model describes the whole distribution, so you can ask for other
 summaries without fitting anything new. For example, mean HbA1c in each
-arm:
+arm from both
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md):
 
 ``` r
 
@@ -306,12 +548,68 @@ avg_predictions(fit, variables = "arm", type = "mean")
 #> Type: mean
 ```
 
-Some other common requests:
+``` r
+
+avg_predictions(fit_b, variables = "arm", type = "mean")
+#> 
+#>      arm Estimate 2.5 % 97.5 %
+#>  control     7.80  7.69   7.93
+#>  drug        7.45  7.34   7.55
+#> 
+#> Type: mean
+```
+
+Risk ratios and marginal odds ratios work the same way for both models:
 
 ``` r
 
-# Risk ratio
+# Risk ratio (frequentist)
 avg_comparisons(fit, variables = "arm", comparison = "lnratioavg", transform = exp)
+#> 
+#>  Estimate Pr(>|z|)    S 2.5 % 97.5 %
+#>      1.62   <0.001 17.3  1.31   1.99
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: ln(mean(drug) / mean(control))
+
+# Marginal odds ratio (frequentist)
+avg_comparisons(fit, variables = "arm", comparison = "lnoravg", transform = exp)
+#> 
+#>  Estimate Pr(>|z|)    S 2.5 % 97.5 %
+#>      1.97   <0.001 17.8  1.48   2.64
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: ln(odds(drug) / odds(control))
+```
+
+``` r
+
+# Risk ratio (Bayesian)
+avg_comparisons(fit_b, variables = "arm", comparison = "lnratioavg", transform = exp)
+#> 
+#>  Estimate 2.5 % 97.5 %
+#>       1.6   1.3   2.03
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: ln(mean(drug) / mean(control))
+
+# Marginal odds ratio (Bayesian)
+avg_comparisons(fit_b, variables = "arm", comparison = "lnoravg", transform = exp)
+#> 
+#>  Estimate 2.5 % 97.5 %
+#>      1.96  1.45   2.68
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: ln(odds(drug) / odds(control))
+```
+
+Some other common requests:
+
+``` r
 
 # Difference in means, and in medians at a given baseline
 avg_comparisons(fit, variables = "arm", type = "mean")
@@ -340,6 +638,22 @@ suppressWarnings(
 #> Comparison: drug - control
 ```
 
+``` r
+
+suppressWarnings(
+  avg_comparisons(fit_b, variables = "arm", cutoff = c(6.5, 7, 8))
+)
+#> 
+#>  Group Estimate  2.5 % 97.5 %
+#>  y=6.5   0.0503 0.0271 0.0772
+#>  y=7.0   0.1386 0.0779 0.1986
+#>  y=8.0   0.1266 0.0706 0.1869
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
 ([`suppressWarnings()`](https://rdrr.io/r/base/warning.html) silences a
 note that `marginaleffects` does not recognize the `cutoff` argument. It
 is passed on to `cppo` correctly.)
@@ -357,9 +671,13 @@ across.
 > model for continuous HbA1c, adjusted for baseline HbA1c and averaged
 > over the trial population.
 
+For a Bayesian
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) fit,
+report the posterior estimate and 95% credible interval in the same way.
 [Planning and
 reporting](https://scjohannes.github.io/cppo/articles/planning-and-reporting.md)
-has template text for protocols and methods sections.
+has template text for both frequentist and Bayesian protocols and
+methods sections.
 
 ## When not to use cppo
 
@@ -384,4 +702,5 @@ has template text for protocols and methods sections.
 | Dropout, rescue medication or side effects count as failure | [Composite endpoints](https://scjohannes.github.io/cppo/articles/composite-endpoints.md) |
 | Several hospitals, or covariates with curved effects | [Covariates and study sites](https://scjohannes.github.io/cppo/articles/covariates-and-sites.md) |
 | You are writing the protocol or the paper | [Planning and reporting](https://scjohannes.github.io/cppo/articles/planning-and-reporting.md) |
+| You want to know the Bayesian priors and sampling details | [Bayesian model and sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md) |
 | You want to know exactly what is being estimated | [cppo for statisticians](https://scjohannes.github.io/cppo/articles/statistical-overview.md) |

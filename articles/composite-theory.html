@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -315,7 +316,11 @@ that equals
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 without the event and is worse than
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>
-with it. The model then assumes proportional odds for
+with it. Because it is a standard censored model via
+<code><a href="../reference/cens_y.html">cens_y()</a></code>, it works identically with either
+<code><a href="../reference/cppo.html">cppo()</a></code> or <code><a href="../reference/bcppo.html">bcppo()</a></code> (whereas
+<code><a href="../reference/two_part_responder.html">two_part_responder()</a></code> pairs an event model with a
+<code><a href="../reference/cppo.html">cppo()</a></code> fit). The model assumes proportional odds for
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>Y</mi><mo>*</mo></msup><annotation encoding="application/x-tex">Y^\ast</annotation></semantics></math>,
 that is, <em>one</em> odds ratio for the effect on the measurement and
 on the event together. The two-part model lets these effects differ.

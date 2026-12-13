@@ -1,9 +1,12 @@
 # Model and likelihood
 
-This article documents what
-[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) fits. It
-is written for readers who want to check, extend or reimplement the
-method. For guidance on using the package, see [cppo for
+This article documents the model shared by
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)
+(penalized likelihood and Laplace REML) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+(Bayesian Hamiltonian Monte Carlo via `stanli`). It is written for
+readers who want to check, extend or reimplement the method. For
+guidance on using the package, see [cppo for
 statisticians](https://scjohannes.github.io/cppo/articles/statistical-overview.md).
 
 ## The model
@@ -77,9 +80,13 @@ implies negative probabilities.
 Here, covariates multiply the *slopes* of $`H`$ by positive factors, so
 $`H`$ remains strictly decreasing. Every parameter value gives a valid
 distribution for every $`z`$, so no constraints are needed during
-fitting. Simulated parameter draws and finite-difference steps, as used
-by `marginaleffects`, are always valid too. The price is that the log
-odds ratio is no longer linear in a continuous $`z`$.
+optimization
+([`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)) or
+Hamiltonian Monte Carlo sampling
+([`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)).
+Posterior draws, simulated parameter draws, and finite-difference steps
+as used by `marginaleffects` are always valid too. The price is that the
+log odds ratio is no longer linear in a continuous $`z`$.
 
 [The parameterization in
 pictures](https://scjohannes.github.io/cppo/articles/parameterization.md)
@@ -218,8 +225,13 @@ help.
 
 ## Parameters
 
-`coef(fit)` returns one unconstrained vector,
-$`\theta = (\beta, \eta, d)`$:
+Both [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+parameterize the model with the same unconstrained vector
+$`\theta = (\beta, \eta, d)`$, returned by `coef(fit)` (penalized MLE
+for [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md),
+posterior summary for
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)):
 
 | Block | Names | Length |
 |:---|:---|:---|
@@ -232,11 +244,21 @@ centered and scaled before fitting, so that a given smoothing parameter
 means the same for covariates in different units. The transformation is
 stored and applied to new data.
 
-The parameters are estimated by penalized maximum likelihood, using
-Newton’s method with analytic first and second derivatives. The
-penalties, smoothing parameter selection and covariance matrices are
-described in [Penalties and
-inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md).
+The same model and likelihood are estimated in two ways:
+
+- [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)
+  maximizes the penalized log-likelihood using Newton’s method with
+  analytic first and second derivatives, selecting smoothing parameters
+  by Laplace REML. The penalties, smoothing parameter selection, and
+  covariance matrices are described in [Penalties and
+  inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.md).
+- [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+  places Gaussian and half-Student-$`t`$ or half-Normal priors on the
+  same parameter blocks and samples the full joint posterior with
+  Hamiltonian Monte Carlo (NUTS) via `stanli`. Priors, spectral
+  whitening, and sampling diagnostics are described in [Bayesian model
+  and
+  sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md).
 
 ## Predictions
 
@@ -262,7 +284,11 @@ groups, and all groups if `re_form = NA`, get zero.
 Averages over a population, risk differences and risk ratios are left to
 `marginaleffects`, which calls
 [`predict()`](https://rdrr.io/r/stats/predict.html) and applies the
-delta method with `vcov(fit)`.
+delta method with `vcov(fit)` for
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) fits, or
+propagates the posterior draws directly to produce posterior summaries
+and credible intervals for
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) fits.
 
 ## References
 

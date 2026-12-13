@@ -92,3 +92,10 @@ Formulas and algorithms, for checking or extending the method.
 
   The two factorizations behind two_part_responder(), their assumptions,
   and the comparison with logistic regression.
+
+- [Bayesian model and
+  sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md):
+
+  The full generative specification of bcppo(), sampling geometry and
+  stanli optimizations, prior customization with bcppo_priors(), and
+  worked examples with posterior draws and PSIS-LOO.

@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -287,7 +288,15 @@ html[data-bs-theme="dark"] .cppo-viz {
 }
 </style>
 <p>This article continues <a href="model-and-likelihood.html">Model and
-likelihood</a> and uses its notation. The parameters
+likelihood</a> and uses its notation. The exact same penalty matrices
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>S</mi><mi>m</mi></msub><annotation encoding="application/x-tex">S_m</annotation></semantics></math>
+serve both estimation engines in <code>cppo</code>: in
+<code><a href="../reference/cppo.html">cppo()</a></code>, they define the penalized log-likelihood maximized
+under Laplace REML (covered below); in <code><a href="../reference/bcppo.html">bcppo()</a></code>, they define
+the Gaussian prior precision matrices
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>λ</mi><mi>m</mi></msub><msub><mi>S</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">\lambda_m S_m</annotation></semantics></math>
+for Hamiltonian Monte Carlo sampling (covered in <a href="bayesian-model.html">Bayesian model and sampling</a>).</p>
+<p>In <code><a href="../reference/cppo.html">cppo()</a></code>, the parameters
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>β</mi><mo>,</mo><mi>η</mi><mo>,</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\theta = (\beta, \eta, d)</annotation></semantics></math>
 maximize a penalized log-likelihood,</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ℓ</mi><mi>p</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>θ</mi><mo>,</mo><mi>λ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>ℓ</mi><mo stretchy="false" form="prefix">(</mo><mi>θ</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><munder><mo>∑</mo><mi>m</mi></munder><msub><mi>λ</mi><mi>m</mi></msub><mspace width="0.167em"></mspace><msup><mi>θ</mi><mi>⊤</mi></msup><msub><mi>S</mi><mi>m</mi></msub><mspace width="0.167em"></mspace><mi>θ</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">
@@ -713,6 +722,19 @@ that differ between the arms by a factor of 2.3 are only one prior
 standard deviation from proportional odds. That is a weak prior. With
 <code>non_po_sp = 50</code>, one standard deviation is a difference of
 about 18%.</p>
+<p>In <code><a href="../reference/bcppo.html">bcppo()</a></code>, this correspondence is explicit:
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>∣</mo><mi>τ</mi><mo>∼</mo><mi>N</mi><mo stretchy="false" form="prefix">(</mo><mn>0</mn><mo>,</mo><msup><mi>τ</mi><mn>2</mn></msup><msubsup><mi>S</mi><mi>y</mi><mrow><mi>−</mi><mn>1</mn></mrow></msubsup><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">d \mid \tau \sim N(0, \tau^2 S_y^{-1})</annotation></semantics></math>
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>1</mn><mi>/</mi><msup><mi>τ</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\lambda = 1/\tau^2</annotation></semantics></math>.
+Fixing <code>non_po_sp</code> sets
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><msup><mtext mathvariant="normal">non_po_sp</mtext><mrow><mi>−</mi><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\tau = \text{non\_po\_sp}^{-1/2}</annotation></semantics></math>
+identically to <code><a href="../reference/cppo.html">cppo()</a></code>, while leaving it unset places a
+prior on
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>
+and samples it jointly with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>θ</mi><annotation encoding="application/x-tex">\theta</annotation></semantics></math>
+via HMC (see <a href="bayesian-model.html">Bayesian model and
+sampling</a>).</p>
 </div>
 <div class="section level3">
 <h3 id="smooth-terms-in-non_po">Smooth terms in <code>non_po</code><a class="anchor" aria-label="anchor" href="#smooth-terms-in-non_po"></a>
@@ -730,7 +752,8 @@ coefficients are penalized in both directions:</p>
 <p>where
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>S</mi><mi>x</mi></msub><annotation encoding="application/x-tex">S_x</annotation></semantics></math>
 is the penalty of the age spline. The two smoothing parameters are
-estimated separately, because there is no reason for the surface to be
+estimated separately (or given separate scale priors in
+<code><a href="../reference/bcppo.html">bcppo()</a></code>), because there is no reason for the surface to be
 equally smooth along age and along the outcome.</p>
 <div class="cppo-viz" id="viz-act3">
   <div class="cppo-viz-title">Three ways for age to enter the model</div>
@@ -1083,7 +1106,15 @@ not:</p>
 <span><span class="co">#&gt; hba1c    lambda = 1e+08     edf of the departure = 0.00</span></span>
 <span><span class="co">#&gt; glucose  lambda = 13.9      edf of the departure = 2.68</span></span></code></pre></div>
 <p>If proportional odds holds, expect this in more than half of all
-samples, as for other variance components whose true value is zero.</p>
+samples, as for other variance components whose true value is zero. By
+contrast, <code><a href="../reference/bcppo.html">bcppo()</a></code> does not fix
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>
+at a single point estimate; it places a continuous prior on
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mi>m</mi></msub><mo>=</mo><msubsup><mi>λ</mi><mi>m</mi><mrow><mi>−</mi><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msubsup></mrow><annotation encoding="application/x-tex">\tau_m = \lambda_m^{-1/2}</annotation></semantics></math>
+and integrates over it jointly with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>θ</mi><annotation encoding="application/x-tex">\theta</annotation></semantics></math>,
+so uncertainty about the departure scale is carried into the posterior
+(see <a href="bayesian-model.html">Bayesian model and sampling</a>).</p>
 </div>
 <div class="section level2">
 <h2 id="effective-degrees-of-freedom-and-aic">Effective degrees of freedom and AIC<a class="anchor" aria-label="anchor" href="#effective-degrees-of-freedom-and-aic"></a>
@@ -1111,13 +1142,19 @@ comparable between models for the same data. Changing
 <div class="section level2">
 <h2 id="covariance-matrices">Covariance matrices<a class="anchor" aria-label="anchor" href="#covariance-matrices"></a>
 </h2>
-<p><code>vcov(fit, type = )</code> offers the following. In
-<code>marginaleffects</code>, the <code>vcov</code> argument accepts
-<code>"model"</code>, <code>"HC0"</code>, <code>"HC1"</code> and a
-cluster formula. The type <code>"unconditional"</code> is already the
-default there when a smoothing parameter was estimated. Do not ask for
-it by name: <code>marginaleffects</code> uses the word for something
-else and stops with an error.</p>
+<p>For frequentist <code><a href="../reference/cppo.html">cppo()</a></code> fits,
+<code>vcov(fit, type = )</code> offers the following (for
+<code><a href="../reference/bcppo.html">bcppo()</a></code> fits, <code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code> returns the posterior
+sample covariance of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>θ</mi><annotation encoding="application/x-tex">\theta</annotation></semantics></math>
+and <code>marginaleffects</code> propagates posterior draws directly
+without a Wald approximation). In <code>marginaleffects</code>, the
+<code>vcov</code> argument accepts <code>"model"</code>,
+<code>"HC0"</code>, <code>"HC1"</code> and a cluster formula. The type
+<code>"unconditional"</code> is already the default there when a
+smoothing parameter was estimated. Do not ask for it by name:
+<code>marginaleffects</code> uses the word for something else and stops
+with an error.</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -1253,15 +1290,26 @@ The reported standard deviation is
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mover><mi>λ</mi><mo accent="true">̂</mo></mover><mrow><mi>−</mi><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup><annotation encoding="application/x-tex">\hat\lambda^{-1/2}</annotation></semantics></math>,
 and <code><a href="../reference/cppo_ranef.html">cppo_ranef()</a></code> returns the modes
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mi>u</mi><mo accent="true">̂</mo></mover><mi>g</mi></msub><annotation encoding="application/x-tex">\hat u_g</annotation></semantics></math>.</p>
-<p>The marginal likelihood is computed by a Laplace approximation, as
-<code>lme4::glmer()</code> does by default. This works well when groups
-are reasonably large. With two or three observations per group, variance
-estimates can be too small. The solver uses dense matrices, so fitting
-becomes slow beyond a few hundred groups.</p>
+<p>In <code><a href="../reference/cppo.html">cppo()</a></code>, the marginal likelihood is computed by a
+Laplace approximation, as <code>lme4::glmer()</code> does by default.
+This works well when groups are reasonably large. With two or three
+observations per group, variance estimates can be too small. The solver
+uses dense matrices, so fitting becomes slow beyond a few hundred
+groups. For small cluster sizes or full uncertainty over
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>τ</mi><mtext mathvariant="normal">re</mtext></msub><annotation encoding="application/x-tex">\tau_{\text{re}}</annotation></semantics></math>,
+<code><a href="../reference/bcppo.html">bcppo()</a></code> samples
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>u</mi><mi>g</mi></msub><annotation encoding="application/x-tex">u_g</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>τ</mi><mtext mathvariant="normal">re</mtext></msub><annotation encoding="application/x-tex">\tau_{\text{re}}</annotation></semantics></math>
+jointly via HMC using a non-centered parameterization, without a Laplace
+approximation.</p>
 </div>
 <div class="section level2">
 <h2 id="numerical-notes">Numerical notes<a class="anchor" aria-label="anchor" href="#numerical-notes"></a>
 </h2>
+<p>The notes below apply to <code><a href="../reference/cppo.html">cppo()</a></code>’s Newton/REML solver;
+for <code><a href="../reference/bcppo.html">bcppo()</a></code>’s HMC sampler and
+<code><a href="../reference/bcppo_diagnostics.html">bcppo_diagnostics()</a></code>, see <a href="bayesian-model.html">Bayesian model and sampling</a>.</p>
 <ul>
 <li>
 <code>fit$converged</code> is <code>TRUE</code> if the Newton

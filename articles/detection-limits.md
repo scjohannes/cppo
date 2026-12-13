@@ -67,7 +67,9 @@ head(trial[c("uacr", "lower", "upper")], 12)
 
 Wrap the two columns in
 [`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md) and
-use them as the outcome. Everything else stays the same:
+use them as the outcome. Everything else stays the same, in both
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md):
 
 ``` r
 
@@ -83,9 +85,59 @@ avg_comparisons(fit, variables = "arm")
 #> Comparison: drug - control
 ```
 
+``` r
+
+fit_b <- bcppo(
+  cens_y(lower, upper) ~ arm + baseline,
+  data = trial,
+  cutoff = 30,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 20
+)
+
+avg_comparisons(fit_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>    0.0885 0.0239  0.156
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+Both models use the exact same censoring likelihood and produce closely
+matching estimates and intervals. Arm-specific response rates follow
+with
+[`avg_predictions()`](https://rdrr.io/pkg/marginaleffects/man/predictions.html):
+
+``` r
+
+avg_predictions(fit, variables = "arm")
+#> 
+#>      arm Estimate Std. Error    z Pr(>|z|)     S 2.5 % 97.5 %
+#>  control    0.605     0.0267 22.7   <0.001 375.4 0.553  0.657
+#>  drug       0.695     0.0247 28.2   <0.001 577.7 0.647  0.743
+#> 
+#> Type: response
+```
+
+``` r
+
+avg_predictions(fit_b, variables = "arm")
+#> 
+#>      arm Estimate 2.5 % 97.5 %
+#>  control    0.604 0.554  0.654
+#>  drug       0.695 0.644  0.739
+#> 
+#> Type: response
+```
+
 UACR is strongly skewed, yet we did not take logarithms. There is no
-need. `cppo` works out the shape of the distribution by itself, and the
-response rates would be practically the same on the log scale.
+need. `cppo` and `bcppo` work out the shape of the distribution by
+themselves, and the response rates would be practically the same on the
+log scale.
 
 ## Why not just plug in a number?
 
@@ -148,6 +200,16 @@ predict(fit, newdata = patient, type = "quantile", probs = c(0.05, 0.5))
 #> [2,]    NA 16.69
 ```
 
+``` r
+
+predict(fit_b, newdata = patient, type = "quantile", probs = c(0.05, 0.5))
+#>   rowid prob Estimate Est.Error  Q2.5 Q97.5
+#> 1     1 0.05       NA        NA    NA    NA
+#> 2     2 0.05       NA        NA    NA    NA
+#> 3     1 0.50    21.91     1.725 18.75 25.27
+#> 4     2 0.50    16.78     1.241 14.64 19.57
+```
+
 - **Means** count everyone beyond a limit as being *at* the limit. The
   result is the mean of a UACR that is capped at 5 and 300. Say so if
   you report it, or prefer the median.
@@ -173,9 +235,154 @@ rd(cppo(hba1c ~ arm + baseline, data = trial, cutoff = 7))
 #> 1   0.227 0.3668     0.1399 0.03015
 ```
 
-The second result uses the exact values. Very little is lost by having
-only the bands, as long as the target is one of the band limits. You can
-mix exact values, ranges and detection limits freely in the same column.
+The Bayesian model handles interval-censored bands directly as well
+(here tightening `eta_sd = 1.5` keeps the baseline spline well-behaved
+across the coarse intervals, as explained under [Setting priors under
+censoring](#setting-priors-under-censoring)):
+
+``` r
+
+fit_bands_b <- bcppo(
+  cens_y(band_lower, band_upper) ~ arm + baseline,
+  data = trial,
+  cutoff = 7,
+  priors = bcppo_priors(eta_sd = 1.5),
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 21
+)
+
+avg_comparisons(fit_bands_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.146 0.0929  0.206
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+The second frequentist result uses the exact values. Very little is lost
+by having only the bands, as long as the target is one of the band
+limits. You can mix exact values, ranges and detection limits freely in
+the same column.
+
+## Tail censoring with window
+
+You can also apply censoring on purpose with `window = c(lower, upper)`,
+keeping exact values inside the window and treating values outside it as
+left- or right-censored. This combines cleanly with
+[`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md) in
+both [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md):
+
+``` r
+
+fit_win <- cppo(
+  cens_y(lower, upper) ~ arm + baseline,
+  data = trial,
+  cutoff = 30,
+  window = c(10, 100)
+)
+
+avg_comparisons(fit_win, variables = "arm")
+#> 
+#>  Estimate Std. Error    z Pr(>|z|)   S  2.5 % 97.5 %
+#>    0.0929     0.0341 2.73  0.00636 7.3 0.0262   0.16
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+``` r
+
+fit_win_b <- bcppo(
+  cens_y(lower, upper) ~ arm + baseline,
+  data = trial,
+  cutoff = 30,
+  window = c(10, 100),
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 22
+)
+
+avg_comparisons(fit_win_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.093 0.0277  0.154
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+## Setting priors under censoring
+
+When many observations are censored — whether by wide detection limits,
+coarse bands, or a narrow `window` — the data contain less information
+about the tails of the distribution. Two
+[`bcppo_priors()`](https://scjohannes.github.io/cppo/reference/bcppo_priors.md)
+arguments are especially useful in this setting:
+
+- **`eta_sd`** (default `2.5`): controls the prior spread on the
+  baseline I-spline log-slopes $`\eta`$. Lowering `eta_sd` (for example
+  to `1.5`) gently regularizes spline basis weights in sparsely observed
+  regions, preventing tail drift and improving MCMC mixing without
+  constraining the curve where data are dense.
+- **`beta_prior`**: places an explicit log-odds prior on specific
+  regression coefficients (never autoscaled). When heavy censoring
+  reduces effective sample size, a weakly informative or sceptical prior
+  on `armdrug` (such as `c(armdrug = 0.5)`, i.e., `Normal(0, 0.5)` on
+  the log odds ratio) stabilizes the treatment estimate.
+
+Compare the windowed UACR fit with default priors against one with
+tighter baseline and treatment priors:
+
+``` r
+
+fit_win_prior <- bcppo(
+  cens_y(lower, upper) ~ arm + baseline,
+  data = trial,
+  cutoff = 30,
+  window = c(10, 100),
+  priors = bcppo_priors(
+    eta_sd = 1.5,
+    beta_prior = c(armdrug = 0.5)
+  ),
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 23
+)
+
+avg_comparisons(fit_win_prior, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.085 0.0239  0.147
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+bcppo_diagnostics(fit_win_prior)
+#> bcppo MCMC Diagnostics
+#>   Chains: 4 | Warmup: 500 | Sampling: 500 (2000 total draws)
+#>   Divergences:   0 (per chain: 0, 0, 0, 0)
+#>   Max treedepth: 0 hits at depth 10
+#>   E-BFMI:        min = 0.955 (per chain: 1.112, 0.955, 1.119, 1.037)
+#>   Max R-hat:     1.007 | Min ESS bulk: 1357.3 | Min ESS tail: 1040.6
+#>   Step size:     0.336, 0.259, 0.323, 0.373 | Metric: diag_e
+#>   Wall time:     0.59s (warmup max 0.31s, sampling max 0.28s)
+```
+
+With heavy tail censoring, the tighter prior pulls the risk difference
+modestly toward zero, narrows the credible interval, and samples cleanly
+with zero divergences. For the full prior and likelihood formulation
+under censoring, see [Bayesian model and
+sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md)
+([`vignette("bayesian-model")`](https://scjohannes.github.io/cppo/articles/bayesian-model.md)).
 
 ## Rounded values
 
@@ -243,7 +450,8 @@ range. Age in completed years, for example, runs from `age` to
 [`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md) is
 for outcomes about which you know *something*. A patient who never came
 back is missing.
-[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) drops
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) drop
 patients with missing values without a message, as
 [`glm()`](https://rdrr.io/r/stats/glm.html) does. Compare `nobs(fit)`
 with the number of patients you randomized, and plan for missing data as
@@ -271,4 +479,6 @@ was doing badly* does not.
   applies the same idea on purpose: it treats values far from the target
   as censored.
 - The likelihood for each type of result is given in [Model and
-  likelihood](https://scjohannes.github.io/cppo/articles/model-and-likelihood.md).
+  likelihood](https://scjohannes.github.io/cppo/articles/model-and-likelihood.md),
+  and the matching Bayesian formulation is in [Bayesian model and
+  sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md).

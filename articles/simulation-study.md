@@ -102,7 +102,8 @@ everywhere.](simulation-study_files/figure-html/scenarios-1.png)
 - **F. No effect at all.** The sharp null hypothesis holds for the whole
   outcome.
 
-The methods:
+The methods (all fitted with [`glm()`](https://rdrr.io/r/stats/glm.html)
+and [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)):
 
 - **Logistic regression** on reaching the target, standardized with
   [`avg_comparisons()`](https://rdrr.io/pkg/marginaleffects/man/comparisons.html).
@@ -435,6 +436,14 @@ the default model this happened in 0.0% of fits.
 - The six scenarios were chosen to show strengths and weaknesses. In
   practice, some are more likely than others. There will be others in
   which the fixed penalty does worse than here.
+- Only frequentist
+  [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) fits
+  were evaluated across the thousands of simulated trials; Bayesian
+  [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) fits
+  share the same likelihood and departure penalty structure while
+  integrating over the smoothing scale rather than fixing it at the REML
+  mode (see [Bayesian model and
+  sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md)).
 - The authors of the package ran the study. The code is in
   [`data-raw/simulation-study.R`](https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-study.R),
   and the curves in the interactive figure come from

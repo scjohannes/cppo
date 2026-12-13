@@ -1,10 +1,13 @@
 # Architecture
 
 For people who work on the code: the public interface, the parameter
-layout shared by R and C++, and the solver. User documentation is in
-`vignettes/`. The mathematics is explained at more length in
-`vignettes/parameterization.Rmd`, `vignettes/model-and-likelihood.Rmd`,
-`vignettes/penalties-and-inference.Rmd`,
+layout shared by R, C++, and Stan, and both estimation engines
+([`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)). User
+documentation is in `vignettes/`. The mathematics is explained at more
+length in `vignettes/parameterization.Rmd`,
+`vignettes/model-and-likelihood.Rmd`,
+`vignettes/penalties-and-inference.Rmd`, `vignettes/bayesian-model.Rmd`,
 `vignettes/intercurrent-events.Rmd` and
 `vignettes/composite-theory.Rmd`. If this file and the code disagree,
 the code is right and this file needs fixing.
@@ -42,6 +45,49 @@ cppo_control(
   sp_min = 1e-4,
   n_threads = 1L
 )
+
+bcppo(
+  formula,
+  data = NULL,
+  non_po = NULL,
+  cutoff = NULL,
+  window = NULL,
+  df = 8L,
+  knots = NULL,
+  non_po_sp = NULL,
+  weights = NULL,
+  subset = NULL,
+  na.action = stats::na.omit,
+  penalty_ratio = 1.0,
+  priors = bcppo_priors(),
+  chains = 4L,
+  parallel_chains = NULL,
+  iter_warmup = 1000L,
+  iter_sampling = 1000L,
+  adapt_delta = 0.9,
+  max_treedepth = 10L,
+  init = c("cppo", "neutral"),
+  seed = NULL,
+  refresh = 0L,
+  ...
+)
+
+bcppo_priors(
+  intercept_sd = 5.0,
+  intercept_mean = 0.0,
+  beta_sd = 2.5,
+  beta_mean = 0.0,
+  beta_prior = NULL,
+  eta_mean = NULL,
+  eta_sd = 2.5,
+  smooth_sd = 1.5,
+  smooth_df = 3.0,
+  re_sd = 1.0,
+  re_df = 3.0,
+  npo_sd = 1.0,
+  npo_df = Inf,
+  autoscale = TRUE
+)
 ```
 
 ### Censoring & Intercurrent Events
@@ -49,9 +95,10 @@ cppo_control(
 - `cens_y(lower, upper = lower)`: creates `"cppo_cens"` response vectors
   supporting exact, left-censored (`lower = -Inf`), right-censored
   (`upper = Inf`), interval-censored (`lower < upper`), and missing
-  (`NA`) observations.
-  [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) also
-  natively parses numeric vectors,
+  (`NA`) observations. Both
+  [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) and
+  [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+  natively parse numeric vectors,
   [`survival::Surv`](https://rdrr.io/pkg/survival/man/Surv.html)
   (`"right"`, `"left"`, `"interval"`, `"interval2"`), and
   [`rms::Ocens`](https://rdrr.io/pkg/rms/man/Ocens.html) without hard
@@ -65,18 +112,35 @@ cppo_control(
   downstream
   [`marginaleffects::avg_comparisons()`](https://rdrr.io/pkg/marginaleffects/man/comparisons.html).
 
-### Standard S3 & Ecosystem Contract (`marginaleffects` / `insight`)
+### Standard S3 & Ecosystem Contract (`marginaleffects` / `insight` / `posterior`)
 
-- `coef.cppo(object, ...)`: returns the named unconstrained parameter
-  vector $`\theta \in \mathbb{R}^P`$. Operating on unconstrained
-  $`\theta`$ structurally guarantees that finite-difference Jacobians
-  and simulation draws
-  (`marginaleffects::inferences(method = "simulation")`) can never
-  produce crossing CDFs.
-- `set_coef.cppo(object, coefs, ...)`: updates `object$coefficients`
+- `coef.cppo(object, ...)` /
+  `coef.bcppo(object, summary = c("mean", "median"), ...)`: returns the
+  named unconstrained parameter vector $`\theta \in \mathbb{R}^P`$.
+  Operating on unconstrained $`\theta`$ structurally guarantees that
+  finite-difference Jacobians, simulation draws, and HMC posterior draws
+  can never produce crossing CDFs.
+- `set_coef.cppo(object, coefs, ...)` /
+  `set_coef.bcppo(object, coefs, ...)`: updates `object$coefficients`
   without refitting; registered cleanly for `marginaleffects` while
-  keeping `marginaleffects` and `insight` strictly in `Suggests`.
-- `vcov.cppo(object, type = NULL, cluster = NULL, cadjust = NULL, fix = TRUE, ...)`:
+  keeping `marginaleffects`, `insight`, `posterior`, `loo`, and `stanli`
+  strictly in `Suggests`.
+- `vcov.cppo(object, type = NULL, cluster = NULL, cadjust = NULL, fix = TRUE, ...)`
+  / `vcov.bcppo(object, ...)`:
+  - For `bcppo`, [`vcov()`](https://rdrr.io/r/stats/vcov.html) returns
+    the posterior sample covariance matrix of $`\theta`$,
+    [`confint()`](https://rdrr.io/r/stats/confint.html) returns
+    posterior quantile credible intervals,
+    [`bcppo_diagnostics()`](https://scjohannes.github.io/cppo/reference/bcppo_diagnostics.md)
+    reports MCMC convergence diagnostics (divergences, max treedepth,
+    E-BFMI, split-$`\hat{R}`$, bulk/tail ESS),
+    [`bcppo_log_lik()`](https://scjohannes.github.io/cppo/reference/bcppo_log_lik.md)
+    evaluates the $`S \times n`$ pointwise log-likelihood matrix for
+    [`loo::loo()`](https://mc-stan.org/loo/reference/loo.html), and
+    `posterior::as_draws_*()` extracts draws natively.
+    [`marginaleffects::avg_comparisons()`](https://rdrr.io/pkg/marginaleffects/man/comparisons.html)
+    / `avg_predictions()` propagate the full posterior draw matrix
+    directly to return posterior summaries and credible intervals.
   - Default `type`: `"unconditional"` (Wood 2016) when any smoothing
     parameter is estimated by REML and `cluster` is `NULL`; `"model"`
     when all smoothing parameters are fixed / strict PO and `cluster` is
@@ -205,9 +269,9 @@ and `marginaleffects`.
       $`S_{\text{raw}} = I_J + \text{penalty\_ratio} \cdot D_1^\top D_1`$.
 3.  **2D Tensor-Product Non-PO Smooths in `non_po`**
     (e.g. `non_po = ~ s(x0, k = 6)`):
-    - Included in v1. The sum-to-zero 1D smooth basis for `x0`
-      contributes $`K`$ columns to $`Z`$ (with covariate roughness
-      penalty $`S_x`$ of size $`K \times K`$).
+    - The sum-to-zero 1D smooth basis for `x0` contributes $`K`$ columns
+      to $`Z`$ (with covariate roughness penalty $`S_x`$ of size
+      $`K \times K`$).
     - The corresponding contiguous $`K \cdot J`$ slice of $`d`$
       (`d[k * J + j]`, $`k = 0 \dots K-1`$, $`j = 0 \dots J-1`$) is
       governed by **two anisotropic Kronecker penalties acting on the
@@ -217,12 +281,19 @@ and `marginaleffects`.
       - Covariate-direction penalty: $`S^{(x)} = S_x \otimes I_J`$ with
         smoothing parameter $`\lambda_x = e^{\rho_x}`$.
     - Combined block penalty:
-      $`S_B(\rho_y, \rho_x) = e^{\rho_y} (I_K \otimes S_y) + e^{\rho_x} (S_x \otimes I_J)`$.
+      $`S_B(\rho_y, \rho_x) = e^{\rho_y} (I_K \otimes S_y) + e^{\rho_x} (S_x \otimes I_J)`$
+      (simultaneously diagonalized in
+      [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+      for non-centered HMC sampling).
 4.  **Gaussian Random Intercepts in Main `formula`**
     (e.g. `y ~ trt + (1 | site)` or `y ~ trt + re(site)`):
-    - Included in v1 via exact Laplace-REML equivalence (Wood 2011;
-      `mgcv::s(g, bs = "re")`; first-order Laplace counterpart to
-      `rms::orm(..., cluster(g))`).
+    - Supported in both
+      [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)
+      (via Laplace-REML equivalence; Wood 2011; `mgcv::s(g, bs = "re")`)
+      and
+      [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+      (joint non-centered HMC sampling of $`u_g`$ and
+      $`\tau_{\text{re}}`$).
     - Supports both `lme4`-style `(1 | g)` (expanding nested `(1 | a/b)`
       to `(1 | a) + (1 | a:b)`, rejecting random slopes `(x | g)`) and
       `re(g, sp = NULL)` parsed from the formula AST without exporting
@@ -317,9 +388,11 @@ $`a'_i < b'_i \implies`$`3` (interval)
 
 ------------------------------------------------------------------------
 
-## 4. Solver (C++20, `cpp11`)
+## 4. Estimation Engines
 
-### Registered Entrypoints (`[[cpp11::register]]`)
+### Frequentist Solver (`cppo()`, C++20 via `cpp11`)
+
+#### Registered Entrypoints (`[[cpp11::register]]`)
 
 1.  `cppo_eval_cpp(theta, X_lp, Z, It_a, M_a, It_b, obs_type, weights, S_list, S_starts, S_dims, lambdas)`
     Returns `list(nll, loglik, grad, hess, score_mat)` for direct
@@ -328,7 +401,7 @@ $`a'_i < b'_i \implies`$`3` (interval)
     Returns
     `list(theta, loglik, nll_pen, grad_norm, hess_pen, vcov_model, vcov_uncond, score_mat, lambdas, edf, edf_per_term, reml, converged, iter, reml_iter)`.
 
-### Numerical design
+#### Numerical design
 
 - **Exact Analytic Derivatives**: Exact gradient and Hessian for all 5
   `obs_type`s, including second derivatives of
@@ -358,6 +431,27 @@ $`a'_i < b'_i \implies`$`3` (interval)
   objects GC-rooted into the return list while in scope, default
   `n_threads = 1L`, zero warnings under `-Wall -pedantic`.
 
+### Bayesian Sampler (`bcppo()`, Stan HMC/NUTS via `stanli`)
+
+- Compiles and caches `inst/stan/bcppo.stan` in-process via `stanli`,
+  evaluating the exact same 5-type likelihood and unconstrained
+  $`\theta = (\beta_{\text{lp}}, \eta, d)`$ model as
+  [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md).
+- **Sampling geometry**: zero-branching observation block partitioning
+  (exact, left, right, interval with `log1m_exp(-delta)`), BLAS `gemv`
+  fast paths for strict PO and low-cardinality unique-$`Z`$ patterns
+  ($`U \le 32`$), centered scaled thin QR (`Q*`, `R*`) for parametric
+  covariates, unit-Jacobian centered baseline $`\eta_c`$, spectral
+  whitening for 1D smooths and parametric `non_po` blocks, simultaneous
+  diagonalization with `hypot` scales for 2D tensor `non_po` blocks,
+  non-centered random intercepts, and capped
+  [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)
+  warm-start initialization (`init = "cppo"`).
+- **Vectorized back-transformation**: draws on the whitened/QR Stan
+  coordinates are transformed back in R (`R/bcppo-priors.R`) onto the
+  exact original $`\theta`$ vector layout shared with
+  [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md).
+
 ------------------------------------------------------------------------
 
 ## 5. Files
@@ -369,11 +463,16 @@ $`a'_i < b'_i \implies`$`3` (interval)
 | `R/censoring.R` | [`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md) S3 class, `Surv`/`Ocens` parsing, window tail-censoring |
 | `R/penalty.R` | Scale-invariant non-PO ridge+diff penalties and 2D Kronecker tensor penalties |
 | `R/oracle.R` | Internal plain-R reference oracle for exact numerical parity testing |
-| `R/formula.R` | [`cppo_control()`](https://scjohannes.github.io/cppo/reference/cppo_control.md), formula AST parser (`s()` in main & `non_po`), design builders |
+| `R/formula.R` | [`cppo_control()`](https://scjohannes.github.io/cppo/reference/cppo_control.md), formula AST parser (`s()` / `(1 | g)` / `re()` in main & `non_po`), design builders |
 | `R/cppo.R` | Main [`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) fitting verb and `"cppo"` S3 constructor |
-| `R/methods.R` | S3 methods (`coef`, `set_coef`, `vcov`, `predict`, etc.) & `insight`/`marginaleffects` hooks |
+| `R/methods.R` | S3 methods for `"cppo"` (`coef`, `set_coef`, `vcov`, `predict`, `cppo_ranef`, etc.) & `insight`/`marginaleffects` hooks |
+| `R/bcppo.R` | Main [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) fitting verb, [`bcppo_diagnostics()`](https://scjohannes.github.io/cppo/reference/bcppo_diagnostics.md), [`bcppo_log_lik()`](https://scjohannes.github.io/cppo/reference/bcppo_log_lik.md), `"bcppo"` S3 constructor |
+| `R/bcppo-priors.R` | [`bcppo_priors()`](https://scjohannes.github.io/cppo/reference/bcppo_priors.md), spectral whitening, thin QR, warm-start inits, vectorized draw back-transformation |
+| `R/bcppo-stan.R` | `stanli` availability checks, in-process MIR caching, Stan data assembly & sampling wrapper |
+| `R/bcppo-methods.R` | S3 methods for `"bcppo"` (`coef`, `set_coef`, `vcov`, `confint`, `predict`, `cppo_ranef`, `posterior`, `insight`/`marginaleffects` hooks) |
 | `R/ice.R` | [`two_part_responder()`](https://scjohannes.github.io/cppo/reference/two_part_responder.md) for LTFU and dependent-AE intercurrent events |
 | `R/data.R` | Documentation of the `diabetes_trial` example data |
+| `inst/stan/bcppo.stan` | Unified Stan program for Bayesian CPPO HMC/NUTS sampling |
 | `src/cppo_solver.cpp` | C++20 analytic NLL/grad/Hessian, Newton solver, Laplace-REML, Wood covariance |
 | `src/cpp11.cpp`, `R/cpp11.R` | `cpp11` C++ registration glue |
 

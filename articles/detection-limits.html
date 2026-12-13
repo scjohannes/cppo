@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -168,7 +169,8 @@ limits:</p>
 <span><span class="co">#&gt; 11  82.4  82.4  82.4</span></span>
 <span><span class="co">#&gt; 12  15.6  15.6  15.6</span></span></code></pre></div>
 <p>Wrap the two columns in <code><a href="../reference/cens_y.html">cens_y()</a></code> and use them as the
-outcome. Everything else stays the same:</p>
+outcome. Everything else stays the same, in both <code><a href="../reference/cppo.html">cppo()</a></code> and
+<code><a href="../reference/bcppo.html">bcppo()</a></code>:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="fu"><a href="../reference/cens_y.html">cens_y</a></span><span class="op">(</span><span class="va">lower</span>, <span class="va">upper</span><span class="op">)</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, data <span class="op">=</span> <span class="va">trial</span>, cutoff <span class="op">=</span> <span class="fl">30</span><span class="op">)</span></span>
 <span></span>
@@ -180,17 +182,55 @@ outcome. Everything else stays the same:</p>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
 <span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="../reference/cens_y.html">cens_y</a></span><span class="op">(</span><span class="va">lower</span>, <span class="va">upper</span><span class="op">)</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">30</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">20</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;    0.0885 0.0239  0.156</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<p>Both models use the exact same censoring likelihood and produce
+closely matching estimates and intervals. Arm-specific response rates
+follow with <code><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions()</a></code>:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions</a></span><span class="op">(</span><span class="va">fit</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;      arm Estimate Std. Error    z Pr(&gt;|z|)     S 2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;  control    0.605     0.0267 22.7   &lt;0.001 375.4 0.553  0.657</span></span>
+<span><span class="co">#&gt;  drug       0.695     0.0247 28.2   &lt;0.001 577.7 0.647  0.743</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Type: response</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions</a></span><span class="op">(</span><span class="va">fit_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;      arm Estimate 2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;  control    0.604 0.554  0.654</span></span>
+<span><span class="co">#&gt;  drug       0.695 0.644  0.739</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Type: response</span></span></code></pre></div>
 <p>UACR is strongly skewed, yet we did not take logarithms. There is no
-need. <code>cppo</code> works out the shape of the distribution by
-itself, and the response rates would be practically the same on the log
-scale.</p>
+need. <code>cppo</code> and <code>bcppo</code> work out the shape of the
+distribution by themselves, and the response rates would be practically
+the same on the log scale.</p>
 </div>
 <div class="section level2">
 <h2 id="why-not-just-plug-in-a-number">Why not just plug in a number?<a class="anchor" aria-label="anchor" href="#why-not-just-plug-in-a-number"></a>
 </h2>
 <p>Two shortcuts are common: replace “&lt;5” by a number such as 2.5, or
 drop those patients. Compare them with the proper analysis:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rd</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">fit</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">a</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span>  <span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions</a></span><span class="op">(</span><span class="va">fit</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
@@ -238,12 +278,19 @@ result.</li>
 fall in the measurable range. Otherwise you get <code>NA</code> and a
 warning:</li>
 </ul>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">patient</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>arm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"control"</span>, <span class="st">"drug"</span><span class="op">)</span>, baseline <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">patient</span>, type <span class="op">=</span> <span class="st">"quantile"</span>, probs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.05</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      q0.05 q0.50</span></span>
 <span><span class="co">#&gt; [1,]    NA 21.88</span></span>
 <span><span class="co">#&gt; [2,]    NA 16.69</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_b</span>, newdata <span class="op">=</span> <span class="va">patient</span>, type <span class="op">=</span> <span class="st">"quantile"</span>, probs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.05</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   rowid prob Estimate Est.Error  Q2.5 Q97.5</span></span>
+<span><span class="co">#&gt; 1     1 0.05       NA        NA    NA    NA</span></span>
+<span><span class="co">#&gt; 2     2 0.05       NA        NA    NA    NA</span></span>
+<span><span class="co">#&gt; 3     1 0.50    21.91     1.725 18.75 25.27</span></span>
+<span><span class="co">#&gt; 4     2 0.50    16.78     1.241 14.64 19.57</span></span></code></pre></div>
 <ul>
 <li>
 <strong>Means</strong> count everyone beyond a limit as being
@@ -256,7 +303,7 @@ at 5 and 300. Say so if you report it, or prefer the median.</li>
 </h2>
 <p>Ranges work in the same way. Suppose HbA1c had only been recorded in
 bands: 6.0 or lower, above 6.0 to 6.5, and so on.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">breaks</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="cn">Inf</span>, <span class="fl">6</span>, <span class="fl">6.5</span>, <span class="fl">7</span>, <span class="fl">7.5</span>, <span class="fl">8</span>, <span class="fl">9</span>, <span class="fl">10</span>, <span class="cn">Inf</span><span class="op">)</span></span>
 <span><span class="va">band</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/findInterval.html" class="external-link">findInterval</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">hba1c</span>, <span class="va">breaks</span>, left.open <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">trial</span><span class="op">$</span><span class="va">band_lower</span> <span class="op">&lt;-</span> <span class="va">breaks</span><span class="op">[</span><span class="va">band</span><span class="op">]</span></span>
@@ -269,10 +316,145 @@ bands: 6.0 or lower, above 6.0 to 6.5, and so on.</p>
 <span><span class="fu">rd</span><span class="op">(</span><span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, data <span class="op">=</span> <span class="va">trial</span>, cutoff <span class="op">=</span> <span class="fl">7</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   control   drug difference      se</span></span>
 <span><span class="co">#&gt; 1   0.227 0.3668     0.1399 0.03015</span></span></code></pre></div>
-<p>The second result uses the exact values. Very little is lost by
-having only the bands, as long as the target is one of the band limits.
-You can mix exact values, ranges and detection limits freely in the same
-column.</p>
+<p>The Bayesian model handles interval-censored bands directly as well
+(here tightening <code>eta_sd = 1.5</code> keeps the baseline spline
+well-behaved across the coarse intervals, as explained under <a href="#setting-priors-under-censoring">Setting priors under
+censoring</a>):</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_bands_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="../reference/cens_y.html">cens_y</a></span><span class="op">(</span><span class="va">band_lower</span>, <span class="va">band_upper</span><span class="op">)</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  priors <span class="op">=</span> <span class="fu"><a href="../reference/bcppo_priors.html">bcppo_priors</a></span><span class="op">(</span>eta_sd <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">21</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_bands_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.146 0.0929  0.206</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<p>The second frequentist result uses the exact values. Very little is
+lost by having only the bands, as long as the target is one of the band
+limits. You can mix exact values, ranges and detection limits freely in
+the same column.</p>
+</div>
+<div class="section level2">
+<h2 id="tail-censoring-with-window">Tail censoring with window<a class="anchor" aria-label="anchor" href="#tail-censoring-with-window"></a>
+</h2>
+<p>You can also apply censoring on purpose with
+<code>window = c(lower, upper)</code>, keeping exact values inside the
+window and treating values outside it as left- or right-censored. This
+combines cleanly with <code><a href="../reference/cens_y.html">cens_y()</a></code> in both <code><a href="../reference/cppo.html">cppo()</a></code>
+and <code><a href="../reference/bcppo.html">bcppo()</a></code>:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_win</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="../reference/cens_y.html">cens_y</a></span><span class="op">(</span><span class="va">lower</span>, <span class="va">upper</span><span class="op">)</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">30</span>,</span>
+<span>  window <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">100</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_win</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate Std. Error    z Pr(&gt;|z|)   S  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;    0.0929     0.0341 2.73  0.00636 7.3 0.0262   0.16</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_win_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="../reference/cens_y.html">cens_y</a></span><span class="op">(</span><span class="va">lower</span>, <span class="va">upper</span><span class="op">)</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">30</span>,</span>
+<span>  window <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">100</span><span class="op">)</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">22</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_win_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.093 0.0277  0.154</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="setting-priors-under-censoring">Setting priors under censoring<a class="anchor" aria-label="anchor" href="#setting-priors-under-censoring"></a>
+</h2>
+<p>When many observations are censored — whether by wide detection
+limits, coarse bands, or a narrow <code>window</code> — the data contain
+less information about the tails of the distribution. Two
+<code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code> arguments are especially useful in this
+setting:</p>
+<ul>
+<li>
+<strong><code>eta_sd</code></strong> (default <code>2.5</code>):
+controls the prior spread on the baseline I-spline log-slopes
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>.
+Lowering <code>eta_sd</code> (for example to <code>1.5</code>) gently
+regularizes spline basis weights in sparsely observed regions,
+preventing tail drift and improving MCMC mixing without constraining the
+curve where data are dense.</li>
+<li>
+<strong><code>beta_prior</code></strong>: places an explicit
+log-odds prior on specific regression coefficients (never autoscaled).
+When heavy censoring reduces effective sample size, a weakly informative
+or sceptical prior on <code>armdrug</code> (such as
+<code>c(armdrug = 0.5)</code>, i.e., <code>Normal(0, 0.5)</code> on the
+log odds ratio) stabilizes the treatment estimate.</li>
+</ul>
+<p>Compare the windowed UACR fit with default priors against one with
+tighter baseline and treatment priors:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_win_prior</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="../reference/cens_y.html">cens_y</a></span><span class="op">(</span><span class="va">lower</span>, <span class="va">upper</span><span class="op">)</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">30</span>,</span>
+<span>  window <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">100</span><span class="op">)</span>,</span>
+<span>  priors <span class="op">=</span> <span class="fu"><a href="../reference/bcppo_priors.html">bcppo_priors</a></span><span class="op">(</span></span>
+<span>    eta_sd <span class="op">=</span> <span class="fl">1.5</span>,</span>
+<span>    beta_prior <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>armdrug <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
+<span>  <span class="op">)</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">23</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_win_prior</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.085 0.0239  0.147</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span>
+<span><span class="fu"><a href="../reference/bcppo_diagnostics.html">bcppo_diagnostics</a></span><span class="op">(</span><span class="va">fit_win_prior</span><span class="op">)</span></span>
+<span><span class="co">#&gt; bcppo MCMC Diagnostics</span></span>
+<span><span class="co">#&gt;   Chains: 4 | Warmup: 500 | Sampling: 500 (2000 total draws)</span></span>
+<span><span class="co">#&gt;   Divergences:   0 (per chain: 0, 0, 0, 0)</span></span>
+<span><span class="co">#&gt;   Max treedepth: 0 hits at depth 10</span></span>
+<span><span class="co">#&gt;   E-BFMI:        min = 0.955 (per chain: 1.112, 0.955, 1.119, 1.037)</span></span>
+<span><span class="co">#&gt;   Max R-hat:     1.007 | Min ESS bulk: 1357.3 | Min ESS tail: 1040.6</span></span>
+<span><span class="co">#&gt;   Step size:     0.336, 0.259, 0.323, 0.373 | Metric: diag_e</span></span>
+<span><span class="co">#&gt;   Wall time:     0.59s (warmup max 0.31s, sampling max 0.28s)</span></span></code></pre></div>
+<p>With heavy tail censoring, the tighter prior pulls the risk
+difference modestly toward zero, narrows the credible interval, and
+samples cleanly with zero divergences. For the full prior and likelihood
+formulation under censoring, see <a href="bayesian-model.html">Bayesian
+model and sampling</a> (<code><a href="../articles/bayesian-model.html">vignette("bayesian-model")</a></code>).</p>
 </div>
 <div class="section level2">
 <h2 id="rounded-values">Rounded values<a class="anchor" aria-label="anchor" href="#rounded-values"></a>
@@ -285,7 +467,7 @@ reported to one decimal, a patient at 7.04 is recorded as 7.0 and counts
 as having reached the target. In terms of the true value, “7.0 or lower”
 has become “below 7.05”. Tell the model so by putting the cutoff halfway
 to the next possible value:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">trial</span><span class="op">$</span><span class="va">one_decimal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">hba1c</span>, <span class="fl">1</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">trial</span>, <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">one_decimal</span> <span class="op">&lt;=</span> <span class="fl">7</span>, <span class="va">arm</span>, <span class="va">mean</span><span class="op">)</span><span class="op">)</span> <span class="co"># observed</span></span>
@@ -303,7 +485,7 @@ classified.</p>
 <p><strong>The rounding is coarse.</strong> With whole numbers, most
 patients share a handful of values. Treating these as exact no longer
 works. Give the model the range that each number stands for:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">trial</span><span class="op">$</span><span class="va">whole</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">hba1c</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">trial</span>, <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">whole</span> <span class="op">&lt;=</span> <span class="fl">7</span>, <span class="va">arm</span>, <span class="va">mean</span><span class="op">)</span><span class="op">)</span> <span class="co"># observed</span></span>
@@ -329,10 +511,10 @@ to <code>age + 1</code>.</p>
 </h2>
 <p><code><a href="../reference/cens_y.html">cens_y()</a></code> is for outcomes about which you know
 <em>something</em>. A patient who never came back is missing.
-<code><a href="../reference/cppo.html">cppo()</a></code> drops patients with missing values without a
-message, as <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> does. Compare <code>nobs(fit)</code> with
-the number of patients you randomized, and plan for missing data as you
-would for any other analysis.</p>
+<code><a href="../reference/cppo.html">cppo()</a></code> and <code><a href="../reference/bcppo.html">bcppo()</a></code> drop patients with missing
+values without a message, as <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> does. Compare
+<code>nobs(fit)</code> with the number of patients you randomized, and
+plan for missing data as you would for any other analysis.</p>
 <p>If dropout counts as treatment failure in your study, it is part of
 the endpoint. See <a href="composite-endpoints.html">Composite
 endpoints</a>.</p>
@@ -354,7 +536,8 @@ own <code>lower</code> and <code>upper</code>.</li>
 <code>window</code>, described in <a href="varying-odds-ratios.html#look-only-near-the-target">When the
 effect differs across cutoffs</a>, applies the same idea on purpose: it
 treats values far from the target as censored.</li>
-<li>The likelihood for each type of result is given in <a href="model-and-likelihood.html">Model and likelihood</a>.</li>
+<li>The likelihood for each type of result is given in <a href="model-and-likelihood.html">Model and likelihood</a>, and the
+matching Bayesian formulation is in <a href="bayesian-model.html">Bayesian model and sampling</a>.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

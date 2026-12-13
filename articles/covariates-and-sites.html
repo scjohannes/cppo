@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -152,12 +153,36 @@ expect a curve, wrap the covariate in <code>s()</code>, for
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
 <span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<p>The same formula works with <code><a href="../reference/bcppo.html">bcppo()</a></code>, which places a
+hierarchical prior on the curve’s wiggliness and averages over its
+uncertainty rather than fixing it at a single REML estimate:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_age_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span> <span class="op">+</span> <span class="fu">s</span><span class="op">(</span><span class="va">age</span><span class="op">)</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">2</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.016).</span></span>
+<span><span class="co">#&gt; Consider increasing `iter_warmup` and `iter_sampling`.</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_age_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.142 0.0879  0.197</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
 <p>You do not choose the shape. The model picks it from the data, with a
 preference for straight lines when there is little evidence of anything
 else. (If you know <code>mgcv</code>, this is the same idea and
 notation. You do not need to load <code>mgcv</code>.)</p>
 <p>Plot the predictions to see what it found:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">grid</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/datagrid.html" class="external-link">datagrid</a></span><span class="op">(</span>model <span class="op">=</span> <span class="va">fit_age</span>, age <span class="op">=</span> <span class="fl">35</span><span class="op">:</span><span class="fl">80</span>, arm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"control"</span>, <span class="st">"drug"</span><span class="op">)</span>, baseline <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span>
 <span><span class="va">by_age</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">predictions</a></span><span class="op">(</span><span class="va">fit_age</span>, newdata <span class="op">=</span> <span class="va">grid</span><span class="op">)</span></span>
 <span></span>
@@ -184,7 +209,7 @@ few distinct values.</p>
 <p>Does the drug work better in patients with milder disease? First
 split the patients, then let the treatment effect differ with an
 interaction:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">diabetes_trial</span><span class="op">$</span><span class="va">severity</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">diabetes_trial</span><span class="op">$</span><span class="va">baseline</span> <span class="op">&gt;</span> <span class="fl">8</span>, <span class="st">"severe"</span>, <span class="st">"mild"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">fit_sub</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">*</span> <span class="va">severity</span> <span class="op">+</span> <span class="va">baseline</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span>, cutoff <span class="op">=</span> <span class="fl">7</span><span class="op">)</span></span>
@@ -201,7 +226,7 @@ interaction:</p>
 <p>The difference looks larger in mild patients. But a larger estimate
 in one group does not show that the groups differ. Test that
 directly:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_sub</span>, variables <span class="op">=</span> <span class="st">"arm"</span>, by <span class="op">=</span> <span class="st">"severity"</span>, hypothesis <span class="op">=</span> <span class="op">~</span><span class="va">pairwise</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;         Hypothesis Estimate Std. Error     z Pr(&gt;|z|)   S  2.5 % 97.5 %</span></span>
@@ -231,13 +256,35 @@ the population served. There are two ways to deal with this.</p>
 </h3>
 <p>Add <code>(1 | site)</code> to the formula. Each hospital may then be
 somewhat better or worse than average:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_site</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">site</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span>, cutoff <span class="op">=</span> <span class="fl">7</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_site</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate Std. Error    z Pr(&gt;|z|)    S  2.5 % 97.5 %</span></span>
 <span><span class="co">#&gt;     0.142     0.0298 4.77   &lt;0.001 19.1 0.0838  0.201</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<p>With <code><a href="../reference/bcppo.html">bcppo()</a></code>, <code>(1 | site)</code> fits the same
+random intercepts and gives a full posterior for both the treatment
+comparison and the hospital-to-hospital variation:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_site_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">site</span><span class="op">)</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">103</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_site_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;      0.14 0.0798  0.203</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
@@ -249,6 +296,32 @@ comparison. <code><a href="../reference/cppo_ranef.html">cppo_ranef()</a></code>
 effects and their standard deviation, which is 0.31 on the log odds
 scale. In a hospital one standard deviation better than average, the
 odds of success are about 1.4 times those in an average hospital.</p>
+<p>On a <code>bcppo</code> fit, <code><a href="../reference/cppo_ranef.html">cppo_ranef()</a></code> returns
+posterior means, standard deviations, and 95% credible intervals for
+both the hospital SD (<code>"sd_summary"</code>) and each individual
+hospital effect, making it easy to compare with the frequentist
+estimate:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Frequentist hospital SD vs Bayesian posterior summary</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>frequentist <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="fu"><a href="../reference/cppo_ranef.html">cppo_ranef</a></span><span class="op">(</span><span class="va">fit_site</span><span class="op">)</span>, <span class="st">"sd"</span><span class="op">)</span><span class="op">[[</span><span class="st">"site"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#&gt; frequentist </span></span>
+<span><span class="co">#&gt;      0.3053</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="fu"><a href="../reference/cppo_ranef.html">cppo_ranef</a></span><span class="op">(</span><span class="va">fit_site_b</span><span class="op">)</span>, <span class="st">"sd_summary"</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      Estimate Est.Error    Q2.5  Q97.5</span></span>
+<span><span class="co">#&gt; site   0.3152    0.1282 0.05858 0.5911</span></span>
+<span></span>
+<span><span class="co"># First few hospital intercepts (frequentist vs Bayesian posterior)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/cppo_ranef.html">cppo_ranef</a></span><span class="op">(</span><span class="va">fit_site</span><span class="op">)</span><span class="op">$</span><span class="va">site</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      S01      S02      S03      S04      S05      S06 </span></span>
+<span><span class="co">#&gt; -0.29109 -0.15272  0.23247  0.32016 -0.02421  0.14466</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/cppo_ranef.html">cppo_ranef</a></span><span class="op">(</span><span class="va">fit_site_b</span><span class="op">)</span><span class="op">$</span><span class="va">site</span><span class="op">)</span></span>
+<span><span class="co">#&gt;     Estimate Est.Error    Q2.5  Q97.5</span></span>
+<span><span class="co">#&gt; S01 -0.29159    0.2608 -0.8471 0.1500</span></span>
+<span><span class="co">#&gt; S02 -0.14895    0.2485 -0.6695 0.3014</span></span>
+<span><span class="co">#&gt; S03  0.22253    0.2549 -0.2208 0.7789</span></span>
+<span><span class="co">#&gt; S04  0.31972    0.2671 -0.1092 0.8975</span></span>
+<span><span class="co">#&gt; S05 -0.02105    0.2239 -0.5009 0.4328</span></span>
+<span><span class="co">#&gt; S06  0.14043    0.2384 -0.3131 0.6593</span></span></code></pre></div>
 <p>Nested groups, such as wards within hospitals, are written
 <code>(1 | hospital/ward)</code>. Only intercepts are supported. A
 treatment effect that varies between hospitals,
@@ -259,7 +332,7 @@ treatment effect that varies between hospitals,
 </h3>
 <p>Keep the simple model and ask for standard errors that allow for
 similarity within hospitals:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">adjusted</span>, variables <span class="op">=</span> <span class="st">"arm"</span>, vcov <span class="op">=</span> <span class="op">~</span><span class="va">site</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate Std. Error    z Pr(&gt;|z|)    S  2.5 % 97.5 %</span></span>
@@ -270,7 +343,10 @@ similarity within hospitals:</p>
 <span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
 <p>The estimate is the same as before. Only the uncertainty changes.
 This is the usual choice when whole hospitals were randomized, or when
-the same patient contributes several measurements.</p>
+the same patient contributes several measurements. (Cluster-robust
+<code>vcov = ~site</code> applies to <code><a href="../reference/cppo.html">cppo()</a></code> fits; with
+<code><a href="../reference/bcppo.html">bcppo()</a></code>, account for hospitals directly with
+<code>(1 | site)</code>.)</p>
 <p>It needs enough groups. With fewer than about 30 or 40, these
 standard errors are unreliable and tend to be too small. The 20
 hospitals here are on the low side, and the fact that the standard error
@@ -311,9 +387,107 @@ shrank is no reason to prefer it.</p>
 </div>
 </div>
 <div class="section level2">
+<h2 id="setting-priors-for-smooths-and-study-sites">Setting priors for smooths and study sites<a class="anchor" aria-label="anchor" href="#setting-priors-for-smooths-and-study-sites"></a>
+</h2>
+<p>When you use <code><a href="../reference/bcppo.html">bcppo()</a></code>, smooth terms <code>s()</code> and
+random intercepts <code>(1 | site)</code> each have a standard deviation
+parameter
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>
+that controls how much the curve can bend or how much hospitals can
+differ on the log-odds scale. By default, <code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code>
+places weakly informative
+Half-Student-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
+priors on both:</p>
+<ul>
+<li>
+<strong>Smooths:</strong> <code>smooth_sd = 1.5</code>,
+<code>smooth_df = 3</code> (allows a substantial curve while shrinking
+unnecessary wiggles toward a straight line).</li>
+<li>
+<strong>Study sites:</strong> <code>re_sd = 1.0</code>,
+<code>re_df = 3</code> (expects most hospitals to lie within a factor of
+roughly
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mo>≈</mo><mn>2.7</mn></mrow><annotation encoding="application/x-tex">\exp(1) \approx 2.7</annotation></semantics></math>
+in odds from an average hospital, with heavier tails in case a few sites
+stand out).</li>
+</ul>
+<p>When a trial has few hospitals or you expect only modest curvature,
+tighter priors help stabilize the scale estimates. Setting
+<code>smooth_df = Inf</code> or <code>re_df = Inf</code> switches from a
+Half-Student-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
+prior to a lighter-tailed Half-Normal prior:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">priors_tight</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo_priors.html">bcppo_priors</a></span><span class="op">(</span></span>
+<span>  smooth_sd <span class="op">=</span> <span class="fl">0.5</span>, smooth_df <span class="op">=</span> <span class="cn">Inf</span>,</span>
+<span>  re_sd <span class="op">=</span> <span class="fl">0.5</span>, re_df <span class="op">=</span> <span class="fl">3</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">priors_tight</span></span>
+<span><span class="co">#&gt; bcppo prior specification:</span></span>
+<span><span class="co">#&gt;   Centered intercept : Normal(0, 5)</span></span>
+<span><span class="co">#&gt;   Parametric slopes  : Normal(0, 2.5) [autoscaled]</span></span>
+<span><span class="co">#&gt;   Baseline eta       : Normal(log(8/J), 2.5)</span></span>
+<span><span class="co">#&gt;   1D smooth SD (tau) : Half-Normal(0, 0.5)</span></span>
+<span><span class="co">#&gt;   Random effect SD   : Half-Student-t(df = 3)(0, 0.5)</span></span>
+<span><span class="co">#&gt;   Non-PO SD (tau)    : Half-Normal(0, 1)</span></span>
+<span></span>
+<span><span class="va">fit_prior_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span> <span class="op">+</span> <span class="fu">s</span><span class="op">(</span><span class="va">age</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">site</span><span class="op">)</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  priors <span class="op">=</span> <span class="va">priors_tight</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">4</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.012).</span></span>
+<span><span class="co">#&gt; Consider increasing `iter_warmup` and `iter_sampling`.</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_prior_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate 2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.143 0.084  0.199</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="fu"><a href="../reference/cppo_ranef.html">cppo_ranef</a></span><span class="op">(</span><span class="va">fit_prior_b</span><span class="op">)</span>, <span class="st">"sd_summary"</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      Estimate Est.Error    Q2.5  Q97.5</span></span>
+<span><span class="co">#&gt; site   0.2996    0.1269 0.05103 0.5692</span></span></code></pre></div>
+<p>If a model has several smooths or grouping factors, pass named
+vectors to set scales term by term, such as
+<code>smooth_sd = c("s(age)" = 0.5)</code> or
+<code>re_sd = c(site = 0.5)</code>.</p>
+<p>You can also fix a smooth’s penalty directly inside the formula with
+<code>sp</code>, just as in <code><a href="../reference/cppo.html">cppo()</a></code>. In
+<code><a href="../reference/bcppo.html">bcppo()</a></code>, a fixed <code>sp</code> fixes the smooth scale at
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><mn>1</mn><mi>/</mi><msqrt><mtext mathvariant="normal">sp</mtext></msqrt></mrow><annotation encoding="application/x-tex">\tau = 1 / \sqrt{\text{sp}}</annotation></semantics></math>
+instead of estimating it:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_fixsp_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span> <span class="op">+</span> <span class="fu">s</span><span class="op">(</span><span class="va">age</span>, sp <span class="op">=</span> <span class="fl">10</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">site</span><span class="op">)</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">5</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_fixsp_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.142 0.0845    0.2</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<p>For the full prior hierarchy and parameterization, see <a href="bayesian-model.html">Bayesian model and sampling</a>.</p>
+</div>
+<div class="section level2">
 <h2 id="putting-it-together">Putting it together<a class="anchor" aria-label="anchor" href="#putting-it-together"></a>
 </h2>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span></span>
 <span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span> <span class="op">+</span> <span class="fu">s</span><span class="op">(</span><span class="va">age</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">site</span><span class="op">)</span>,</span>
 <span>  non_po <span class="op">=</span> <span class="op">~</span><span class="va">arm</span>,</span>
@@ -325,6 +499,27 @@ shrank is no reason to prefer it.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate Std. Error    z Pr(&gt;|z|)    S  2.5 % 97.5 %</span></span>
 <span><span class="co">#&gt;     0.144     0.0294 4.89   &lt;0.001 19.9 0.0862  0.202</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<p>And the same combined model with <code><a href="../reference/bcppo.html">bcppo()</a></code>:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_all_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span> <span class="op">+</span> <span class="fu">s</span><span class="op">(</span><span class="va">age</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">site</span><span class="op">)</span>,</span>
+<span>  non_po <span class="op">=</span> <span class="op">~</span><span class="va">arm</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">6</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_all_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.141 0.0801  0.202</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>

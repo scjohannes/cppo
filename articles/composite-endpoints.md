@@ -8,8 +8,10 @@ event*.
 
 The usual analysis codes this as yes or no and runs a logistic
 regression. That is valid, but it discards the measured values again.
-Here you will combine a model for the event with a `cppo` model for the
-measurement and get the success rate from both.
+Here you will combine a model for the event with a
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) or
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) model
+for the measurement and get the success rate from both.
 
 The page assumes you have read [Get started with
 cppo](https://scjohannes.github.io/cppo/articles/cppo.md).
@@ -123,6 +125,126 @@ of 3.8.
 compares patients who did well enough to avoid rescue medication. That
 is no longer a randomized comparison, and it ignores the patients the
 drug kept off rescue medication.
+
+### Bayesian composite analysis with `bcppo()`
+
+For a Bayesian composite analysis, fit
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) to the
+conditional continuous outcome (in patients without rescue) and combine
+its posterior draws with a conjugate Beta posterior for the probability
+of avoiding rescue in each arm.
+
+``` r
+
+no_rescue <- subset(diabetes_trial, rescue == 0)
+
+outcome_model_b <- bcppo(
+  hba1c ~ arm + baseline,
+  data = no_rescue,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 7
+)
+
+# Posterior draws of P(HbA1c <= 7 | no rescue, arm, baseline) averaged over patients
+# without rescue under each treatment assignment
+d_ctrl <- transform(no_rescue, arm = factor("control", levels = levels(arm)))
+d_drug <- transform(no_rescue, arm = factor("drug", levels = levels(arm)))
+
+p_cond_ctrl <- rowMeans(predict(outcome_model_b, newdata = d_ctrl, type = "cdf", summary = FALSE))
+p_cond_drug <- rowMeans(predict(outcome_model_b, newdata = d_drug, type = "cdf", summary = FALSE))
+
+# Conjugate Beta(1, 1) posterior for P(no rescue | arm)
+S <- length(p_cond_ctrl)
+n_ctrl <- sum(diabetes_trial$arm == "control")
+nr_ctrl <- sum(diabetes_trial$arm == "control" & diabetes_trial$rescue == 0)
+n_drug <- sum(diabetes_trial$arm == "drug")
+nr_drug <- sum(diabetes_trial$arm == "drug" & diabetes_trial$rescue == 0)
+
+set.seed(7)
+p_no_rescue_ctrl <- rbeta(S, 1 + nr_ctrl, 1 + n_ctrl - nr_ctrl)
+p_no_rescue_drug <- rbeta(S, 1 + nr_drug, 1 + n_drug - nr_drug)
+
+# Full Bayesian composite response probabilities and risk difference
+p_comp_ctrl <- p_no_rescue_ctrl * p_cond_ctrl
+p_comp_drug <- p_no_rescue_drug * p_cond_drug
+rd_comp <- p_comp_drug - p_comp_ctrl
+
+rbind(
+  control = c(mean = mean(p_comp_ctrl), quantile(p_comp_ctrl, c(0.025, 0.975))),
+  drug    = c(mean = mean(p_comp_drug), quantile(p_comp_drug, c(0.025, 0.975))),
+  diff    = c(mean = mean(rd_comp),     quantile(rd_comp,     c(0.025, 0.975)))
+)
+#>           mean    2.5%  97.5%
+#> control 0.2006 0.16087 0.2430
+#> drug    0.3281 0.28114 0.3775
+#> diff    0.1275 0.06963 0.1848
+mean(rd_comp > 0)
+#> [1] 1
+```
+
+Because every posterior draw multiplies a draw of
+$`P(\text{no rescue} \mid \text{arm})`$ by a draw of
+$`P(\text{HbA1c} \le 7 \mid \text{no rescue}, \text{arm})`$, the
+uncertainty from both components propagates directly into the composite
+risk difference and its 95% credible interval. The estimate and interval
+closely track
+[`two_part_responder()`](https://scjohannes.github.io/cppo/reference/two_part_responder.md)
+above. If the event rate depends strongly on covariates (or for a
+`"dependent_ae"` event), you can replace the Beta draws with posterior
+probability draws from a Bayesian logistic regression and multiply the
+patient-level draw matrices draw by draw.
+
+#### Customizing priors for the composite analysis
+
+Both pieces of the Bayesian composite analysis accept explicit priors.
+Pass
+[`bcppo_priors()`](https://scjohannes.github.io/cppo/reference/bcppo_priors.md)
+to [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md) for
+the continuous outcome component—for example, a skeptical prior on the
+treatment log-odds ratio (`armdrug ~ Normal(0, 1)`) and tighter baseline
+spline scale—and adjust the Beta prior counts for the rescue-free rate
+(for instance, `Beta(8, 2)`, centered at 80% rescue-free with the weight
+of 10 patients):
+
+``` r
+
+priors_comp <- bcppo_priors(
+  beta_prior = list(armdrug = c(0, 1.0)),
+  eta_sd = 1.5
+)
+
+outcome_model_b2 <- bcppo(
+  hba1c ~ arm + baseline,
+  data = no_rescue,
+  cutoff = 7,
+  priors = priors_comp,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 7
+)
+
+p_cond_ctrl2 <- rowMeans(predict(outcome_model_b2, newdata = d_ctrl, type = "cdf", summary = FALSE))
+p_cond_drug2 <- rowMeans(predict(outcome_model_b2, newdata = d_drug, type = "cdf", summary = FALSE))
+
+set.seed(7)
+p_nr_ctrl2 <- rbeta(S, 8 + nr_ctrl, 2 + n_ctrl - nr_ctrl)
+p_nr_drug2 <- rbeta(S, 8 + nr_drug, 2 + n_drug - nr_drug)
+
+rd_comp2 <- p_nr_drug2 * p_cond_drug2 - p_nr_ctrl2 * p_cond_ctrl2
+c(mean = mean(rd_comp2), quantile(rd_comp2, c(0.025, 0.975)))
+#>   mean   2.5%  97.5% 
+#> 0.1242 0.0646 0.1818
+```
+
+See [Bayesian model and
+sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md)
+for the full list of
+[`bcppo_priors()`](https://scjohannes.github.io/cppo/reference/bcppo_priors.md)
+options.
 
 ### Dropout
 

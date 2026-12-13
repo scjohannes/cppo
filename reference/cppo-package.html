@@ -38,6 +38,7 @@ HbA1c of 7.0 or lower: estimate it without throwing away the measured values."><
   <ul class="dropdown-menu" aria-labelledby="dropdown-technical"><li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -65,8 +66,11 @@ HbA1c of 7.0 or lower: estimate it without throwing away the measured values.</p
 
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The main function is <code><a href="cppo.html">cppo()</a></code>. <code><a href="cens_y.html">cens_y()</a></code> describes outcomes with detection
-limits, and <code><a href="two_part_responder.html">two_part_responder()</a></code> handles composite endpoints. All examples use
+    <p>The main fitting functions are <code><a href="cppo.html">cppo()</a></code> (penalized likelihood and Laplace
+REML) and <code><a href="bcppo.html">bcppo()</a></code> (Bayesian Hamiltonian Monte Carlo via <code>stanli</code>, with
+priors set by <code><a href="bcppo_priors.html">bcppo_priors()</a></code>). Both fit the same continuous partial
+proportional odds model. <code><a href="cens_y.html">cens_y()</a></code> describes outcomes with detection limits,
+and <code><a href="two_part_responder.html">two_part_responder()</a></code> handles composite endpoints. All examples use
 <a href="diabetes_trial.html">diabetes_trial</a>.</p>
 <p>Start with <code><a href="../articles/cppo.html">vignette("cppo")</a></code>. <code>browseVignettes("cppo")</code> lists the other
 articles, which are also at <a href="https://scjohannes.github.io/cppo/">https://scjohannes.github.io/cppo/</a>.</p>

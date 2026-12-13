@@ -36,6 +36,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-technical"><li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -56,7 +57,7 @@
     <div class="section level2">
       <h2 id="fit-a-model">Fit a model<a class="anchor" aria-label="anchor" href="#fit-a-model"></a></h2>
 
-
+      <div class="section-desc"><p>Fit continuous partial proportional odds models by penalized likelihood (Laplace REML) or Bayesian Hamiltonian Monte Carlo (NUTS via stanli).</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -72,6 +73,20 @@
 
         <dt>
 
+          <code><a href="bcppo.html">bcppo()</a></code>
+
+        </dt>
+        <dd>Fit a Bayesian continuous partial proportional odds model</dd>
+
+        <dt>
+
+          <code><a href="bcppo_priors.html">bcppo_priors()</a></code>
+
+        </dt>
+        <dd>Prior specification for bcppo()</dd>
+
+        <dt>
+
           <code><a href="cens_y.html">cens_y()</a></code>
 
         </dt>
@@ -79,7 +94,7 @@
       </dl></div><div class="section level2">
       <h2 id="use-a-model">Use a model<a class="anchor" aria-label="anchor" href="#use-a-model"></a></h2>
 
-      <div class="section-desc"><p>For risk differences and other comparisons, use avg_comparisons() from the marginaleffects package.</p></div>
+      <div class="section-desc"><p>Predictions, parameter summaries, random effects, and MCMC diagnostics. For risk differences and other comparisons, use avg_comparisons() from the marginaleffects package.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -95,10 +110,24 @@
 
         <dt>
 
+          <code><a href="predict.bcppo.html">predict(<i>&lt;bcppo&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Posterior predictions from a Bayesian bcppo model</dd>
+
+        <dt>
+
           <code><a href="coef.cppo.html">coef(<i>&lt;cppo&gt;</i>)</a></code>
 
         </dt>
         <dd>Coefficients of a cppo model</dd>
+
+        <dt>
+
+          <code><a href="coef.bcppo.html">coef(<i>&lt;bcppo&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Coefficients of a Bayesian bcppo model</dd>
 
         <dt>
 
@@ -109,10 +138,38 @@
 
         <dt>
 
+          <code><a href="vcov.bcppo.html">vcov(<i>&lt;bcppo&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Posterior covariance matrix of a bcppo model</dd>
+
+        <dt>
+
+          <code><a href="confint.bcppo.html">confint(<i>&lt;bcppo&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Posterior credible intervals for a bcppo model</dd>
+
+        <dt>
+
           <code><a href="cppo_ranef.html">cppo_ranef()</a></code>
 
         </dt>
         <dd>Estimated group effects</dd>
+
+        <dt>
+
+          <code><a href="bcppo_diagnostics.html">bcppo_diagnostics()</a></code>
+
+        </dt>
+        <dd>Extract MCMC diagnostics from a bcppo model</dd>
+
+        <dt>
+
+          <code><a href="bcppo_log_lik.html">bcppo_log_lik()</a></code>
+
+        </dt>
+        <dd>Compute pointwise log-likelihood matrix for a bcppo model</dd>
       </dl></div><div class="section level2">
       <h2 id="composite-endpoints">Composite endpoints<a class="anchor" aria-label="anchor" href="#composite-endpoints"></a></h2>
 

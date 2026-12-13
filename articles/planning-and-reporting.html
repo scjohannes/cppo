@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -111,7 +112,9 @@ weeks, 7.0% or lower. If values are reported to one decimal, the cutoff
 for the model is 7.05 (<a href="detection-limits.html#rounded-values">why</a>).</li>
 <li>
 <strong>The result to report.</strong> Usually the difference in
-response rates with a 95% confidence interval.</li>
+response rates with a 95% confidence interval (<code><a href="../reference/cppo.html">cppo()</a></code>) or a
+95% credible interval and posterior probability of benefit
+(<code><a href="../reference/bcppo.html">bcppo()</a></code>).</li>
 <li>
 <strong>The covariates.</strong> At least the baseline value of the
 outcome, plus anything used to stratify the randomization.</li>
@@ -133,9 +136,20 @@ many you expect, and how you will handle them. By default,
 <strong>Sensitivity analyses.</strong> Always include the logistic
 regression at the target.</li>
 <li>
-<strong>What happens if the model does not converge.</strong> For
-example: refit with <code>df</code> of 6, then 5, then 4, then fall back
-on the logistic regression.</li>
+<strong>Estimation engine and convergence plan.</strong> For
+<code><a href="../reference/cppo.html">cppo()</a></code>, specify a fallback if optimization does not
+converge (for example: refit with <code>df</code> of 6, then 5, then 4,
+then fall back on the logistic regression). For <code><a href="../reference/bcppo.html">bcppo()</a></code>,
+pre-specify the priors (<code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code>), the MCMC settings
+(<code>chains</code>, <code>iter_warmup</code>,
+<code>iter_sampling</code>, <code>seed</code>), any clinically
+meaningful threshold used for posterior probabilities (such as
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">Pr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">RD</mtext><mo>&gt;</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Pr(\text{RD} &gt; 0)</annotation></semantics></math>
+or
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">Pr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">RD</mtext><mo>&gt;</mo><mn>0.05</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Pr(\text{RD} &gt; 0.05)</annotation></semantics></math>),
+and a sampling fallback (for example, raising <code>adapt_delta</code>
+to <code>0.95</code> or <code>0.99</code> if divergent transitions
+occur).</li>
 </ol>
 </div>
 <div class="section level2">
@@ -225,6 +239,9 @@ not there.</p>
 <h2 id="text-for-the-protocol">Text for the protocol<a class="anchor" aria-label="anchor" href="#text-for-the-protocol"></a>
 </h2>
 <p>Adapt the parts in brackets.</p>
+<div class="section level3">
+<h3 id="frequentist-protocol-text-cppo">Frequentist protocol text (<code>cppo()</code>)<a class="anchor" aria-label="anchor" href="#frequentist-protocol-text-cppo"></a>
+</h3>
 <blockquote>
 <p>The primary endpoint is the proportion of patients with [HbA1c ≤
 7.0%] at [week 24]. The proportions will be estimated with a cumulative
@@ -270,6 +287,62 @@ treatment, the same covariates and [HbA1c at week 24]. The response
 probability is obtained by averaging the probability of no event over
 the modeled distribution of [HbA1c] up to [7.0%].</p>
 </blockquote>
+</div>
+<div class="section level3">
+<h3 id="bayesian-protocol-text-bcppo-and-pre-specifying-priors">Bayesian protocol text (<code>bcppo()</code>) and pre-specifying
+priors<a class="anchor" aria-label="anchor" href="#bayesian-protocol-text-bcppo-and-pre-specifying-priors"></a>
+</h3>
+<p>For a Bayesian analysis with <code><a href="../reference/bcppo.html">bcppo()</a></code>, write the exact
+<code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code> call into the statistical analysis plan
+(SAP) before unblinding. The default priors are weakly informative and
+autoscaled to covariate units; you can also specify explicit
+original-scale priors on key parameters (such as a skeptical prior on
+the treatment log-odds ratio) and set the non-proportional-odds scale
+<code>npo_sd</code>:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sap_priors</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo_priors.html">bcppo_priors</a></span><span class="op">(</span></span>
+<span>  beta_prior <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>armdrug <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1.0</span><span class="op">)</span><span class="op">)</span>,  <span class="co"># skeptical prior: 95% of prior mass within OR 0.14 to 7.1</span></span>
+<span>  npo_sd <span class="op">=</span> <span class="fl">0.7</span>                             <span class="co"># pulls smoothly toward proportional odds</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">sap_priors</span></span>
+<span><span class="co">#&gt; bcppo prior specification:</span></span>
+<span><span class="co">#&gt;   Centered intercept : Normal(0, 5)</span></span>
+<span><span class="co">#&gt;   Parametric slopes  : Normal(0, 2.5) [autoscaled]</span></span>
+<span><span class="co">#&gt;   Slope overrides    : armdrug ~ Normal(0, 1)</span></span>
+<span><span class="co">#&gt;   Baseline eta       : Normal(log(8/J), 2.5)</span></span>
+<span><span class="co">#&gt;   1D smooth SD (tau) : Half-Student-t(df = 3)(0, 1.5)</span></span>
+<span><span class="co">#&gt;   Random effect SD   : Half-Student-t(df = 3)(0, 1)</span></span>
+<span><span class="co">#&gt;   Non-PO SD (tau)    : Half-Normal(0, 0.7)</span></span></code></pre></div>
+<p>Adapt this text for a Bayesian SAP:</p>
+<blockquote>
+<p>The primary endpoint will be analyzed with a Bayesian continuous
+partial proportional odds model implemented in <code><a href="../reference/bcppo.html">bcppo()</a></code> (R
+package cppo [version], <code>stanli</code> backend). The model includes
+treatment and [baseline HbA1c], with an 8-basis monotone cubic I-spline
+baseline having a knot at [7.0%] and treatment effect allowed to vary
+across cutoffs (<code>non_po = ~ arm</code>). Weakly informative priors
+from <code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code> will be used [state any custom
+overrides, e.g., <code>Normal(0, 1)</code> on the treatment log-odds
+ratio and <code>Half-Normal(0, 0.7)</code> on the non-proportional-odds
+scale]. Posterior inference will use Hamiltonian Monte Carlo (4 chains,
+[1000] warmup and [1000] sampling iterations per chain, fixed seed).
+Convergence will be verified with <code><a href="../reference/bcppo_diagnostics.html">bcppo_diagnostics()</a></code> (0
+divergent transitions,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>R</mi><mo accent="true">̂</mo></mover><mo>≤</mo><mn>1.01</mn></mrow><annotation encoding="application/x-tex">\hat{R} \le 1.01</annotation></semantics></math>,
+bulk and tail ESS
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>400</mn></mrow><annotation encoding="application/x-tex">\ge 400</annotation></semantics></math>);
+if divergences occur, <code>adapt_delta</code> will be increased to
+<code>0.95</code> and <code>0.99</code> in turn. Treatment effects will
+be summarized as standardized response rates, the risk difference with
+its 95% equal-tailed credible interval, and the posterior probability of
+benefit
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">Pr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">RD</mtext><mo>&gt;</mo><mn>0</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Pr(\text{RD} &gt; 0)</annotation></semantics></math>
+[and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">Pr</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">RD</mtext><mo>&gt;</mo><mn>0.05</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\Pr(\text{RD} &gt; 0.05)</annotation></semantics></math>].</p>
+</blockquote>
+<p>See <a href="bayesian-model.html">Bayesian model and sampling</a>
+(<code><a href="../articles/bayesian-model.html">vignette("bayesian-model")</a></code>) for the full generative model
+and prior reference.</p>
 <p>What the terms mean:</p>
 <ul>
 <li>
@@ -295,11 +368,15 @@ both treatments, then averaged. This is what
 for a quantity calculated from a model.</li>
 </ul>
 </div>
+</div>
 <div class="section level2">
 <h2 id="text-for-the-paper">Text for the paper<a class="anchor" aria-label="anchor" href="#text-for-the-paper"></a>
 </h2>
 <p><strong>Methods.</strong> Use the protocol text in the past
 tense.</p>
+<div class="section level3">
+<h3 id="frequentist-results-cppo">Frequentist results (<code>cppo()</code>)<a class="anchor" aria-label="anchor" href="#frequentist-results-cppo"></a>
+</h3>
 <p><strong>Results.</strong></p>
 <blockquote>
 <p>At 24 weeks, 91 of 250 patients (36.4%) on the drug and 60 of 250
@@ -311,10 +388,67 @@ points (95% CI 6.5 to 20.6). Logistic regression gave a difference of
 <p>Give the raw counts, the model-based estimates and the logistic
 regression. Readers can then see that the model agrees with the data and
 what it adds.</p>
+</div>
+<div class="section level3">
+<h3 id="bayesian-results-bcppo-and-posterior-probabilities">Bayesian results (<code>bcppo()</code>) and posterior
+probabilities<a class="anchor" aria-label="anchor" href="#bayesian-results-bcppo-and-posterior-probabilities"></a>
+</h3>
+<p>With <code><a href="../reference/bcppo.html">bcppo()</a></code>, <code><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions()</a></code> and
+<code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code> return posterior medians and 95% credible
+intervals directly from the MCMC draws. Use
+<code><a href="https://rdrr.io/pkg/marginaleffects/man/posterior_draws.html" class="external-link">marginaleffects::posterior_draws()</a></code> to compute direct
+posterior probabilities of any clinically relevant risk difference:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  non_po <span class="op">=</span> <span class="op">~</span><span class="va">arm</span>,</span>
+<span>  non_po_sp <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">8</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions</a></span><span class="op">(</span><span class="va">fit_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;      arm Estimate 2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;  control    0.230 0.186  0.276</span></span>
+<span><span class="co">#&gt;  drug       0.365 0.311  0.415</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="va">cmp_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="va">cmp_b</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.135 0.0637  0.202</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span>
+<span></span>
+<span><span class="co"># Posterior probabilities of clinically relevant benefit</span></span>
+<span><span class="va">rd_draws</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/posterior_draws.html" class="external-link">posterior_draws</a></span><span class="op">(</span><span class="va">cmp_b</span><span class="op">)</span><span class="op">$</span><span class="va">draw</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  <span class="st">"Pr(RD &gt; 0)"</span>    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">rd_draws</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span>,</span>
+<span>  <span class="st">"Pr(RD &gt; 0.05)"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">rd_draws</span> <span class="op">&gt;</span> <span class="fl">0.05</span><span class="op">)</span>,</span>
+<span>  <span class="st">"Pr(RD &gt; 0.10)"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">rd_draws</span> <span class="op">&gt;</span> <span class="fl">0.10</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt;    Pr(RD &gt; 0) Pr(RD &gt; 0.05) Pr(RD &gt; 0.10) </span></span>
+<span><span class="co">#&gt;        1.0000        0.9935        0.8415</span></span></code></pre></div>
+<p>In the Results section, pair the raw counts with the posterior
+response rates, the risk difference and its 95% credible interval, and
+the pre-specified posterior probability of clinical benefit (for
+example: <em>“The Bayesian model estimated a risk difference of 13.6
+percentage points (95% CrI 6.7 to 20.4), with posterior probability
+&gt;0.99 of a positive effect and 0.99 of a benefit exceeding 5
+percentage points”</em>), alongside the frequentist logistic regression
+check.</p>
 <p><strong>Figure.</strong> The percentage of patients at or below each
 cutoff, by arm, observed and fitted, shows the result at the target and
 at all others. The code is short:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span></span>
@@ -338,6 +472,7 @@ at all others. The code is short:</p>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_cartesian.html" class="external-link">coord_cartesian</a></span><span class="op">(</span>xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">6</span>, <span class="fl">11</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"HbA1c at 24 weeks (%)"</span>, y <span class="op">=</span> <span class="st">"Patients at or below"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="planning-and-reporting_files/figure-html/figure-1.png" class="r-plt" alt="Percentage of patients at or below each HbA1c cutoff by arm, with smooth fitted curves over stepped observed percentages." width="100%"></p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="questions-from-reviewers">Questions from reviewers<a class="anchor" aria-label="anchor" href="#questions-from-reviewers"></a>
@@ -388,13 +523,53 @@ purposes and just missed a very strict criterion. If it is larger than
 about <code>1e-06</code>, do not use the results: the estimate may look
 fine while the standard error is far off. In both cases, refit with a
 smaller <code>df</code>:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, non_po <span class="op">=</span> <span class="op">~</span><span class="va">arm</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span>, cutoff <span class="op">=</span> <span class="fl">7</span>, df <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span></code></pre></div>
 <p>Go down to 5 or 4 if needed. In our simulations, this first happened
 in about 4% of fits with <code>non_po</code> and an estimated penalty.
 If it persists, check for a covariate that separates the outcome
 completely, for a tiny group, or for an outcome with few distinct
 values.</p>
+</div>
+<div class="section level3">
+<h3 id="checking-a-bayesian-fit-bcppo_diagnostics">Checking a Bayesian fit (<code>bcppo_diagnostics()</code>)<a class="anchor" aria-label="anchor" href="#checking-a-bayesian-fit-bcppo_diagnostics"></a>
+</h3>
+<p>Before reporting any <code><a href="../reference/bcppo.html">bcppo()</a></code> result, inspect the NUTS
+diagnostics:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/bcppo_diagnostics.html">bcppo_diagnostics</a></span><span class="op">(</span><span class="va">fit_b</span><span class="op">)</span></span>
+<span><span class="co">#&gt; bcppo MCMC Diagnostics</span></span>
+<span><span class="co">#&gt;   Chains: 4 | Warmup: 500 | Sampling: 500 (2000 total draws)</span></span>
+<span><span class="co">#&gt;   Divergences:   0 (per chain: 0, 0, 0, 0)</span></span>
+<span><span class="co">#&gt;   Max treedepth: 0 hits at depth 10</span></span>
+<span><span class="co">#&gt;   E-BFMI:        min = 0.950 (per chain: 0.950, 0.997, 1.001, 1.042)</span></span>
+<span><span class="co">#&gt;   Max R-hat:     1.008 | Min ESS bulk: 675.5 | Min ESS tail: 782.3</span></span>
+<span><span class="co">#&gt;   Step size:     0.122, 0.117, 0.099, 0.141 | Metric: diag_e</span></span>
+<span><span class="co">#&gt;   Wall time:     2.25s (warmup max 1.34s, sampling max 0.91s)</span></span></code></pre></div>
+<p>Use this reporting checklist:</p>
+<ul>
+<li>
+<strong>Divergent transitions:</strong> should be <code>0</code>. If
+any occur after warmup, refit with <code>adapt_delta = 0.95</code> (or
+<code>0.99</code>), tighten weakly identified smooth/non-PO prior scales
+in <code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code>, or reduce <code>df</code>.</li>
+<li>
+<strong>Max treedepth hits:</strong> should be <code>0</code>. If
+transitions saturate the tree depth, raise <code>max_treedepth</code>
+(for example, <code>max_treedepth = 12</code>).</li>
+<li>
+<strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>R</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{R}</annotation></semantics></math>
+and effective sample size:</strong> aim for
+<code>Max R-hat &lt;= 1.01</code> and both bulk and tail ESS of at least
+<code>400</code> so that 95% credible intervals are stable. If either is
+short, increase <code>iter_warmup</code> and
+<code>iter_sampling</code>.</li>
+<li>
+<strong>E-BFMI:</strong> should be at least <code>0.3</code> across
+all chains. Lower values point to slow tail exploration; stronger
+regularization or simpler <code>non_po</code> terms usually resolve
+it.</li>
+</ul>
 </div>
 <div class="section level3">
 <h3 id="the-result-differs-a-lot-from-logistic-regression">The result differs a lot from logistic regression<a class="anchor" aria-label="anchor" href="#the-result-differs-a-lot-from-logistic-regression"></a>
@@ -444,15 +619,18 @@ is, and you can ignore it.</p>
 <div class="section level3">
 <h3 id="it-is-slow">It is slow<a class="anchor" aria-label="anchor" href="#it-is-slow"></a>
 </h3>
-<p>Most models fit in well under a second. Smooth terms inside
-<code>non_po</code> and random intercepts with hundreds of groups take
-longer, because the number of parameters grows quickly.</p>
+<p>Most <code><a href="../reference/cppo.html">cppo()</a></code> models fit in well under a second. Smooth
+terms inside <code>non_po</code> and random intercepts with hundreds of
+groups take longer, because the number of parameters grows quickly. For
+<code><a href="../reference/bcppo.html">bcppo()</a></code>, the Stan program compiles once per R session and
+is cached; after that, most models sample in a few seconds across
+parallel chains.</p>
 </div>
 </div>
 <div class="section level2">
 <h2 id="cite-the-package">Cite the package<a class="anchor" aria-label="anchor" href="#cite-the-package"></a>
 </h2>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/citation.html" class="external-link">citation</a></span><span class="op">(</span><span class="st">"cppo"</span><span class="op">)</span></span></code></pre></div>
 <p>Give the version number as well. The package is young, and details
 may change.</p>

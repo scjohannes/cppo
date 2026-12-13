@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -286,9 +287,11 @@ html[data-bs-theme="dark"] .cppo-viz {
   background: var(--cv-accent-bg);
 }
 </style>
-<p>This article documents what <code><a href="../reference/cppo.html">cppo()</a></code> fits. It is written
-for readers who want to check, extend or reimplement the method. For
-guidance on using the package, see <a href="statistical-overview.html">cppo for statisticians</a>.</p>
+<p>This article documents the model shared by <code><a href="../reference/cppo.html">cppo()</a></code>
+(penalized likelihood and Laplace REML) and <code><a href="../reference/bcppo.html">bcppo()</a></code>
+(Bayesian Hamiltonian Monte Carlo via <code>stanli</code>). It is
+written for readers who want to check, extend or reimplement the method.
+For guidance on using the package, see <a href="statistical-overview.html">cppo for statisticians</a>.</p>
 <div class="section level2">
 <h2 id="the-model">The model<a class="anchor" aria-label="anchor" href="#the-model"></a>
 </h2>
@@ -394,10 +397,11 @@ by positive factors, so
 remains strictly decreasing. Every parameter value gives a valid
 distribution for every
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>,
-so no constraints are needed during fitting. Simulated parameter draws
-and finite-difference steps, as used by <code>marginaleffects</code>,
-are always valid too. The price is that the log odds ratio is no longer
-linear in a continuous
+so no constraints are needed during optimization (<code><a href="../reference/cppo.html">cppo()</a></code>)
+or Hamiltonian Monte Carlo sampling (<code><a href="../reference/bcppo.html">bcppo()</a></code>). Posterior
+draws, simulated parameter draws, and finite-difference steps as used by
+<code>marginaleffects</code> are always valid too. The price is that the
+log odds ratio is no longer linear in a continuous
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>.</p>
 <p><a href="parameterization.html">The parameterization in pictures</a>
 compares the two approaches step by step. The illustration below shows
@@ -813,8 +817,11 @@ and the cutoff, a window does not help.</p>
 <div class="section level2">
 <h2 id="parameters">Parameters<a class="anchor" aria-label="anchor" href="#parameters"></a>
 </h2>
-<p><code>coef(fit)</code> returns one unconstrained vector,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>β</mi><mo>,</mo><mi>η</mi><mo>,</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\theta = (\beta, \eta, d)</annotation></semantics></math>:</p>
+<p>Both <code><a href="../reference/cppo.html">cppo()</a></code> and <code><a href="../reference/bcppo.html">bcppo()</a></code> parameterize the
+model with the same unconstrained vector
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>β</mi><mo>,</mo><mi>η</mi><mo>,</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\theta = (\beta, \eta, d)</annotation></semantics></math>,
+returned by <code>coef(fit)</code> (penalized MLE for
+<code><a href="../reference/cppo.html">cppo()</a></code>, posterior summary for <code><a href="../reference/bcppo.html">bcppo()</a></code>):</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -862,11 +869,22 @@ other than 0/1 indicators and the columns of <code>s()</code> are
 centered and scaled before fitting, so that a given smoothing parameter
 means the same for covariates in different units. The transformation is
 stored and applied to new data.</p>
-<p>The parameters are estimated by penalized maximum likelihood, using
-Newton’s method with analytic first and second derivatives. The
-penalties, smoothing parameter selection and covariance matrices are
-described in <a href="penalties-and-inference.html">Penalties and
-inference</a>.</p>
+<p>The same model and likelihood are estimated in two ways:</p>
+<ul>
+<li>
+<code><a href="../reference/cppo.html">cppo()</a></code> maximizes the penalized log-likelihood using
+Newton’s method with analytic first and second derivatives, selecting
+smoothing parameters by Laplace REML. The penalties, smoothing parameter
+selection, and covariance matrices are described in <a href="penalties-and-inference.html">Penalties and inference</a>.</li>
+<li>
+<code><a href="../reference/bcppo.html">bcppo()</a></code> places Gaussian and
+half-Student-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
+or half-Normal priors on the same parameter blocks and samples the full
+joint posterior with Hamiltonian Monte Carlo (NUTS) via
+<code>stanli</code>. Priors, spectral whitening, and sampling
+diagnostics are described in <a href="bayesian-model.html">Bayesian
+model and sampling</a>.</li>
+</ul>
 </div>
 <div class="section level2">
 <h2 id="predictions">Predictions<a class="anchor" aria-label="anchor" href="#predictions"></a>
@@ -938,7 +956,10 @@ Unknown groups, and all groups if <code>re_form = NA</code>, get
 zero.</p>
 <p>Averages over a population, risk differences and risk ratios are left
 to <code>marginaleffects</code>, which calls <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> and
-applies the delta method with <code>vcov(fit)</code>.</p>
+applies the delta method with <code>vcov(fit)</code> for
+<code><a href="../reference/cppo.html">cppo()</a></code> fits, or propagates the posterior draws directly to
+produce posterior summaries and credible intervals for
+<code><a href="../reference/bcppo.html">bcppo()</a></code> fits.</p>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>

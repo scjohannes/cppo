@@ -72,6 +72,35 @@ avg_comparisons(fit_age, variables = "arm")
 #> Comparison: drug - control
 ```
 
+The same formula works with
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md), which
+places a hierarchical prior on the curve’s wiggliness and averages over
+its uncertainty rather than fixing it at a single REML estimate:
+
+``` r
+
+fit_age_b <- bcppo(
+  hba1c ~ arm + baseline + s(age),
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 2
+)
+#> Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.016).
+#> Consider increasing `iter_warmup` and `iter_sampling`.
+
+avg_comparisons(fit_age_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.142 0.0879  0.197
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
 You do not choose the shape. The model picks it from the data, with a
 preference for straight lines when there is little evidence of anything
 else. (If you know `mgcv`, this is the same idea and notation. You do
@@ -181,6 +210,33 @@ avg_comparisons(fit_site, variables = "arm")
 #> Comparison: drug - control
 ```
 
+With [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md),
+`(1 | site)` fits the same random intercepts and gives a full posterior
+for both the treatment comparison and the hospital-to-hospital
+variation:
+
+``` r
+
+fit_site_b <- bcppo(
+  hba1c ~ arm + baseline + (1 | site),
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 103
+)
+
+avg_comparisons(fit_site_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>      0.14 0.0798  0.203
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
 This is a *random intercept*, as in `lme4`. It is a good choice when
 patients are randomized within hospitals, since differences between
 hospitals then no longer blur the treatment comparison.
@@ -189,6 +245,36 @@ returns the estimated hospital effects and their standard deviation,
 which is 0.31 on the log odds scale. In a hospital one standard
 deviation better than average, the odds of success are about 1.4 times
 those in an average hospital.
+
+On a `bcppo` fit,
+[`cppo_ranef()`](https://scjohannes.github.io/cppo/reference/cppo_ranef.md)
+returns posterior means, standard deviations, and 95% credible intervals
+for both the hospital SD (`"sd_summary"`) and each individual hospital
+effect, making it easy to compare with the frequentist estimate:
+
+``` r
+
+# Frequentist hospital SD vs Bayesian posterior summary
+c(frequentist = attr(cppo_ranef(fit_site), "sd")[["site"]])
+#> frequentist 
+#>      0.3053
+attr(cppo_ranef(fit_site_b), "sd_summary")
+#>      Estimate Est.Error    Q2.5  Q97.5
+#> site   0.3152    0.1282 0.05858 0.5911
+
+# First few hospital intercepts (frequentist vs Bayesian posterior)
+head(cppo_ranef(fit_site)$site)
+#>      S01      S02      S03      S04      S05      S06 
+#> -0.29109 -0.15272  0.23247  0.32016 -0.02421  0.14466
+head(cppo_ranef(fit_site_b)$site)
+#>     Estimate Est.Error    Q2.5  Q97.5
+#> S01 -0.29159    0.2608 -0.8471 0.1500
+#> S02 -0.14895    0.2485 -0.6695 0.3014
+#> S03  0.22253    0.2549 -0.2208 0.7789
+#> S04  0.31972    0.2671 -0.1092 0.8975
+#> S05 -0.02105    0.2239 -0.5009 0.4328
+#> S06  0.14043    0.2384 -0.3131 0.6593
+```
 
 Nested groups, such as wards within hospitals, are written
 `(1 | hospital/ward)`. Only intercepts are supported. A treatment effect
@@ -213,7 +299,11 @@ avg_comparisons(adjusted, variables = "arm", vcov = ~site)
 
 The estimate is the same as before. Only the uncertainty changes. This
 is the usual choice when whole hospitals were randomized, or when the
-same patient contributes several measurements.
+same patient contributes several measurements. (Cluster-robust
+`vcov = ~site` applies to
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) fits;
+with [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md),
+account for hospitals directly with `(1 | site)`.)
 
 It needs enough groups. With fewer than about 30 or 40, these standard
 errors are unreliable and tend to be too small. The 20 hospitals here
@@ -228,6 +318,106 @@ reason to prefer it.
 | Whole hospitals randomized, many of them | Corrected standard errors |
 | Whole hospitals randomized, few of them | Random intercept, with caution. Talk to a statistician |
 | Several measurements per patient | Corrected standard errors, `vcov = ~patient` |
+
+## Setting priors for smooths and study sites
+
+When you use
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md),
+smooth terms `s()` and random intercepts `(1 | site)` each have a
+standard deviation parameter $`\tau`$ that controls how much the curve
+can bend or how much hospitals can differ on the log-odds scale. By
+default,
+[`bcppo_priors()`](https://scjohannes.github.io/cppo/reference/bcppo_priors.md)
+places weakly informative Half-Student-$`t`$ priors on both:
+
+- **Smooths:** `smooth_sd = 1.5`, `smooth_df = 3` (allows a substantial
+  curve while shrinking unnecessary wiggles toward a straight line).
+- **Study sites:** `re_sd = 1.0`, `re_df = 3` (expects most hospitals to
+  lie within a factor of roughly $`\exp(1) \approx 2.7`$ in odds from an
+  average hospital, with heavier tails in case a few sites stand out).
+
+When a trial has few hospitals or you expect only modest curvature,
+tighter priors help stabilize the scale estimates. Setting
+`smooth_df = Inf` or `re_df = Inf` switches from a Half-Student-$`t`$
+prior to a lighter-tailed Half-Normal prior:
+
+``` r
+
+priors_tight <- bcppo_priors(
+  smooth_sd = 0.5, smooth_df = Inf,
+  re_sd = 0.5, re_df = 3
+)
+priors_tight
+#> bcppo prior specification:
+#>   Centered intercept : Normal(0, 5)
+#>   Parametric slopes  : Normal(0, 2.5) [autoscaled]
+#>   Baseline eta       : Normal(log(8/J), 2.5)
+#>   1D smooth SD (tau) : Half-Normal(0, 0.5)
+#>   Random effect SD   : Half-Student-t(df = 3)(0, 0.5)
+#>   Non-PO SD (tau)    : Half-Normal(0, 1)
+
+fit_prior_b <- bcppo(
+  hba1c ~ arm + baseline + s(age) + (1 | site),
+  data = diabetes_trial,
+  cutoff = 7,
+  priors = priors_tight,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 4
+)
+#> Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.012).
+#> Consider increasing `iter_warmup` and `iter_sampling`.
+
+avg_comparisons(fit_prior_b, variables = "arm")
+#> 
+#>  Estimate 2.5 % 97.5 %
+#>     0.143 0.084  0.199
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+attr(cppo_ranef(fit_prior_b), "sd_summary")
+#>      Estimate Est.Error    Q2.5  Q97.5
+#> site   0.2996    0.1269 0.05103 0.5692
+```
+
+If a model has several smooths or grouping factors, pass named vectors
+to set scales term by term, such as `smooth_sd = c("s(age)" = 0.5)` or
+`re_sd = c(site = 0.5)`.
+
+You can also fix a smooth’s penalty directly inside the formula with
+`sp`, just as in
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md). In
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md), a
+fixed `sp` fixes the smooth scale at $`\tau = 1 / \sqrt{\text{sp}}`$
+instead of estimating it:
+
+``` r
+
+fit_fixsp_b <- bcppo(
+  hba1c ~ arm + baseline + s(age, sp = 10) + (1 | site),
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 5
+)
+
+avg_comparisons(fit_fixsp_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.142 0.0845    0.2
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+For the full prior hierarchy and parameterization, see [Bayesian model
+and
+sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.md).
 
 ## Putting it together
 
@@ -244,6 +434,32 @@ avg_comparisons(fit_all, variables = "arm")
 #> 
 #>  Estimate Std. Error    z Pr(>|z|)    S  2.5 % 97.5 %
 #>     0.144     0.0294 4.89   <0.001 19.9 0.0862  0.202
+#> 
+#> Term: arm
+#> Type: response
+#> Comparison: drug - control
+```
+
+And the same combined model with
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md):
+
+``` r
+
+fit_all_b <- bcppo(
+  hba1c ~ arm + baseline + s(age) + (1 | site),
+  non_po = ~arm,
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 6
+)
+
+avg_comparisons(fit_all_b, variables = "arm")
+#> 
+#>  Estimate  2.5 % 97.5 %
+#>     0.141 0.0801  0.202
 #> 
 #> Term: arm
 #> Type: response

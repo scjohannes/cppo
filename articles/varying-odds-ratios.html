@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -114,8 +115,8 @@ mmol/L or lower.</p>
 the drug to lower high glucose and to leave low glucose alone. The
 picture alone cannot show that, because such curves always meet at 0%
 and at 100%. The check further down can.</p>
-<p>Here is what logistic regression and the default <code>cppo</code>
-model make of it:</p>
+<p>Here is what logistic regression and the default <code><a href="../reference/cppo.html">cppo()</a></code>
+and <code><a href="../reference/bcppo.html">bcppo()</a></code> models make of it:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">diabetes_trial</span><span class="op">$</span><span class="va">responder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">diabetes_trial</span><span class="op">$</span><span class="va">glucose</span> <span class="op">&lt;=</span> <span class="fl">7</span><span class="op">)</span></span>
 <span></span>
@@ -138,11 +139,32 @@ model make of it:</p>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
 <span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
-<p>The two disagree: 13.5 against 18.0 percentage points. The
-<code>cppo</code> interval is narrower, as before, but narrow is only
-useful if it is in the right place. Because these data are simulated, we
-know the true difference is about 12 points. The default model
-overshoots.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_po_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">glucose</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">10</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_po_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate 2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.179 0.125  0.236</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<p>The two disagree: 13.5 against 18.0 percentage points (and Bayesian
+<code><a href="../reference/bcppo.html">bcppo()</a></code> with a single odds ratio agrees with
+<code><a href="../reference/cppo.html">cppo()</a></code>, because both share the same proportional odds
+assumption). The proportional odds interval is narrower, as before, but
+narrow is only useful if it is in the right place. Because these data
+are simulated, we know the true difference is about 12 points. The
+default model overshoots.</p>
 <p>The reason is how the drug works. It has a large effect at high
 cutoffs. A model with one odds ratio averages over all cutoffs, and so
 it carries some of that large effect down to 7.0, where the real one is
@@ -154,7 +176,7 @@ smaller.</p>
 <p>Run a logistic regression at several cutoffs and compare the odds
 ratios. This is the same check as in the introduction, wrapped in a
 function you can reuse:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">or_by_cutoff</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">outcome</span>, <span class="va">cutoffs</span>, <span class="va">data</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">cutoffs</span>, <span class="kw">function</span><span class="op">(</span><span class="va">k</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="va">data</span><span class="op">$</span><span class="va">below</span> <span class="op">&lt;-</span> <span class="va">data</span><span class="op">[[</span><span class="va">outcome</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;=</span> <span class="va">k</span></span>
@@ -171,7 +193,7 @@ function you can reuse:</p>
 <span><span class="op">}</span></span>
 <span></span>
 <span><span class="va">ors</span> <span class="op">&lt;-</span> <span class="fu">or_by_cutoff</span><span class="op">(</span><span class="st">"glucose"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">6</span>, <span class="fl">6.5</span>, <span class="fl">7</span>, <span class="fl">8</span>, <span class="fl">9</span>, <span class="fl">10</span><span class="op">)</span>, <span class="va">diabetes_trial</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p_or</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">ors</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">cutoff</span>, <span class="va">or</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_linerange.html" class="external-link">geom_pointrange</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>ymin <span class="op">=</span> <span class="va">low</span>, ymax <span class="op">=</span> <span class="va">high</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html" class="external-link">scale_y_log10</a></span><span class="op">(</span>breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">5</span>, <span class="fl">10</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
@@ -193,8 +215,10 @@ together, and the ones at the ends are always noisy.</p>
 <h2 id="let-the-odds-ratio-vary">Let the odds ratio vary<a class="anchor" aria-label="anchor" href="#let-the-odds-ratio-vary"></a>
 </h2>
 <p>Name the treatment in <code>non_po</code> (“not proportional odds”)
-and its odds ratio is allowed to change smoothly with the cutoff:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+and its odds ratio is allowed to change smoothly with the cutoff. The
+same argument works in both <code><a href="../reference/cppo.html">cppo()</a></code> and
+<code><a href="../reference/bcppo.html">bcppo()</a></code>:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_npo</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span></span>
 <span>  <span class="va">glucose</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
 <span>  non_po <span class="op">=</span> <span class="op">~</span><span class="va">arm</span>,</span>
@@ -210,16 +234,39 @@ and its odds ratio is allowed to change smoothly with the cutoff:</p>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
 <span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
-<p>The estimate is now 13.4 points, next to the logistic regression. Its
-standard error is 3.4, between that of the default model (2.8) and that
-of logistic regression (3.8). That is the trade: more flexibility, less
-borrowing between cutoffs, less of a gain in precision.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_npo_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">glucose</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  non_po <span class="op">=</span> <span class="op">~</span><span class="va">arm</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">11</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_npo_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.132 0.0648    0.2</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<p>The frequentist estimate is now 13.4 points, next to the logistic
+regression, and the Bayesian posterior estimate and 95% credible
+interval agree closely while also propagating uncertainty in how much
+the odds ratio varies across cutoffs. The frequentist standard error is
+3.4, between that of the default model (2.8) and that of logistic
+regression (3.8). That is the trade: more flexibility, less borrowing
+between cutoffs, less of a gain in precision.</p>
 <p>Keep the variable in the main formula as well. <code>non_po</code>
 adds flexibility on top of it.</p>
 <p>You can draw the odds ratio the model has learned. Predict the chance
 of being below each cutoff for two otherwise identical patients, and
 compare the odds:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">grid</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">5.8</span>, <span class="fl">10.2</span>, by <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span>
 <span><span class="va">two</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>arm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"control"</span>, <span class="st">"drug"</span><span class="op">)</span>, baseline <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span>
 <span><span class="va">log_odds</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">qlogis</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_npo</span>, newdata <span class="op">=</span> <span class="va">two</span>, cutoff <span class="op">=</span> <span class="va">grid</span><span class="op">)</span><span class="op">)</span></span>
@@ -249,8 +296,9 @@ was too little data to tell, above all in a small study. The estimate is
 then pulled toward that of the default model, and its confidence
 interval can be too narrow.</p>
 <p>If you would rather guarantee some flexibility, fix the penalty
-yourself with <code>non_po_sp</code>:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+yourself with <code>non_po_sp</code> — in either <code><a href="../reference/cppo.html">cppo()</a></code> or
+<code><a href="../reference/bcppo.html">bcppo()</a></code>:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_fixed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span></span>
 <span>  <span class="va">glucose</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
 <span>  non_po <span class="op">=</span> <span class="op">~</span><span class="va">arm</span>,</span>
@@ -267,11 +315,165 @@ yourself with <code>non_po_sp</code>:</p>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
 <span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_fixed_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">glucose</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  non_po <span class="op">=</span> <span class="op">~</span><span class="va">arm</span>,</span>
+<span>  non_po_sp <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">12</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_fixed_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.125 0.0557  0.194</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
 <p>Small values mean more flexibility. With a value around 2, the model
 hardly resists a change in the odds ratio, while its curve is still kept
 smooth. You are unlikely to miss a departure, but you also keep less of
 the gain in precision. The value does not depend on the units of the
 outcome. Why 2 is a weak penalty is explained in <a href="penalties-and-inference.html">Penalties and inference</a>.</p>
+</div>
+<div class="section level3">
+<h3 id="controlling-non-po-shrinkage-with-priors">Controlling non-PO shrinkage with priors<a class="anchor" aria-label="anchor" href="#controlling-non-po-shrinkage-with-priors"></a>
+</h3>
+<p>When <code>non_po_sp</code> is left at <code>NULL</code>,
+<code><a href="../reference/bcppo.html">bcppo()</a></code> estimates the non-PO deviation scale
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><mn>1</mn><mi>/</mi><msqrt><mi>λ</mi></msqrt></mrow><annotation encoding="application/x-tex">\tau = 1 / \sqrt{\lambda}</annotation></semantics></math>
+from the data under a hierarchical prior controlled by
+<code>bcppo_priors(npo_sd = ..., npo_df = ...)</code>:</p>
+<ul>
+<li>
+<strong>Default (<code>npo_sd = 1.0, npo_df = Inf</code>)</strong>:
+a half-Normal(0, 1) prior on
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>.
+It allows substantial departures from proportional odds when the data
+support them while reining in extreme excursions in sparse tails.</li>
+<li>
+<strong>Tighter <code>npo_sd</code> (e.g.,
+<code>0.1</code>)</strong>: expresses stronger prior belief in
+proportional odds, pulling
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>
+toward zero and shifting the risk difference closer to the strict
+proportional odds fit.</li>
+<li>
+<strong>Larger <code>npo_sd</code> or finite <code>npo_df</code>
+(e.g., <code>npo_sd = 1.5, npo_df = 3</code>)</strong>: a heavier-tailed
+half-Student-t prior that permits sharper changes in the odds ratio
+across cutoffs.</li>
+</ul>
+<p>Compare these prior choices on fasting glucose:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_npo_tight</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">glucose</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  non_po <span class="op">=</span> <span class="op">~</span><span class="va">arm</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  priors <span class="op">=</span> <span class="fu"><a href="../reference/bcppo_priors.html">bcppo_priors</a></span><span class="op">(</span>npo_sd <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">13</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">fit_npo_loose</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">glucose</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  non_po <span class="op">=</span> <span class="op">~</span><span class="va">arm</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  priors <span class="op">=</span> <span class="fu"><a href="../reference/bcppo_priors.html">bcppo_priors</a></span><span class="op">(</span>npo_sd <span class="op">=</span> <span class="fl">1.5</span>, npo_df <span class="op">=</span> <span class="fl">3</span><span class="op">)</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  adapt_delta <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">14</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: `bcppo()` encountered 1 divergent transition(s) after warmup. Consider</span></span>
+<span><span class="co">#&gt; increasing `adapt_delta` (e.g., `adapt_delta = 0.95` or `0.99`) or reducing `df`.</span></span>
+<span></span>
+<span><span class="va">bayes_row</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">label</span>, <span class="va">fit</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">a</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span>  <span class="va">tau_val</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">taus</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%.2f"</span>, <span class="va">fit</span><span class="op">$</span><span class="va">taus</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span> <span class="kw">else</span> <span class="st">"0 (PO)"</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>    Specification <span class="op">=</span> <span class="va">label</span>,</span>
+<span>    RD <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu">pp</span><span class="op">(</span><span class="va">a</span><span class="op">$</span><span class="va">estimate</span><span class="op">)</span>, <span class="st">"points"</span><span class="op">)</span>,</span>
+<span>    CrI <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu">pp</span><span class="op">(</span><span class="va">a</span><span class="op">$</span><span class="va">conf.low</span><span class="op">)</span>, <span class="st">"to"</span>, <span class="fu">pp</span><span class="op">(</span><span class="va">a</span><span class="op">$</span><span class="va">conf.high</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    Tau <span class="op">=</span> <span class="va">tau_val</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
+<span>    <span class="fu">bayes_row</span><span class="op">(</span><span class="st">"Strict PO (no non_po)"</span>, <span class="va">fit_po_b</span><span class="op">)</span>,</span>
+<span>    <span class="fu">bayes_row</span><span class="op">(</span><span class="st">"Tight prior: npo_sd = 0.1"</span>, <span class="va">fit_npo_tight</span><span class="op">)</span>,</span>
+<span>    <span class="fu">bayes_row</span><span class="op">(</span><span class="st">"Default prior: npo_sd = 1.0"</span>, <span class="va">fit_npo_b</span><span class="op">)</span>,</span>
+<span>    <span class="fu">bayes_row</span><span class="op">(</span><span class="st">"Heavy-tailed: npo_sd = 1.5, npo_df = 3"</span>, <span class="va">fit_npo_loose</span><span class="op">)</span>,</span>
+<span>    <span class="fu">bayes_row</span><span class="op">(</span><span class="st">"Fixed weak penalty: non_po_sp = 2"</span>, <span class="va">fit_fixed_b</span><span class="op">)</span></span>
+<span>  <span class="op">)</span>,</span>
+<span>  col.names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Bayesian specification"</span>, <span class="st">"Risk difference"</span>, <span class="st">"95% CrI"</span>, <span class="st">"Mean tau"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<table style="width:100%;" class="table">
+<colgroup>
+<col width="50%">
+<col width="20%">
+<col width="16%">
+<col width="11%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Bayesian specification</th>
+<th align="left">Risk difference</th>
+<th align="left">95% CrI</th>
+<th align="left">Mean tau</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Strict PO (no non_po)</td>
+<td align="left">17.9 points</td>
+<td align="left">12.5 to 23.6</td>
+<td align="left">0 (PO)</td>
+</tr>
+<tr class="even">
+<td align="left">Tight prior: npo_sd = 0.1</td>
+<td align="left">14.6 points</td>
+<td align="left">8.2 to 20.6</td>
+<td align="left">0.16</td>
+</tr>
+<tr class="odd">
+<td align="left">Default prior: npo_sd = 1.0</td>
+<td align="left">13.2 points</td>
+<td align="left">6.5 to 20.0</td>
+<td align="left">0.38</td>
+</tr>
+<tr class="even">
+<td align="left">Heavy-tailed: npo_sd = 1.5, npo_df = 3</td>
+<td align="left">13.2 points</td>
+<td align="left">6.8 to 19.7</td>
+<td align="left">0.39</td>
+</tr>
+<tr class="odd">
+<td align="left">Fixed weak penalty: non_po_sp = 2</td>
+<td align="left">12.5 points</td>
+<td align="left">5.6 to 19.4</td>
+<td align="left">0.71</td>
+</tr>
+</tbody>
+</table>
+<p>Tightening <code>npo_sd</code> shrinks
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>
+and pulls the estimate partway back toward strict proportional odds; the
+default <code>npo_sd = 1.0</code> and heavier-tailed
+<code>npo_df = 3</code> priors let the data bend the odds-ratio curve
+freely toward the true effect of 12 points. See <a href="bayesian-model.html">Bayesian model and sampling</a>
+(<code><a href="../articles/bayesian-model.html">vignette("bayesian-model")</a></code>) for the exact penalty and
+prior parameterization.</p>
 </div>
 </div>
 <div class="section level2">
@@ -289,7 +491,7 @@ back to HbA1c, where one odds ratio works well, and spoil it. Suppose
 the drug had badly harmed the sickest patients, adding 3 points to every
 HbA1c above 8 in the drug arm. Nobody crosses the target of 7.0 because
 of this, so the effect <em>at the target</em> is untouched.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">spoiled</span> <span class="op">&lt;-</span> <span class="va">diabetes_trial</span></span>
 <span><span class="va">harmed</span> <span class="op">&lt;-</span> <span class="va">spoiled</span><span class="op">$</span><span class="va">arm</span> <span class="op">==</span> <span class="st">"drug"</span> <span class="op">&amp;</span> <span class="va">spoiled</span><span class="op">$</span><span class="va">hba1c</span> <span class="op">&gt;</span> <span class="fl">8</span></span>
 <span><span class="va">spoiled</span><span class="op">$</span><span class="va">hba1c</span><span class="op">[</span><span class="va">harmed</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">spoiled</span><span class="op">$</span><span class="va">hba1c</span><span class="op">[</span><span class="va">harmed</span><span class="op">]</span> <span class="op">+</span> <span class="fl">3</span></span></code></pre></div>
@@ -299,7 +501,7 @@ and without a window from 6 to 8:</p>
 <p>With exact values, the harm is plain to see. With the window, every
 patient above 8 sits at the edge, and the two data sets look alike. The
 estimates agree with this:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rd</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">data</span>, <span class="va">...</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, data <span class="op">=</span> <span class="va">data</span>, cutoff <span class="op">=</span> <span class="fl">7</span>, <span class="va">...</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span><span class="op">$</span><span class="va">estimate</span></span>
@@ -317,6 +519,47 @@ estimates agree with this:</p>
 the target. The model with a window does not move at all, because a
 patient above 8 counts as “above 8” whether the value is 9 or 12. The
 true difference is 12.8 points.</p>
+<p><code><a href="../reference/bcppo.html">bcppo()</a></code> behaves the exact same way with
+<code>window = c(6, 8)</code>:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_win_orig_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">diabetes_trial</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  window <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">6</span>, <span class="fl">8</span><span class="op">)</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">15</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">fit_win_spoiled_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bcppo.html">bcppo</a></span><span class="op">(</span></span>
+<span>  <span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">spoiled</span>,</span>
+<span>  cutoff <span class="op">=</span> <span class="fl">7</span>,</span>
+<span>  window <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">6</span>, <span class="fl">8</span><span class="op">)</span>,</span>
+<span>  chains <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  iter_warmup <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">15</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_win_orig_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate 2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.139 0.079  0.199</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_win_spoiled_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Estimate 2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.139 0.079  0.199</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Term: arm</span></span>
+<span><span class="co">#&gt; Type: response</span></span>
+<span><span class="co">#&gt; Comparison: drug - control</span></span></code></pre></div>
 <p><strong>That is right for the question about the target, and only for
 that.</strong> Harm in the sickest patients is a finding in itself.
 Always look at the whole distribution in each arm, and report what you
@@ -359,7 +602,7 @@ the window are no longer used.</li>
 window.</strong> These return <code>NA</code>, with a warning, and means
 are not available:</li>
 </ul>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_win</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cppo.html">cppo</a></span><span class="op">(</span><span class="va">hba1c</span> <span class="op">~</span> <span class="va">arm</span> <span class="op">+</span> <span class="va">baseline</span>, data <span class="op">=</span> <span class="va">diabetes_trial</span>, cutoff <span class="op">=</span> <span class="fl">7</span>, window <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">6</span>, <span class="fl">8</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_win</span>, newdata <span class="op">=</span> <span class="va">diabetes_trial</span><span class="op">[</span><span class="fl">1</span>, <span class="op">]</span>, cutoff <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">6.5</span>, <span class="fl">7</span>, <span class="fl">9</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: Requested `cutoff` value(s) outside the fitted window [6, 8] are</span></span>
@@ -448,6 +691,11 @@ narrower one.</p>
 the cutoff</em>.</li>
 <li>Do not use <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">AIC()</a></code> to choose between one odds ratio and
 <code>non_po</code>. It favors <code>non_po</code> too often.</li>
+<li>
+<code>non_po</code>, <code>non_po_sp</code>, and <code>window</code>
+all work identically in <code><a href="../reference/bcppo.html">bcppo()</a></code>; prior shrinkage on
+<code>non_po</code> terms is controlled via
+<code>bcppo_priors(npo_sd = ..., npo_df = ...)</code>, documented in <a href="bayesian-model.html">Bayesian model and sampling</a>.</li>
 <li>How the penalty works, with an interactive illustration: <a href="penalties-and-inference.html">Penalties and inference</a>.</li>
 </ul>
 </div>

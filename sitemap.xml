@@ -4,6 +4,7 @@
 <url><loc>https://scjohannes.github.io/cppo/LICENSE-text.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/LICENSE.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/ROADMAP.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/articles/bayesian-model.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/articles/composite-endpoints.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/articles/composite-theory.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/articles/covariates-and-sites.html</loc></url>
@@ -21,16 +22,24 @@
 <url><loc>https://scjohannes.github.io/cppo/authors.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/index.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/news/index.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/reference/bcppo.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/reference/bcppo_diagnostics.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/reference/bcppo_log_lik.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/reference/bcppo_priors.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/cens_y.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/reference/coef.bcppo.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/coef.cppo.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/reference/confint.bcppo.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/cppo-package.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/cppo.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/cppo_control.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/cppo_ranef.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/diabetes_trial.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/index.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/reference/predict.bcppo.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/predict.cppo.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/two_part_responder.html</loc></url>
+<url><loc>https://scjohannes.github.io/cppo/reference/vcov.bcppo.html</loc></url>
 <url><loc>https://scjohannes.github.io/cppo/reference/vcov.cppo.html</loc></url>
 </urlset>
 

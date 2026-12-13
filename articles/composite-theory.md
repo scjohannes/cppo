@@ -161,8 +161,17 @@ avg_comparisons(fit_cens, variables = "arm")
 The two-part model gives 12.4 points (SE 2.9), much the same.
 
 This uses the machinery for censoring to define a new outcome $`Y^\ast`$
-that equals $`Y`$ without the event and is worse than $`c`$ with it. The
-model then assumes proportional odds for $`Y^\ast`$, that is, *one* odds
+that equals $`Y`$ without the event and is worse than $`c`$ with it.
+Because it is a standard censored model via
+[`cens_y()`](https://scjohannes.github.io/cppo/reference/cens_y.md), it
+works identically with either
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) or
+[`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)
+(whereas
+[`two_part_responder()`](https://scjohannes.github.io/cppo/reference/two_part_responder.md)
+pairs an event model with a
+[`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md) fit).
+The model assumes proportional odds for $`Y^\ast`$, that is, *one* odds
 ratio for the effect on the measurement and on the event together. The
 two-part model lets these effects differ. When the treatment acts on
 them in opposite directions, as with hypoglycemia, use the two-part

@@ -58,6 +58,7 @@
 <li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -220,7 +221,8 @@ above it.</li>
 <strong>F. No effect at all.</strong> The sharp null hypothesis
 holds for the whole outcome.</li>
 </ul>
-<p>The methods:</p>
+<p>The methods (all fitted with <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> and
+<code><a href="../reference/cppo.html">cppo()</a></code>):</p>
 <ul>
 <li>
 <strong>Logistic regression</strong> on reaching the target,
@@ -1670,6 +1672,10 @@ were not studied.</li>
 <li>The six scenarios were chosen to show strengths and weaknesses. In
 practice, some are more likely than others. There will be others in
 which the fixed penalty does worse than here.</li>
+<li>Only frequentist <code><a href="../reference/cppo.html">cppo()</a></code> fits were evaluated across the
+thousands of simulated trials; Bayesian <code><a href="../reference/bcppo.html">bcppo()</a></code> fits share
+the same likelihood and departure penalty structure while integrating
+over the smoothing scale rather than fixing it at the REML mode (see <a href="bayesian-model.html">Bayesian model and sampling</a>).</li>
 <li>The authors of the package ran the study. The code is in <a href="https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-study.R" class="external-link"><code>data-raw/simulation-study.R</code></a>,
 and the curves in the interactive figure come from <a href="https://github.com/scjohannes/cppo/blob/main/data-raw/simulation-curves.R" class="external-link"><code>data-raw/simulation-curves.R</code></a>.
 You can change the scenarios and run it yourself.</li>

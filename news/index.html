@@ -36,6 +36,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-technical"><li><a class="dropdown-item" href="../articles/model-and-likelihood.html">Model and likelihood</a></li>
     <li><a class="dropdown-item" href="../articles/penalties-and-inference.html">Penalties and inference</a></li>
     <li><a class="dropdown-item" href="../articles/composite-theory.html">Composite endpoints: theory</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesian-model.html">Bayesian model and sampling</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -56,21 +57,13 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="cppo-010">cppo 0.1.0<a class="anchor" aria-label="anchor" href="#cppo-010"></a></h2>
-<p>First version.</p>
-<ul><li>Rewritten documentation, organized by reader: guides for applied researchers, an overview and a simulation study for statisticians, and separate technical articles.</li>
-<li>New article, “The parameterization in pictures”, on how <code>cppo</code> lets effects vary without linear predictors that cross.</li>
-<li>New article, “Intercurrent events in pictures”, on how <code><a href="../reference/two_part_responder.html">two_part_responder()</a></code> combines two models, how the integral is computed, and why the result is unbiased.</li>
-<li>New example data, <code>diabetes_trial</code>, used throughout.</li>
-<li>Removed <code>tmle_responder()</code>. In a randomized trial, a logistic regression standardized with <code><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons()</a></code> is an equally robust check and gave practically the same results.</li>
-</ul><p>Fixes for results that were wrong without a warning:</p>
-<ul><li>
-<code>avg_comparisons(..., vcov = ~site)</code> and <code>vcov(..., cluster = ~site)</code> now give clustered standard errors for models from <code><a href="../reference/two_part_responder.html">two_part_responder()</a></code>. Before, the clustering was ignored or applied to only one of the two models.</li>
-<li>
-<code><a href="../reference/two_part_responder.html">two_part_responder()</a></code> stops if <code>type = "ltfu"</code> is used with an event model that contains the outcome, and warns if the outcome model was fitted to the wrong patients.</li>
-<li>
-<code><a href="../reference/cppo.html">cppo()</a></code> and <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> warn if a cutoff lies outside the observed range of the outcome.</li>
-<li>
-<code>summary(fit, cluster = ~site)</code> names the standard errors it shows.</li>
+<p>Initial release.</p>
+<ul><li>Continuous cumulative-link partial proportional odds models with monotone cubic I-spline baselines, fitted either by penalized likelihood and Laplace REML (<code><a href="../reference/cppo.html">cppo()</a></code>) or by Bayesian Hamiltonian Monte Carlo / NUTS (<code><a href="../reference/bcppo.html">bcppo()</a></code>, via <code>stanli</code>).</li>
+<li>Flexible model structure shared by both engines: parametric and 2D tensor-product <code>non_po</code> deviations, 1D <code>s()</code> covariate smooths, <code>(1 | group)</code> / <code>re()</code> Gaussian random intercepts, exact/left/right/interval censoring via <code><a href="../reference/cens_y.html">cens_y()</a></code>, and <code>window</code> tail censoring around clinically relevant thresholds.</li>
+<li>Bayesian prior, diagnostic, and model-checking helpers: <code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code> for weakly informative autoscaled or custom priors, <code><a href="../reference/bcppo_diagnostics.html">bcppo_diagnostics()</a></code> for NUTS convergence and sampling summaries, and <code><a href="../reference/bcppo_log_lik.html">bcppo_log_lik()</a></code> for pointwise log-likelihood matrices compatible with <code><a href="https://mc-stan.org/loo/reference/loo.html" class="external-link">loo::loo()</a></code>.</li>
+<li>Two-part composite responder estimation (<code><a href="../reference/two_part_responder.html">two_part_responder()</a></code>) combining an intercurrent event model with a continuous outcome model under both <code>"ltfu"</code> and <code>"dependent_ae"</code> strategies, including cluster-robust covariance (<code>vcov = ~site</code>).</li>
+<li>Native S3 and ecosystem integration (<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>, <code><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted()</a></code>, <code><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef()</a></code>, <code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code>, <code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/stats/logLik.html" class="external-link">logLik()</a></code>, <code><a href="../reference/cppo_ranef.html">cppo_ranef()</a></code>, <code>marginaleffects</code>, <code>insight</code>, and <code>posterior</code>) for standardized risk differences, risk ratios, odds ratios, means, and quantiles with Wald/cluster-robust confidence intervals or posterior credible intervals.</li>
+<li>Example dataset (<code>diabetes_trial</code>) and documentation organized by reader: applied guides with paired <code><a href="../reference/cppo.html">cppo()</a></code> and <code><a href="../reference/bcppo.html">bcppo()</a></code> workflows, statistical overviews and simulation study, and technical articles covering the likelihood, penalties, composite-endpoint theory, and Bayesian sampling.</li>
 </ul></div>
   </main></div>
 
