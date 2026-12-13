@@ -1,23 +1,27 @@
 # cppo 0.1.0
 
-First version.
+Initial release.
 
-* Rewritten documentation, organized by reader: guides for applied researchers, an overview
-  and a simulation study for statisticians, and separate technical articles.
-* New article, "The parameterization in pictures", on how `cppo` lets effects vary without linear predictors
-  that cross.
-* New article, "Intercurrent events in pictures", on how `two_part_responder()` combines two models, how the
-  integral is computed, and why the result is unbiased.
-* New example data, `diabetes_trial`, used throughout.
-* Removed `tmle_responder()`. In a randomized trial, a logistic regression standardized with
-  `avg_comparisons()` is an equally robust check and gave practically the same results.
-
-Fixes for results that were wrong without a warning:
-
-* `avg_comparisons(..., vcov = ~site)` and `vcov(..., cluster = ~site)` now give clustered standard errors
-  for models from `two_part_responder()`. Before, the clustering was ignored or applied to only one of
-  the two models.
-* `two_part_responder()` stops if `type = "ltfu"` is used with an event model that contains the outcome, and
-  warns if the outcome model was fitted to the wrong patients.
-* `cppo()` and `predict()` warn if a cutoff lies outside the observed range of the outcome.
-* `summary(fit, cluster = ~site)` names the standard errors it shows.
+* Continuous cumulative-link partial proportional odds models with monotone cubic I-spline
+  baselines, fitted either by penalized likelihood and Laplace REML (`cppo()`) or by
+  Bayesian Hamiltonian Monte Carlo / NUTS (`bcppo()`, via `stanli`).
+* Flexible model structure shared by both engines: parametric and 2D tensor-product
+  `non_po` deviations, 1D `s()` covariate smooths, `(1 | group)` / `re()` Gaussian random
+  intercepts, exact/left/right/interval censoring via `cens_y()`, and `window` tail
+  censoring around clinically relevant thresholds.
+* Bayesian prior, diagnostic, and model-checking helpers: `bcppo_priors()` for weakly
+  informative autoscaled or custom priors, `bcppo_diagnostics()` for NUTS convergence and
+  sampling summaries, and `bcppo_log_lik()` for pointwise log-likelihood matrices
+  compatible with `loo::loo()`.
+* Two-part composite responder estimation (`two_part_responder()`) combining an intercurrent
+  event model with a continuous outcome model under both `"ltfu"` and `"dependent_ae"`
+  strategies, including cluster-robust covariance (`vcov = ~site`).
+* Native S3 and ecosystem integration (`predict()`, `fitted()`, `coef()`, `vcov()`,
+  `confint()`, `summary()`, `print()`, `logLik()`, `cppo_ranef()`, `marginaleffects`,
+  `insight`, and `posterior`) for standardized risk differences, risk ratios, odds ratios,
+  means, and quantiles with Wald/cluster-robust confidence intervals or posterior credible
+  intervals.
+* Example dataset (`diabetes_trial`) and documentation organized by reader: applied guides
+  with paired `cppo()` and `bcppo()` workflows, statistical overviews and simulation study,
+  and technical articles covering the likelihood, penalties, composite-endpoint theory,
+  and Bayesian sampling.

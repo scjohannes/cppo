@@ -16,7 +16,9 @@ nowhere near it.
 
 `cppo` is for this situation. It estimates the same percentages from the measurements themselves, which
 usually gives a more precise result. There is no need to assume a normal distribution or to transform
-skewed outcomes.
+skewed outcomes. Every model can be fitted either by penalized likelihood (`cppo()`, Laplace REML) or by
+full Bayesian Hamiltonian Monte Carlo (`bcppo()`, via `stanli`), using the same formula syntax and
+`marginaleffects` workflow.
 
 ## Example
 
@@ -31,15 +33,20 @@ library(marginaleffects)
 fit_glm <- glm(hba1c <= 7 ~ arm + baseline, family = binomial, data = diabetes_trial)
 avg_comparisons(fit_glm, variables = "arm")
 
-# cppo: measured outcome, with the target as cutoff
+# Frequentist cppo: measured outcome, with the target as cutoff
 fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
 avg_comparisons(fit, variables = "arm")
+
+# Bayesian bcppo: same formula, full posterior via Hamiltonian Monte Carlo
+fit_b <- bcppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7, seed = 1)
+avg_comparisons(fit_b, variables = "arm")
 ```
 
-| | More patients at target on the drug | 95% CI |
+| | More patients at target on the drug | 95% interval |
 |---|---|---|
 | Logistic regression | 12.2 percentage points | 4.5 to 20.0 |
-| `cppo` | 14.0 percentage points | 8.1 to 19.9 |
+| `cppo` (frequentist) | 14.0 percentage points | 8.1 to 19.9 |
+| `bcppo` (Bayesian) | 14.0 percentage points | 7.9 to 20.1 |
 
 **The extra precision has a price.** It comes from assuming that the drug has the same odds
 ratio at every cutoff (*proportional odds*). If that is wrong, the estimate can be
@@ -57,11 +64,19 @@ The package contains C++ code. On Windows you need
 [Rtools](https://cran.r-project.org/bin/windows/Rtools/), and on macOS the Xcode command
 line tools.
 
+To run Bayesian models with `bcppo()`, also install `stanli` and download its precompiled
+runtime once:
+
+```r
+install.packages("stanli", repos = "https://seantalts.r-universe.dev")
+stanli::stanli_install()
+```
+
 ## What it handles
 
 | Your situation | In `cppo` | Guide |
 |---|---|---|
-| A target on a continuous outcome | `cppo(y ~ arm + baseline, cutoff = 7)` | [Get started](https://scjohannes.github.io/cppo/articles/cppo.html) |
+| A target on a continuous outcome | `cppo(y ~ arm + baseline, cutoff = 7)` or `bcppo(...)` | [Get started](https://scjohannes.github.io/cppo/articles/cppo.html) |
 | The effect may differ between mild and severe cases | `non_po = ~arm` | [When the effect differs across cutoffs](https://scjohannes.github.io/cppo/articles/varying-odds-ratios.html) |
 | Results such as "<5" or "10 to 20" | `cens_y(lower, upper) ~ ...` | [Detection limits, ranges and rounding](https://scjohannes.github.io/cppo/articles/detection-limits.html) |
 | Rescue medication, dropout or side effects count as failure | `two_part_responder()` | [Composite endpoints](https://scjohannes.github.io/cppo/articles/composite-endpoints.html) |
@@ -80,7 +95,8 @@ much there is to gain and when the method fails.
 **Technical documentation:**
 [model and likelihood](https://scjohannes.github.io/cppo/articles/model-and-likelihood.html),
 [penalties and inference](https://scjohannes.github.io/cppo/articles/penalties-and-inference.html),
-[composite endpoints: theory](https://scjohannes.github.io/cppo/articles/composite-theory.html).
+[composite endpoints: theory](https://scjohannes.github.io/cppo/articles/composite-theory.html),
+[Bayesian model and sampling](https://scjohannes.github.io/cppo/articles/bayesian-model.html).
 
 ## Status
 

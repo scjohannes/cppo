@@ -58,6 +58,24 @@ fit_age <- cppo(hba1c ~ arm + baseline + s(age), data = diabetes_trial, cutoff =
 avg_comparisons(fit_age, variables = "arm")
 ```
 
+The same formula works with `bcppo()`, which places a hierarchical prior on the curve's
+wiggliness and averages over its uncertainty rather than fixing it at a single REML
+estimate:
+
+```{r smooth-bayes, eval = has_bayes}
+fit_age_b <- bcppo(
+  hba1c ~ arm + baseline + s(age),
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 2
+)
+
+avg_comparisons(fit_age_b, variables = "arm")
+```
+
 You do not choose the shape. The model picks it from the data, with a preference for
 straight lines when there is little evidence of anything else. (If you know `mgcv`, this
 is the same idea and notation. You do not need to load `mgcv`.)
@@ -138,6 +156,23 @@ fit_site <- cppo(hba1c ~ arm + baseline + (1 | site), data = diabetes_trial, cut
 avg_comparisons(fit_site, variables = "arm")
 ```
 
+With `bcppo()`, `(1 | site)` fits the same random intercepts and gives a full posterior for
+both the treatment comparison and the hospital-to-hospital variation:
+
+```{r ranef-bayes, eval = has_bayes}
+fit_site_b <- bcppo(
+  hba1c ~ arm + baseline + (1 | site),
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 103
+)
+
+avg_comparisons(fit_site_b, variables = "arm")
+```
+
 ```{r ranef-numbers, include = FALSE}
 site_sd <- attr(cppo_ranef(fit_site), "sd")[["site"]]
 ```
@@ -148,6 +183,20 @@ treatment comparison. `cppo_ranef()` returns the estimated hospital effects and 
 standard deviation, which is `r sprintf("%.2f", site_sd)` on the log odds scale. In a
 hospital one standard deviation better than average, the odds of success are about
 `r sprintf("%.1f", exp(site_sd))` times those in an average hospital.
+
+On a `bcppo` fit, `cppo_ranef()` returns posterior means, standard deviations, and 95%
+credible intervals for both the hospital SD (`"sd_summary"`) and each individual hospital
+effect, making it easy to compare with the frequentist estimate:
+
+```{r ranef-compare, eval = has_bayes}
+# Frequentist hospital SD vs Bayesian posterior summary
+c(frequentist = attr(cppo_ranef(fit_site), "sd")[["site"]])
+attr(cppo_ranef(fit_site_b), "sd_summary")
+
+# First few hospital intercepts (frequentist vs Bayesian posterior)
+head(cppo_ranef(fit_site)$site)
+head(cppo_ranef(fit_site_b)$site)
+```
 
 Nested groups, such as wards within hospitals, are written `(1 | hospital/ward)`. Only
 intercepts are supported. A treatment effect that varies between hospitals,
@@ -164,7 +213,8 @@ avg_comparisons(adjusted, variables = "arm", vcov = ~site)
 
 The estimate is the same as before. Only the uncertainty changes. This is the usual choice
 when whole hospitals were randomized, or when the same patient contributes several
-measurements.
+measurements. (Cluster-robust `vcov = ~site` applies to `cppo()` fits; with `bcppo()`,
+account for hospitals directly with `(1 | site)`.)
 
 It needs enough groups. With fewer than about 30 or 40, these standard errors are
 unreliable and tend to be too small. The 20 hospitals here are on the low side, and the
@@ -179,6 +229,69 @@ fact that the standard error shrank is no reason to prefer it.
 | Whole hospitals randomized, few of them | Random intercept, with caution. Talk to a statistician |
 | Several measurements per patient | Corrected standard errors, `vcov = ~patient` |
 
+## Setting priors for smooths and study sites
+
+When you use `bcppo()`, smooth terms `s()` and random intercepts `(1 | site)` each have a
+standard deviation parameter $\tau$ that controls how much the curve can bend or how much
+hospitals can differ on the log-odds scale. By default, `bcppo_priors()` places weakly
+informative Half-Student-$t$ priors on both:
+
+- **Smooths:** `smooth_sd = 1.5`, `smooth_df = 3` (allows a substantial curve while shrinking
+  unnecessary wiggles toward a straight line).
+- **Study sites:** `re_sd = 1.0`, `re_df = 3` (expects most hospitals to lie within a factor
+  of roughly $\exp(1) \approx 2.7$ in odds from an average hospital, with heavier tails in
+  case a few sites stand out).
+
+When a trial has few hospitals or you expect only modest curvature, tighter priors help
+stabilize the scale estimates. Setting `smooth_df = Inf` or `re_df = Inf` switches from a
+Half-Student-$t$ prior to a lighter-tailed Half-Normal prior:
+
+```{r priors-smooth-site, eval = has_bayes}
+priors_tight <- bcppo_priors(
+  smooth_sd = 0.5, smooth_df = Inf,
+  re_sd = 0.5, re_df = 3
+)
+priors_tight
+
+fit_prior_b <- bcppo(
+  hba1c ~ arm + baseline + s(age) + (1 | site),
+  data = diabetes_trial,
+  cutoff = 7,
+  priors = priors_tight,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 4
+)
+
+avg_comparisons(fit_prior_b, variables = "arm")
+attr(cppo_ranef(fit_prior_b), "sd_summary")
+```
+
+If a model has several smooths or grouping factors, pass named vectors to set scales term by
+term, such as `smooth_sd = c("s(age)" = 0.5)` or `re_sd = c(site = 0.5)`.
+
+You can also fix a smooth's penalty directly inside the formula with `sp`, just as in
+`cppo()`. In `bcppo()`, a fixed `sp` fixes the smooth scale at $\tau = 1 / \sqrt{\text{sp}}$
+instead of estimating it:
+
+```{r fixed-sp-bayes, eval = has_bayes}
+fit_fixsp_b <- bcppo(
+  hba1c ~ arm + baseline + s(age, sp = 10) + (1 | site),
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 5
+)
+
+avg_comparisons(fit_fixsp_b, variables = "arm")
+```
+
+For the full prior hierarchy and parameterization, see
+[Bayesian model and sampling](bayesian-model.html).
+
 ## Putting it together
 
 ```{r all}
@@ -190,6 +303,23 @@ fit_all <- cppo(
 )
 
 avg_comparisons(fit_all, variables = "arm")
+```
+
+And the same combined model with `bcppo()`:
+
+```{r all-bayes, eval = has_bayes}
+fit_all_b <- bcppo(
+  hba1c ~ arm + baseline + s(age) + (1 | site),
+  non_po = ~arm,
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 6
+)
+
+avg_comparisons(fit_all_b, variables = "arm")
 ```
 
 ```{r all-numbers, include = FALSE}

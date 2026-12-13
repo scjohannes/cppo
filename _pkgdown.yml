@@ -7,8 +7,9 @@ home:
   title: "cppo: responder analyses that use the measured outcome"
   description: >
     For studies that need to report how many patients reach a target: estimate it
-    without turning the measurement into yes or no. An R package for continuous outcomes, with support for
-    detection limits, composite endpoints and multicenter studies.
+    without turning the measurement into yes or no. An R package for continuous outcomes—with
+    frequentist (cppo) and Bayesian (bcppo) estimation—supporting detection limits, composite
+    endpoints and multicenter studies.
 
 footer:
   structure:
@@ -56,6 +57,8 @@ navbar:
           href: articles/penalties-and-inference.html
         - text: "Composite endpoints: theory"
           href: articles/composite-theory.html
+        - text: Bayesian model and sampling
+          href: articles/bayesian-model.html
 
 articles:
   - title: Guides
@@ -87,22 +90,35 @@ articles:
       - model-and-likelihood
       - penalties-and-inference
       - composite-theory
+      - bayesian-model
 
 reference:
   - title: Fit a model
+    desc: >
+      Fit continuous partial proportional odds models by penalized likelihood
+      (Laplace REML) or Bayesian Hamiltonian Monte Carlo (NUTS via stanli).
     contents:
       - cppo
+      - bcppo
+      - bcppo_priors
       - cens_y
 
   - title: Use a model
     desc: >
-      For risk differences and other comparisons, use avg_comparisons() from the
+      Predictions, parameter summaries, random effects, and MCMC diagnostics. For
+      risk differences and other comparisons, use avg_comparisons() from the
       marginaleffects package.
     contents:
       - predict.cppo
+      - predict.bcppo
       - coef.cppo
+      - coef.bcppo
       - vcov.cppo
+      - vcov.bcppo
+      - confint.bcppo
       - cppo_ranef
+      - bcppo_diagnostics
+      - bcppo_log_lik
 
   - title: Composite endpoints
     contents:

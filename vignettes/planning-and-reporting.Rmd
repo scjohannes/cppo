@@ -39,7 +39,7 @@ Write these down in the protocol or analysis plan:
    to one decimal, the cutoff for the model is 7.05
    ([why](detection-limits.html#rounded-values)).
 3. **The result to report.** Usually the difference in response rates with a 95% confidence
-   interval.
+   interval (`cppo()`) or a 95% credible interval and posterior probability of benefit (`bcppo()`).
 4. **The covariates.** At least the baseline value of the outcome, plus anything used to
    stratify the randomization.
 5. **Whether the treatment effect may vary across cutoffs** (`non_po`), and whether to use a
@@ -49,8 +49,12 @@ Write these down in the protocol or analysis plan:
 7. **Missing outcomes** that do not count as failure: how many you expect, and how you will handle them.
    By default, `cppo()` leaves these patients out.
 8. **Sensitivity analyses.** Always include the logistic regression at the target.
-9. **What happens if the model does not converge.** For example: refit with `df` of 6, then 5, then 4, then
-   fall back on the logistic regression.
+9. **Estimation engine and convergence plan.** For `cppo()`, specify a fallback if optimization does
+   not converge (for example: refit with `df` of 6, then 5, then 4, then fall back on the logistic
+   regression). For `bcppo()`, pre-specify the priors (`bcppo_priors()`), the MCMC settings (`chains`,
+   `iter_warmup`, `iter_sampling`, `seed`), any clinically meaningful threshold used for posterior
+   probabilities (such as $\Pr(\text{RD} > 0)$ or $\Pr(\text{RD} > 0.05)$), and a sampling fallback
+   (for example, raising `adapt_delta` to `0.95` or `0.99` if divergent transitions occur).
 
 ## Sample size
 
@@ -132,6 +136,8 @@ how often your analysis would claim an effect that is not there.
 
 Adapt the parts in brackets.
 
+### Frequentist protocol text (`cppo()`)
+
 > The primary endpoint is the proportion of patients with [HbA1c ≤ 7.0%] at [week 24]. The
 > proportions will be estimated with a cumulative logit model for the continuous outcome, as
 > implemented in the R package cppo [version]. The model includes treatment, [baseline HbA1c and the
@@ -168,6 +174,41 @@ For an event after which the outcome is still used, such as hypoglycemia, add th
 > by logistic regression with treatment, the same covariates and [HbA1c at week 24]. The response probability
 > is obtained by averaging the probability of no event over the modeled distribution of [HbA1c] up to [7.0%].
 
+### Bayesian protocol text (`bcppo()`) and pre-specifying priors
+
+For a Bayesian analysis with `bcppo()`, write the exact `bcppo_priors()` call into the
+statistical analysis plan (SAP) before unblinding. The default priors are weakly informative
+and autoscaled to covariate units; you can also specify explicit original-scale priors on
+key parameters (such as a skeptical prior on the treatment log-odds ratio) and set the
+non-proportional-odds scale `npo_sd`:
+
+```{r sap-priors}
+sap_priors <- bcppo_priors(
+  beta_prior = list(armdrug = c(0, 1.0)),  # skeptical prior: 95% of prior mass within OR 0.14 to 7.1
+  npo_sd = 0.7                             # pulls smoothly toward proportional odds
+)
+sap_priors
+```
+
+Adapt this text for a Bayesian SAP:
+
+> The primary endpoint will be analyzed with a Bayesian continuous partial proportional odds
+> model implemented in `bcppo()` (R package cppo [version], `stanli` backend). The model
+> includes treatment and [baseline HbA1c], with an 8-basis monotone cubic I-spline baseline
+> having a knot at [7.0%] and treatment effect allowed to vary across cutoffs (`non_po = ~ arm`).
+> Weakly informative priors from `bcppo_priors()` will be used [state any custom overrides,
+> e.g., `Normal(0, 1)` on the treatment log-odds ratio and `Half-Normal(0, 0.7)` on the
+> non-proportional-odds scale]. Posterior inference will use Hamiltonian Monte Carlo (4 chains,
+> [1000] warmup and [1000] sampling iterations per chain, fixed seed). Convergence will be
+> verified with `bcppo_diagnostics()` (0 divergent transitions, $\hat{R} \le 1.01$, bulk and
+> tail ESS $\ge 400$); if divergences occur, `adapt_delta` will be increased to `0.95` and
+> `0.99` in turn. Treatment effects will be summarized as standardized response rates, the risk
+> difference with its 95% equal-tailed credible interval, and the posterior probability of
+> benefit $\Pr(\text{RD} > 0)$ [and $\Pr(\text{RD} > 0.05)$].
+
+See [Bayesian model and sampling](bayesian-model.html) (`vignette("bayesian-model")`) for
+the full generative model and prior reference.
+
 What the terms mean:
 
 - **Cumulative logit model:** a logistic regression for "at or below the cutoff", for all cutoffs at once.
@@ -194,6 +235,8 @@ ci <- function(x, i = 1) sprintf("%s to %s", pp(x$conf.low[i]), pp(x$conf.high[i
 
 **Methods.** Use the protocol text in the past tense.
 
+### Frequentist results (`cppo()`)
+
 **Results.**
 
 > At 24 weeks, `r sum(d$responder[d$arm == "drug"])` of `r sum(d$arm == "drug")` patients
@@ -205,6 +248,45 @@ ci <- function(x, i = 1) sprintf("%s to %s", pp(x$conf.low[i]), pp(x$conf.high[i
 
 Give the raw counts, the model-based estimates and the logistic regression. Readers can then see that
 the model agrees with the data and what it adds.
+
+### Bayesian results (`bcppo()`) and posterior probabilities
+
+With `bcppo()`, `avg_predictions()` and `avg_comparisons()` return posterior medians and
+95% credible intervals directly from the MCMC draws. Use `marginaleffects::posterior_draws()`
+to compute direct posterior probabilities of any clinically relevant risk difference:
+
+```{r report-bayes, eval = has_bayes}
+fit_b <- bcppo(
+  hba1c ~ arm + baseline,
+  non_po = ~arm,
+  non_po_sp = 2,
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 8
+)
+
+avg_predictions(fit_b, variables = "arm")
+cmp_b <- avg_comparisons(fit_b, variables = "arm")
+cmp_b
+
+# Posterior probabilities of clinically relevant benefit
+rd_draws <- posterior_draws(cmp_b)$draw
+c(
+  "Pr(RD > 0)"    = mean(rd_draws > 0),
+  "Pr(RD > 0.05)" = mean(rd_draws > 0.05),
+  "Pr(RD > 0.10)" = mean(rd_draws > 0.10)
+)
+```
+
+In the Results section, pair the raw counts with the posterior response rates, the risk
+difference and its 95% credible interval, and the pre-specified posterior probability of
+clinical benefit (for example: *"The Bayesian model estimated a risk difference of 13.6
+percentage points (95% CrI 6.7 to 20.4), with posterior probability >0.99 of a positive
+effect and 0.99 of a benefit exceeding 5 percentage points"*), alongside the frequentist
+logistic regression check.
 
 **Figure.** The percentage of patients at or below each cutoff, by arm, observed and fitted, shows the
 result at the target and at all others. The code is short:
@@ -284,6 +366,27 @@ Go down to 5 or 4 if needed. In our simulations, this first happened in about
 and an estimated penalty. If it persists, check for a covariate that separates the outcome completely,
 for a tiny group, or for an outcome with few distinct values.
 
+### Checking a Bayesian fit (`bcppo_diagnostics()`)
+
+Before reporting any `bcppo()` result, inspect the NUTS diagnostics:
+
+```{r diag-bayes, eval = has_bayes}
+bcppo_diagnostics(fit_b)
+```
+
+Use this reporting checklist:
+
+- **Divergent transitions:** should be `0`. If any occur after warmup, refit with
+  `adapt_delta = 0.95` (or `0.99`), tighten weakly identified smooth/non-PO prior scales in
+  `bcppo_priors()`, or reduce `df`.
+- **Max treedepth hits:** should be `0`. If transitions saturate the tree depth, raise
+  `max_treedepth` (for example, `max_treedepth = 12`).
+- **$\hat{R}$ and effective sample size:** aim for `Max R-hat <= 1.01` and both bulk and
+  tail ESS of at least `400` so that 95% credible intervals are stable. If either is short,
+  increase `iter_warmup` and `iter_sampling`.
+- **E-BFMI:** should be at least `0.3` across all chains. Lower values point to slow tail
+  exploration; stronger regularization or simpler `non_po` terms usually resolve it.
+
 ### The result differs a lot from logistic regression
 
 First check the basics: the same patients, the same covariates, the same direction (at or *below* the
@@ -319,8 +422,10 @@ The warning says that the argument is not known to be supported. It is, and you 
 
 ### It is slow
 
-Most models fit in well under a second. Smooth terms inside `non_po` and random intercepts with hundreds
-of groups take longer, because the number of parameters grows quickly.
+Most `cppo()` models fit in well under a second. Smooth terms inside `non_po` and random
+intercepts with hundreds of groups take longer, because the number of parameters grows
+quickly. For `bcppo()`, the Stan program compiles once per R session and is cached; after
+that, most models sample in a few seconds across parallel chains.
 
 ## Cite the package
 

@@ -2,7 +2,9 @@
 # (keeps marginaleffects strictly in Suggests while enabling native dispatch).
 .onLoad <- function(libname, pkgname) {
   existing <- getOption("marginaleffects_model_classes", default = character(0L))
-  options(marginaleffects_model_classes = unique(c(existing, "cppo", "two_part_responder")))
+  options(marginaleffects_model_classes = unique(c(
+    existing, "cppo", "bcppo", "two_part_responder"
+  )))
   invisible(NULL)
 }
 
@@ -237,11 +239,20 @@ coef.cppo <- function(object, ...) {
 #' effect of each group on the log odds scale. Positive values mean that higher
 #' outcomes are more likely in that group than on average.
 #'
-#' @param object A fitted [cppo()] model.
+#' @param object A fitted [cppo()] or [bcppo()] model.
+#' @param summary Logical (for [bcppo()] fits only); if `TRUE` (default),
+#'   returns posterior summaries (mean, SD, and equal-tailed credible interval)
+#'   per group level. If `FALSE`, returns raw posterior draw matrices.
+#' @param prob Credible interval probability for [bcppo()] summaries (default
+#'   `0.95`).
 #' @param ... Not used.
 #'
-#' @return A list with one named numeric vector per grouping variable. The
-#'   attribute `"sd"` holds the estimated standard deviations between groups.
+#' @return For [cppo()] models, a list with one named numeric vector per
+#'   grouping variable and attribute `"sd"` holding the estimated standard
+#'   deviations between groups. For [bcppo()] models, a list with one posterior
+#'   summary matrix (or draw matrix when `summary = FALSE`) per grouping
+#'   variable, with attribute `"sd"` holding the posterior mean group standard
+#'   deviations (or draw matrix) and `"sd_summary"` holding their summaries.
 #' @seealso `vignette("covariates-and-sites")`
 #' @examples
 #' fit <- cppo(hba1c ~ arm + baseline + (1 | site), data = diabetes_trial, cutoff = 7)
@@ -249,11 +260,14 @@ coef.cppo <- function(object, ...) {
 #' sort(effects$site)
 #' attr(effects, "sd")
 #' @export
-cppo_ranef <- function(object, ...) {
-  if (!inherits(object, "cppo")) {
-    rlang::abort("`object` must be a fitted `cppo` object.")
+cppo_ranef <- function(object, summary = TRUE, prob = 0.95, ...) {
+  if (inherits(object, "cppo")) {
+    return(structure(object$ranef, sd = object$re_sd))
   }
-  structure(object$ranef, sd = object$re_sd)
+  if (inherits(object, "bcppo")) {
+    return(bcppo_ranef_impl(object, summary = summary, prob = prob))
+  }
+  rlang::abort("`object` must be a fitted `cppo` or `bcppo` object.")
 }
 
 #' Covariance matrix of a cppo model

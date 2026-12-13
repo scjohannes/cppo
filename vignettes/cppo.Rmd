@@ -28,7 +28,9 @@ about a treatment. The usual analysis then turns the number into yes or no and f
 which throws away much of what was measured.
 
 `cppo` is for this situation. It estimates the same percentages from the number itself, which usually gives
-a more precise result.
+a more precise result. You can fit the model with penalized likelihood (`cppo()`) or in a
+Bayesian framework (`bcppo()`); both share the same model, formula syntax, and downstream
+workflow.
 
 This page walks through one complete analysis. If you can fit a logistic regression
 in R, you can follow it.
@@ -121,26 +123,62 @@ fit <- cppo(hba1c ~ arm + baseline, data = diabetes_trial, cutoff = 7)
 avg_comparisons(fit, variables = "arm")
 ```
 
+To fit the exact same model in a Bayesian framework, swap `cppo()` for `bcppo()`
+(powered by Hamiltonian Monte Carlo via `stanli`). The formula, `cutoff`, and
+`marginaleffects` calls stay identical:
+
+```{r bcppo, eval = has_bayes}
+fit_b <- bcppo(
+  hba1c ~ arm + baseline,
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 1
+)
+
+avg_comparisons(fit_b, variables = "arm")
+```
+
 ```{r cppo-numbers, include = FALSE}
 a_fit <- avg_comparisons(fit, variables = "arm")
 gain <- (a_glm$std.error / a_fit$std.error)^2
+```
+
+```{r bcppo-numbers, include = FALSE, eval = has_bayes}
+a_fit_b <- avg_comparisons(fit_b, variables = "arm")
+sd_fit_b <- sd(get_draws(a_fit_b)$draw)
 ```
 
 (These values have two decimals. If yours are rounded to one, a 7.0 stands for anything up to 7.05, and the
 cutoff should be 7.05. See [Rounded values](detection-limits.html#rounded-values).)
 
 The question has not changed. This is still the difference in the percentage of
-patients at or below 7.0%. But the estimate is more precise:
+patients at or below 7.0%. Both `cppo()` and `bcppo()` give essentially the same
+answer, and both are much more precise than logistic regression:
 
 ```{r compare, echo = FALSE}
+tab_cmp <- data.frame(
+  Analysis = c("Logistic regression", "cppo (frequentist)"),
+  Difference = paste(pp(c(a_glm$estimate, a_fit$estimate)), "points"),
+  Interval = paste(pp(c(a_glm$conf.low, a_fit$conf.low)), "to", pp(c(a_glm$conf.high, a_fit$conf.high))),
+  Spread = pp(c(a_glm$std.error, a_fit$std.error))
+)
+if (has_bayes) {
+  tab_cmp <- rbind(
+    tab_cmp,
+    data.frame(
+      Analysis = "bcppo (Bayesian)",
+      Difference = paste(pp(a_fit_b$estimate), "points"),
+      Interval = paste(pp(a_fit_b$conf.low), "to", pp(a_fit_b$conf.high)),
+      Spread = pp(sd_fit_b)
+    )
+  )
+}
 knitr::kable(
-  data.frame(
-    Analysis = c("Logistic regression", "cppo"),
-    Difference = paste(pp(c(a_glm$estimate, a_fit$estimate)), "points"),
-    CI = paste(pp(c(a_glm$conf.low, a_fit$conf.low)), "to", pp(c(a_glm$conf.high, a_fit$conf.high))),
-    SE = pp(c(a_glm$std.error, a_fit$std.error))
-  ),
-  col.names = c("Analysis", "Risk difference", "95% CI", "Standard error")
+  tab_cmp,
+  col.names = c("Analysis", "Risk difference", "95% CI / CrI", "SE / Posterior SD")
 )
 ```
 
@@ -149,10 +187,14 @@ To get this precision from logistic regression, the trial would have needed abou
 [How much does cppo gain, and when does it fail?](simulation-study.html) shows what
 to expect.
 
-For the response rate in each arm, use `avg_predictions()`:
+For the response rate in each arm, use `avg_predictions()` on either model:
 
 ```{r rates}
 avg_predictions(fit, variables = "arm")
+```
+
+```{r rates-bayes, eval = has_bayes}
+avg_predictions(fit_b, variables = "arm")
 ```
 
 ## How it works
@@ -229,7 +271,8 @@ ggplot(do.call(rbind, by_cutoff), aes(cutoff, or)) +
 The points scatter around the line with no trend, so a single odds ratio is a fair
 summary. If they climbed or fell steadily, it would not be.
 
-You can also let the odds ratio change with the cutoff by adding one argument:
+You can also let the odds ratio change with the cutoff by adding one argument, in
+both `cppo()` and `bcppo()`:
 
 ```{r npo}
 fit_flexible <- cppo(
@@ -242,8 +285,23 @@ fit_flexible <- cppo(
 avg_comparisons(fit_flexible, variables = "arm")
 ```
 
-The model estimates from the data how much the odds ratio should vary. Here it found no
-reason for any variation and returned the same answer as before. It does not always.
+```{r npo-bayes, eval = has_bayes}
+fit_flexible_b <- bcppo(
+  hba1c ~ arm + baseline,
+  non_po = ~arm,
+  data = diabetes_trial,
+  cutoff = 7,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 2
+)
+
+avg_comparisons(fit_flexible_b, variables = "arm")
+```
+
+Both models estimate from the data how much the odds ratio should vary. Here they found
+little reason for variation and returned nearly the same answer as before. They do not always.
 
 **In a trial, choose between the two models in the protocol, before you see the data.** Which one to plan for is
 discussed under [Which one should I use?](varying-odds-ratios.html#which-one-should-i-use)
@@ -259,6 +317,14 @@ do look, they read like those of a logistic regression for "at or above the cuto
 summary(fit)
 ```
 
+The Bayesian summary reports the same parameters with posterior means (`Estimate`),
+posterior standard deviations (`Est.Error`), 95% credible intervals, and MCMC
+convergence diagnostics (`Rhat`, `Bulk_ESS`, `Tail_ESS`):
+
+```{r summary-bayes, eval = has_bayes}
+summary(fit_b)
+```
+
 - `armdrug` is the log odds ratio. Exponentiated, it says the odds of being at or
   above any given cutoff are `r sprintf("%.2f", exp(coef(fit)["armdrug"]))` times as
   high on the drug (equivalently, `r sprintf("%.1f", exp(-coef(fit)["armdrug"]))` times
@@ -267,25 +333,129 @@ summary(fit)
   and `MASS::polr()`. Here `armdrug` is negative, which is good news because lower
   HbA1c is better. For an outcome where higher is better, a positive coefficient is
   good news.
-- `Converged: TRUE` is what you want to see. If `cppo()` warns that it did not
+- For `cppo()`, `Converged: TRUE` is what you want to see. If `cppo()` warns that it did not
   converge, do not use the results until you have read
   [what to do about it](planning-and-reporting.html#when-something-looks-wrong).
+
+## Setting priors
+
+By default, `bcppo()` uses weakly informative priors designed to keep inference stable
+without imposing strong assumptions on the treatment effect. Inspect the defaults with
+`bcppo_priors()`:
+
+```{r priors-default}
+bcppo_priors()
+```
+
+A few practical points make it easy to customize priors when you need to:
+
+- **Covariate units are handled automatically (`autoscale = TRUE`).** The default slope
+  SD (`beta_sd = 2.5`) is divided by the sample standard deviation of each continuous
+  covariate (such as `baseline`), while binary `0/1` indicators (such as `armdrug`) stay
+  unscaled on the log-odds scale. Rescaling a continuous covariate from mg/dL to mmol/L
+  does not change the prior.
+- **Override individual coefficients with `beta_prior`.** Entries in `beta_prior` are
+  always on the original log-odds scale (never autoscaled). Pass a single positive SD for
+  a sceptical zero-centered prior, or `c(mean, sd)` inside a named list for an
+  informative prior centered away from zero.
+- **Adjust curve and flexibility scales with `eta_sd` and `npo_sd`.** Tightening
+  `eta_sd` (default `2.5`) regularizes the monotone baseline spline when data are sparse
+  or heavily censored; tightening `npo_sd` (default `1.0`) pulls a `non_po` model closer
+  to proportional odds (see
+  [When the effect differs across cutoffs](varying-odds-ratios.html)).
+
+For example, suppose a protocol specifies a sceptical prior on the treatment log odds
+ratio --- `Normal(0, 0.35)`, which puts 95% prior probability on odds ratios between
+about 0.5 and 2.0 --- together with a slightly tighter baseline prior (`eta_sd = 1.5`):
+
+```{r priors-custom, eval = has_bayes}
+sceptical_priors <- bcppo_priors(
+  beta_prior = c(armdrug = 0.35),
+  eta_sd = 1.5
+)
+sceptical_priors
+
+fit_sceptical <- bcppo(
+  hba1c ~ arm + baseline,
+  data = diabetes_trial,
+  cutoff = 7,
+  priors = sceptical_priors,
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 3
+)
+
+avg_comparisons(fit_sceptical, variables = "arm")
+```
+
+To center an informative prior away from zero --- for instance `Normal(-0.5, 0.3)`,
+reflecting prior evidence of an odds ratio around 1.65 for reaching target --- pass a
+named list entry `list(armdrug = c(-0.5, 0.3))`:
+
+```{r priors-informative, eval = has_bayes}
+fit_informative <- bcppo(
+  hba1c ~ arm + baseline,
+  data = diabetes_trial,
+  cutoff = 7,
+  priors = bcppo_priors(beta_prior = list(armdrug = c(-0.5, 0.3))),
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  seed = 4
+)
+
+avg_comparisons(fit_informative, variables = "arm")
+```
+
+Always check sampler health on a `bcppo()` fit with `bcppo_diagnostics()`:
+
+```{r diagnostics, eval = has_bayes}
+bcppo_diagnostics(fit_b)
+```
+
+Look for `0` divergent transitions, `0` max treedepth hits, E-BFMI above `0.3`, max
+`R-hat` at or below `1.01`, and healthy bulk and tail effective sample sizes. If
+divergences occur, refitting with `adapt_delta = 0.95` usually resolves them. For the
+full mathematical specification of the priors, QR/spectral parameterization, and NUTS
+implementation, see [Bayesian model and sampling](bayesian-model.html)
+(`vignette("bayesian-model")`).
 
 ## Ask other questions of the same model
 
 The model describes the whole distribution, so you can ask for other summaries without
-fitting anything new. For example, mean HbA1c in each arm:
+fitting anything new. For example, mean HbA1c in each arm from both `cppo()` and
+`bcppo()`:
 
 ```{r means}
 avg_predictions(fit, variables = "arm", type = "mean")
 ```
 
+```{r means-bayes, eval = has_bayes}
+avg_predictions(fit_b, variables = "arm", type = "mean")
+```
+
+Risk ratios and marginal odds ratios work the same way for both models:
+
+```{r rr-or}
+# Risk ratio (frequentist)
+avg_comparisons(fit, variables = "arm", comparison = "lnratioavg", transform = exp)
+
+# Marginal odds ratio (frequentist)
+avg_comparisons(fit, variables = "arm", comparison = "lnoravg", transform = exp)
+```
+
+```{r rr-or-bayes, eval = has_bayes}
+# Risk ratio (Bayesian)
+avg_comparisons(fit_b, variables = "arm", comparison = "lnratioavg", transform = exp)
+
+# Marginal odds ratio (Bayesian)
+avg_comparisons(fit_b, variables = "arm", comparison = "lnoravg", transform = exp)
+```
+
 Some other common requests:
 
 ```{r others, results = "hide"}
-# Risk ratio
-avg_comparisons(fit, variables = "arm", comparison = "lnratioavg", transform = exp)
-
 # Difference in means, and in medians at a given baseline
 avg_comparisons(fit, variables = "arm", type = "mean")
 comparisons(fit, variables = "arm", type = "quantile", newdata = datagrid(baseline = 8))
@@ -299,6 +469,12 @@ You can also move the target, for example because a reader asks about 6.5% or 8%
 ```{r other-cutoffs}
 suppressWarnings(
   avg_comparisons(fit, variables = "arm", cutoff = c(6.5, 7, 8))
+)
+```
+
+```{r other-cutoffs-bayes, eval = has_bayes}
+suppressWarnings(
+  avg_comparisons(fit_b, variables = "arm", cutoff = c(6.5, 7, 8))
 )
 ```
 
@@ -318,8 +494,9 @@ the cutoff for the drug to carry them across.
 > `r pp(a_fit$conf.high)`). Estimates are from a proportional odds model for continuous
 > HbA1c, adjusted for baseline HbA1c and averaged over the trial population.
 
-[Planning and reporting](planning-and-reporting.html) has template text for protocols
-and methods sections.
+For a Bayesian `bcppo()` fit, report the posterior estimate and 95% credible interval in
+the same way. [Planning and reporting](planning-and-reporting.html) has template text for
+both frequentist and Bayesian protocols and methods sections.
 
 ## When not to use cppo
 
@@ -342,4 +519,5 @@ and methods sections.
 | Dropout, rescue medication or side effects count as failure | [Composite endpoints](composite-endpoints.html) |
 | Several hospitals, or covariates with curved effects | [Covariates and study sites](covariates-and-sites.html) |
 | You are writing the protocol or the paper | [Planning and reporting](planning-and-reporting.html) |
+| You want to know the Bayesian priors and sampling details | [Bayesian model and sampling](bayesian-model.html) |
 | You want to know exactly what is being estimated | [cppo for statisticians](statistical-overview.html) |

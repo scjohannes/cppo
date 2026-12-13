@@ -13,6 +13,7 @@ options(digits = 4, width = 84)
 # Skip code gracefully when a suggested package is missing
 has_pkgs <- requireNamespace("marginaleffects", quietly = TRUE) &&
   requireNamespace("ggplot2", quietly = TRUE)
+has_bayes <- has_pkgs && requireNamespace("stanli", quietly = TRUE) && isTRUE(stanli::stanli_available())
 knitr::opts_chunk$set(eval = has_pkgs)
 
 arm_colors <- c(control = "#f47230", drug = "#257de0")

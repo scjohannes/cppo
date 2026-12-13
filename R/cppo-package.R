@@ -3,8 +3,11 @@
 #' For studies that need to report how many patients reach a target, such as an
 #' HbA1c of 7.0 or lower: estimate it without throwing away the measured values.
 #'
-#' The main function is [cppo()]. [cens_y()] describes outcomes with detection
-#' limits, and [two_part_responder()] handles composite endpoints. All examples use
+#' The main fitting functions are [cppo()] (penalized likelihood and Laplace
+#' REML) and [bcppo()] (Bayesian Hamiltonian Monte Carlo via `stanli`, with
+#' priors set by [bcppo_priors()]). Both fit the same continuous partial
+#' proportional odds model. [cens_y()] describes outcomes with detection limits,
+#' and [two_part_responder()] handles composite endpoints. All examples use
 #' [diabetes_trial].
 #'
 #' Start with `vignette("cppo")`. `browseVignettes("cppo")` lists the other

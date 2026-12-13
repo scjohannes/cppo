@@ -4,16 +4,27 @@
 \alias{cppo_ranef}
 \title{Estimated group effects}
 \usage{
-cppo_ranef(object, ...)
+cppo_ranef(object, summary = TRUE, prob = 0.95, ...)
 }
 \arguments{
-\item{object}{A fitted \code{\link[=cppo]{cppo()}} model.}
+\item{object}{A fitted \code{\link[=cppo]{cppo()}} or \code{\link[=bcppo]{bcppo()}} model.}
+
+\item{summary}{Logical (for \code{\link[=bcppo]{bcppo()}} fits only); if \code{TRUE} (default),
+returns posterior summaries (mean, SD, and equal-tailed credible interval)
+per group level. If \code{FALSE}, returns raw posterior draw matrices.}
+
+\item{prob}{Credible interval probability for \code{\link[=bcppo]{bcppo()}} summaries (default
+\code{0.95}).}
 
 \item{...}{Not used.}
 }
 \value{
-A list with one named numeric vector per grouping variable. The
-attribute \code{"sd"} holds the estimated standard deviations between groups.
+For \code{\link[=cppo]{cppo()}} models, a list with one named numeric vector per
+grouping variable and attribute \code{"sd"} holding the estimated standard
+deviations between groups. For \code{\link[=bcppo]{bcppo()}} models, a list with one posterior
+summary matrix (or draw matrix when \code{summary = FALSE}) per grouping
+variable, with attribute \code{"sd"} holding the posterior mean group standard
+deviations (or draw matrix) and \code{"sd_summary"} holding their summaries.
 }
 \description{
 For models with random intercepts, such as \code{(1 | site)}, returns the estimated

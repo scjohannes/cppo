@@ -18,8 +18,9 @@ source("_common.R")
 widget("style")
 ```
 
-This article documents what `cppo()` fits. It is written for readers who want to check,
-extend or reimplement the method. For guidance on using the package, see
+This article documents the model shared by `cppo()` (penalized likelihood and Laplace REML)
+and `bcppo()` (Bayesian Hamiltonian Monte Carlo via `stanli`). It is written for readers who
+want to check, extend or reimplement the method. For guidance on using the package, see
 [cppo for statisticians](statistical-overview.html).
 
 ## The model
@@ -83,8 +84,9 @@ decreasing in $y$. For some covariate values the fitted exceedance probability m
 
 Here, covariates multiply the *slopes* of $H$ by positive factors, so $H$ remains strictly
 decreasing. Every parameter value gives a valid distribution for every $z$, so no constraints
-are needed during fitting. Simulated parameter draws and finite-difference steps, as used by
-`marginaleffects`, are always valid too. The price is that the log odds ratio is no longer
+are needed during optimization (`cppo()`) or Hamiltonian Monte Carlo sampling (`bcppo()`).
+Posterior draws, simulated parameter draws, and finite-difference steps as used by
+`marginaleffects` are always valid too. The price is that the log odds ratio is no longer
 linear in a continuous $z$.
 
 [The parameterization in pictures](parameterization.html) compares the two approaches step by step. The illustration
@@ -218,7 +220,9 @@ help.
 
 ## Parameters
 
-`coef(fit)` returns one unconstrained vector, $\theta = (\beta, \eta, d)$:
+Both `cppo()` and `bcppo()` parameterize the model with the same unconstrained vector
+$\theta = (\beta, \eta, d)$, returned by `coef(fit)` (penalized MLE for `cppo()`, posterior
+summary for `bcppo()`):
 
 | Block | Names | Length |
 |:--|:--|:--|
@@ -230,10 +234,16 @@ Columns of $z$ other than 0/1 indicators and the columns of `s()` are centered a
 so that a given smoothing parameter means the same for covariates in different units. The
 transformation is stored and applied to new data.
 
-The parameters are estimated by penalized maximum likelihood, using Newton's method with
-analytic first and second derivatives. The penalties, smoothing parameter selection and
-covariance matrices are described in
-[Penalties and inference](penalties-and-inference.html).
+The same model and likelihood are estimated in two ways:
+
+- `cppo()` maximizes the penalized log-likelihood using Newton's method with analytic first
+  and second derivatives, selecting smoothing parameters by Laplace REML. The penalties,
+  smoothing parameter selection, and covariance matrices are described in
+  [Penalties and inference](penalties-and-inference.html).
+- `bcppo()` places Gaussian and half-Student-$t$ or half-Normal priors on the same parameter
+  blocks and samples the full joint posterior with Hamiltonian Monte Carlo (NUTS) via
+  `stanli`. Priors, spectral whitening, and sampling diagnostics are described in
+  [Bayesian model and sampling](bayesian-model.html).
 
 ## Predictions
 
@@ -255,7 +265,9 @@ Random intercepts enter predictions at their estimated values. Unknown groups, a
 groups if `re_form = NA`, get zero.
 
 Averages over a population, risk differences and risk ratios are left to `marginaleffects`,
-which calls `predict()` and applies the delta method with `vcov(fit)`.
+which calls `predict()` and applies the delta method with `vcov(fit)` for `cppo()` fits, or
+propagates the posterior draws directly to produce posterior summaries and credible intervals
+for `bcppo()` fits.
 
 ## References
 

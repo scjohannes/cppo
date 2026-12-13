@@ -55,44 +55,26 @@ approximation error between adjacent discrete levels.
   interpolation.
 - Non-PO deviations $d_{k,j}$ enter multiplicatively on the spacings
   $\Delta_j(z) = \exp(\eta_j + \sum_k Z_{ik} d_{k,j})$, sharing the exact same
-  unconstrained $\theta$ layout, ridge + 1st-difference penalty $S_y$, and
-  Laplace-REML / Wood covariance machinery as continuous I-splines.
+  unconstrained $\theta$ layout, ridge + 1st-difference penalty $S_y$,
+  Laplace-REML / Wood covariance machinery (`cppo()`), and Bayesian HMC
+  machinery (`bcppo()`) as continuous I-splines.
 - Exact multinomial/discrete likelihood $\log(F(y_{(m)}) - F(y_{(m-1)}))$ maps
   directly onto the existing `obs_type = 3` (interval) likelihood path.
 
 ---
 
-## 3. Optional `stanli` Bayesian Backend
+## 3. Sparse Random-Effect Linear Algebra & Adaptive Gauss-Hermite Quadrature (AGQ)
 
 ### Motivation
-Some clinical trial and hierarchical applications require full posterior
-uncertainty propagation (beyond Laplace-REML + Wood 2016) or informative
-domain priors on non-proportional odds deviations and treatment effects.
-
-### Planned v2 Design
-- Optional backend (`backend = "stanli"`, keeping `stanli` strictly in
-  `Suggests`) compiling the exact same unconstrained $\theta = (\beta_{\text{lp}}, \eta, d)$
-  parameterization and anisotropic/non-PO Gaussian priors into Hamiltonian
-  Monte Carlo / NUTS sampling.
-- Posterior draws returned in a lightweight structure compatible with
-  `posterior` and `marginaleffects::avg_comparisons()` (posterior predictive
-  marginal RD, RR, and OR with credible intervals).
-- Strict parity tests verifying posterior mode / Laplace approximation agreement
-  with the v1 C++20 Laplace-REML solver.
-
----
-
-## 4. Sparse Random-Effect Linear Algebra & Adaptive Gauss-Hermite Quadrature (AGQ)
-
-### Motivation
-In v1, Gaussian random intercepts `(1 | g)` / `re(g)` reuse the dense $P \times P$
+In `cppo()`, Gaussian random intercepts `(1 | g)` / `re(g)` reuse the dense $P \times P$
 Laplace-REML Newton/eigendecomposition solver, which is fast and exact for
 moderate numbers of groups (e.g., multicenter clinical trial sites, clinics, or
 panels with $G \lesssim 150$). For longitudinal datasets with thousands of
 subjects ($G \gg 200$), dense $O(P^3)$ operations become a bottleneck, and
 very small cluster sizes ($n_g \in \{2, 3\}$) can benefit from adaptive
 Gauss-Hermite quadrature (AGQ) beyond the Laplace approximation (as in
-`rms::orm(..., cluster(g))`).
+`rms::orm(..., cluster(g))`; for small clusters, `bcppo()` already samples
+random intercepts jointly via HMC without a Laplace approximation).
 
 ### Planned v2 Design
 - Block-sparse Schur-complement Newton steps exploiting diagonal random-intercept

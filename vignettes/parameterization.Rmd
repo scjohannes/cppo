@@ -252,7 +252,7 @@ where the middle panel heads for a collision, the curves on the right only come 
 
 The same property has a downside. Gaps that widen also do so by a percentage, so far from the data they can become
 very large, as between thresholds 3 and 4 on the right of the panel. Do not extrapolate either model. The
-penalty keeps the $d_j$ small unless the data clearly support more.
+penalty in `cppo()` (or the corresponding prior in `bcppo()`) keeps the $d_j$ small unless the data clearly support more.
 
 ## Both can describe the same two arms
 
@@ -289,7 +289,7 @@ Two things do differ:
 
 - **What counts as simple.** Moving one rung takes one $\gamma$ but two $d$'s, because the gaps on both sides change. Changing one gap
   takes one $d$ but several $\gamma$'s, because all rungs below move. This matters once
-  [a penalty](penalties-and-inference.html) pulls the deviations toward zero.
+  [a penalty](penalties-and-inference.html) (or [prior](bayesian-model.html)) pulls the deviations toward zero.
 - **Continuous covariates.** The log odds ratio at a threshold is no longer a straight line in $x$, as the right panel above shows. This is the
   price for never crossing.
 
@@ -421,7 +421,8 @@ ggplot(cc[!is.na(cc$v), ], aes(y, v, color = arm)) +
 
 In practice, you need not interpret the $d_j$ one by one. Plot the odds ratio by cutoff, as in
 [When the effect differs across cutoffs](varying-odds-ratios.html). How strongly the $d_j$ are pulled toward zero is explained in
-[Penalties and inference](penalties-and-inference.html).
+[Penalties and inference](penalties-and-inference.html) for `cppo()` and
+[Bayesian model and sampling](bayesian-model.html) for `bcppo()`.
 
 ## Reference
 

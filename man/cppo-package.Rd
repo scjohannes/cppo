@@ -9,8 +9,11 @@ For studies that need to report how many patients reach a target, such as an
 HbA1c of 7.0 or lower: estimate it without throwing away the measured values.
 }
 \details{
-The main function is \code{\link[=cppo]{cppo()}}. \code{\link[=cens_y]{cens_y()}} describes outcomes with detection
-limits, and \code{\link[=two_part_responder]{two_part_responder()}} handles composite endpoints. All examples use
+The main fitting functions are \code{\link[=cppo]{cppo()}} (penalized likelihood and Laplace
+REML) and \code{\link[=bcppo]{bcppo()}} (Bayesian Hamiltonian Monte Carlo via \code{stanli}, with
+priors set by \code{\link[=bcppo_priors]{bcppo_priors()}}). Both fit the same continuous partial
+proportional odds model. \code{\link[=cens_y]{cens_y()}} describes outcomes with detection limits,
+and \code{\link[=two_part_responder]{two_part_responder()}} handles composite endpoints. All examples use
 \link{diabetes_trial}.
 
 Start with \code{vignette("cppo")}. \code{browseVignettes("cppo")} lists the other

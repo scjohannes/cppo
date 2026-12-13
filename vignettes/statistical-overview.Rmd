@@ -22,12 +22,14 @@ g <- function(scenario, method, n = 500, what) {
 This page is for readers who are deciding whether `cppo` is appropriate for an analysis, or
 who have to defend that decision. It assumes familiarity with regression modeling and
 ordinal models. The full technical specification is in
-[Model and likelihood](model-and-likelihood.html) and
-[Penalties and inference](penalties-and-inference.html).
+[Model and likelihood](model-and-likelihood.html),
+[Penalties and inference](penalties-and-inference.html), and
+[Bayesian model and sampling](bayesian-model.html).
 
 ## In short
 
-`cppo()` fits a cumulative logit model to a continuous outcome,
+`cppo` fits a cumulative logit model to a continuous outcome — by penalized likelihood and
+Laplace REML (`cppo()`), or by Bayesian Hamiltonian Monte Carlo via `stanli` (`bcppo()`):
 
 $$
 \operatorname{logit} P(Y \ge y \mid x) = \alpha(y) + x^\top\beta,
@@ -40,7 +42,8 @@ matching the sign convention of `rms::orm()` and `MASS::polr()` (so $P(Y \le y \
   other ways, and [the next section](#why-a-spline) explains the choice.
 - **$\beta$ describes the effects of treatment and covariates**, as log odds ratios. By default they are the
   same at every $y$ (proportional odds). For variables in `non_po`, the effect may vary smoothly with $y$. This
-  variation is shrunk toward zero by a penalty, whose size is estimated by REML or fixed by you.
+  variation is shrunk toward zero by a penalty (estimated by REML or fixed by you in `cppo()`) or the
+  corresponding Gaussian prior (with its scale sampled jointly in `bcppo()`, or fixed by you).
 
 The model is then used to estimate $P(Y \le c)$ at a cutoff $c$, usually standardized over the
 covariates to give a marginal risk difference.
@@ -166,9 +169,10 @@ values the probability of their range, so exact values, detection limits and ran
 needed for [composite endpoints](composite-theory.html) whose event depends on the outcome, where the model averages over all
 values up to the cutoff. Step functions can handle censoring too, but ranges that overlap need special algorithms.
 
-**Few parameters.** Standard errors of risk differences, clustered covariance matrices and the estimation of the penalty all
-work with the matrix of all parameters. It is small here, and stays small as the trial grows. `marginaleffects` also
-recomputes the predictions for each parameter, so about ten are more convenient than several hundred.
+**Few parameters.** Standard errors of risk differences, clustered covariance matrices, estimation of the
+penalty, and Hamiltonian Monte Carlo sampling in `bcppo()` all work with the vector of all parameters.
+It is small here, and stays small as the trial grows. `marginaleffects` also recomputes the predictions
+for each parameter (or posterior draw), so about ten parameters are far more convenient than several hundred.
 
 **Any cutoff.** The estimated probability changes smoothly between observed values.
 
@@ -182,7 +186,8 @@ recomputes the predictions for each parameter, so about ten are more convenient 
 - **Transforming the outcome changes the result slightly**, because a smooth curve in $y$ is not exactly the same as
   a smooth curve in $\log y$. The knots are quantiles, which keeps the difference small.
 - **It says nothing beyond the observed range.** The curve is constant there. The same is true of the step function.
-- **Fitting is harder.** Models with `non_po` sometimes do not converge at the first attempt.
+- **Fitting is harder.** In `cppo()`, models with `non_po` sometimes do not converge at the first attempt.
+  `bcppo()` explores the full posterior with HMC and takes longer to run.
 
 ## The estimand
 
@@ -371,7 +376,7 @@ model with one odds ratio rejected the true null hypothesis at $c$ in
 
 ### Remedies
 
-There are three.
+There are four.
 
 **A penalized departure (`non_po = ~arm`).** The estimator is a compromise between the efficient
 and the unbiased one, with weights determined by the data. Like every shrinkage estimator, it is
@@ -395,6 +400,13 @@ regression with 500 patients was equivalent to
 **A window.** This removes the influence of the exact values in the tails. The numbers of
 patients there still count. It helps when departures are confined to the tails.
 
+**Full Bayesian averaging (`bcppo()`).** Instead of fixing the smoothing parameter at its REML mode —
+where a boundary estimate at $\lambda = \infty$ collapses the model onto proportional odds — `bcppo()`
+places a prior on the departure scale $\tau = 1/\sqrt{\lambda}$ and integrates over it jointly with
+the other parameters via Hamiltonian Monte Carlo. Uncertainty about whether proportional odds holds
+then flows directly into posterior credible intervals, and domain priors on $\beta$ or the departure
+scale can be set with `bcppo_priors()`. See [Bayesian model and sampling](bayesian-model.html).
+
 Avoid testing proportional odds and then choosing the model. The test has little
 power against departures that matter for $\Delta(c)$, and the selection invalidates the confidence
 interval.
@@ -411,19 +423,23 @@ knitr::kable(data.frame(
         "You expect a similar odds ratio at most cutoffs, and want the model to adapt if it is wrong",
         "You have strong reasons to expect one odds ratio",
         "You want no assumption about other cutoffs",
-        "Small trial (under about 100 per arm)"),
+        "Small trial (under about 100 per arm)",
+        "You want full posterior uncertainty over departures or informative priors"),
   b = c("`non_po = ~arm, non_po_sp = 2`",
         "`non_po = ~arm`",
         "The default",
         "Standardized logistic regression",
-        "`non_po = ~arm, non_po_sp = 2`. The data can hardly show whether one odds ratio applies")
+        "`non_po = ~arm, non_po_sp = 2` (or `bcppo()`). The data can hardly show whether one odds ratio applies",
+        "`bcppo(..., non_po = ~arm)` with `bcppo_priors()`")
 ), col.names = c("Situation", "Suggestion"))
 ```
 
 Choose the model before you see the outcome data, and report the logistic regression alongside. These suggestions
 are based on our [simulation study](simulation-study.html).
 
-## Standard errors
+## Standard errors and credible intervals
+
+For frequentist `cppo()` fits:
 
 - If no smoothing parameter was estimated, the default is the inverse of the observed information,
   including the penalty if you fixed one.
@@ -435,6 +451,14 @@ are based on our [simulation study](simulation-study.html).
 - Intervals are of Wald type on the scale you ask for. For response rates near 0 or 1, transform, as
   with `lnratioavg` or `lnoravg` above.
 
+For Bayesian `bcppo()` fits:
+
+- Uncertainty comes directly from posterior draws rather than a Wald approximation. `avg_comparisons()`
+  and `avg_predictions()` propagate every posterior draw through the standardization formula to return
+  posterior summaries and credible intervals on any scale (risk differences, risk ratios, or odds ratios).
+- `vcov()` returns the posterior covariance matrix of $\theta$, and `confint()` returns posterior
+  credible intervals.
+
 ## Relation to other methods
 
 | Method | Relation to `cppo` |
@@ -442,25 +466,27 @@ are based on our [simulation study](simulation-study.html).
 | Logistic regression at $c$ | Same estimand. Uses only $\mathbb 1(Y \le c)$ and assumes nothing about other cutoffs |
 | `rms::orm()`, `MASS::polr()` | Same model under proportional odds, with a step function for $\alpha(y)$. Estimates agree closely. `orm()` is the more mature software and the better choice if you need neither penalized `non_po` nor `marginaleffects` |
 | `VGAM::vglm()`, `ordinal::clm()` | Unpenalized partial proportional odds for ordinal outcomes with few categories. Fitted probabilities can be out of order |
-| `rmsb::blrm()` | Bayesian partial proportional odds, with priors on the departure. Its argument `cppo`, for *constrained* partial proportional odds, is unrelated to this package |
-| `mlt`, `tram` | Conditional transformation models (Hothorn, Möst and Bühlmann 2018). A close relative: `cppo` belongs to this class, with I-splines for Bernstein polynomials and a REML penalty on the departure |
+| `rmsb::blrm()` | Bayesian semiparametric partial proportional odds (step-function baseline with priors on cutpoints and departures). Comparable in spirit to `bcppo()`, which uses the monotone I-spline slope parameterization. `blrm()`'s argument `cppo` (*constrained* partial proportional odds) is unrelated to this package |
+| `mlt`, `tram` | Conditional transformation models (Hothorn, Möst and Bühlmann 2018). A close relative: `cppo` belongs to this class, with I-splines in place of Bernstein polynomials and either a REML penalty (`cppo()`) or hierarchical prior (`bcppo()`) on the departure |
 | Linear regression | Assumes normal errors with constant variance. More efficient if that holds. Response rates derived from it are sensitive to skewness |
 | Augmented binary method | Composite endpoints with a normal model for the continuous part (Wason and Seaman 2013). See [Composite endpoints: theory](composite-theory.html) |
 
 ## Limitations
 
 - **Logit link only.** Proportional hazards and probit models are not available.
-- **Random intercepts only**, estimated by a Laplace approximation. Standardized estimates use the
-  estimated group effects and do not integrate over new groups.
+- **Random intercepts only.** `cppo()` estimates them by a Laplace approximation, whereas `bcppo()`
+  samples them jointly via HMC. Standardized estimates use the fitted group effects and do not
+  integrate over new groups.
 - **No extrapolation.** The model is silent about outcomes outside the observed or measurable range.
 - **Discrete outcomes** need interval censoring or a different model. See
   [Detection limits, ranges and rounding](detection-limits.html#rounded-values).
-- **Convergence** fails in a small percentage of fits with `non_po`. There is a warning, and a smaller
-  `df` nearly always helps.
+- **Convergence** in `cppo()` fails in a small percentage of fits with `non_po`. There is a warning, and a
+  smaller `df` nearly always helps. For `bcppo()`, inspect `bcppo_diagnostics()` for divergences,
+  $\hat R$, and effective sample sizes.
 - **Clustered standard errors for composite endpoints** need an event model from `glm()`.
 - **Maturity.** The package is new and was written with AI assistance. The likelihood and its
-  derivatives are tested against an independent implementation, and proportional odds fits against
-  `rms::orm()`.
+  derivatives are tested against an independent implementation, proportional odds fits against
+  `rms::orm()`, and `bcppo()` posterior modes against `cppo()`.
 
 ## References
 
