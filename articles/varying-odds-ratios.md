@@ -79,7 +79,7 @@ fit_po_b <- bcppo(
 avg_comparisons(fit_po_b, variables = "arm")
 #> 
 #>  Estimate 2.5 % 97.5 %
-#>     0.179 0.123  0.233
+#>     0.179 0.125  0.236
 #> 
 #> Term: arm
 #> Type: response
@@ -193,13 +193,11 @@ fit_npo_b <- bcppo(
   iter_sampling = 500,
   seed = 11
 )
-#> Warning: `bcppo()` encountered 1 divergent transition(s) after warmup. Consider
-#> increasing `adapt_delta` (e.g., `adapt_delta = 0.95` or `0.99`) or reducing `df`.
 
 avg_comparisons(fit_npo_b, variables = "arm")
 #> 
-#>  Estimate 2.5 % 97.5 %
-#>     0.132 0.062  0.201
+#>  Estimate  2.5 % 97.5 %
+#>     0.132 0.0648    0.2
 #> 
 #> Term: arm
 #> Type: response
@@ -301,7 +299,7 @@ fit_fixed_b <- bcppo(
 avg_comparisons(fit_fixed_b, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>     0.126 0.0587  0.193
+#>     0.125 0.0557  0.194
 #> 
 #> Term: arm
 #> Type: response
@@ -362,6 +360,8 @@ fit_npo_loose <- bcppo(
   adapt_delta = 0.95,
   seed = 14
 )
+#> Warning: `bcppo()` encountered 1 divergent transition(s) after warmup. Consider
+#> increasing `adapt_delta` (e.g., `adapt_delta = 0.95` or `0.99`) or reducing `df`.
 
 bayes_row <- function(label, fit) {
   a <- avg_comparisons(fit, variables = "arm")
@@ -388,11 +388,11 @@ knitr::kable(
 
 | Bayesian specification | Risk difference | 95% CrI | Mean tau |
 |:---|:---|:---|:---|
-| Strict PO (no non_po) | 17.9 points | 12.3 to 23.3 | 0 (PO) |
-| Tight prior: npo_sd = 0.1 | 14.6 points | 8.0 to 20.7 | 0.16 |
-| Default prior: npo_sd = 1.0 | 13.2 points | 6.2 to 20.1 | 0.38 |
-| Heavy-tailed: npo_sd = 1.5, npo_df = 3 | 13.2 points | 6.8 to 19.8 | 0.38 |
-| Fixed weak penalty: non_po_sp = 2 | 12.6 points | 5.9 to 19.3 | 0.71 |
+| Strict PO (no non_po) | 17.9 points | 12.5 to 23.6 | 0 (PO) |
+| Tight prior: npo_sd = 0.1 | 14.6 points | 8.2 to 20.6 | 0.16 |
+| Default prior: npo_sd = 1.0 | 13.2 points | 6.5 to 20.0 | 0.38 |
+| Heavy-tailed: npo_sd = 1.5, npo_df = 3 | 13.2 points | 6.8 to 19.7 | 0.39 |
+| Fixed weak penalty: non_po_sp = 2 | 12.5 points | 5.6 to 19.4 | 0.71 |
 
 Tightening `npo_sd` shrinks $`\tau`$ and pulls the estimate partway back
 toward strict proportional odds; the default `npo_sd = 1.0` and
@@ -490,16 +490,16 @@ fit_win_spoiled_b <- bcppo(
 
 avg_comparisons(fit_win_orig_b, variables = "arm")
 #> 
-#>  Estimate  2.5 % 97.5 %
-#>     0.139 0.0805  0.202
+#>  Estimate 2.5 % 97.5 %
+#>     0.139 0.079  0.199
 #> 
 #> Term: arm
 #> Type: response
 #> Comparison: drug - control
 avg_comparisons(fit_win_spoiled_b, variables = "arm")
 #> 
-#>  Estimate  2.5 % 97.5 %
-#>     0.139 0.0805  0.202
+#>  Estimate 2.5 % 97.5 %
+#>     0.139 0.079  0.199
 #> 
 #> Term: arm
 #> Type: response

@@ -54,7 +54,6 @@ trial$lower <- ifelse(trial$uacr == "<5", -Inf, ifelse(trial$uacr == ">300", 300
 trial$upper <- ifelse(trial$uacr == "<5", 5, ifelse(trial$uacr == ">300", Inf, value))
 
 cppo(cens_y(lower, upper) ~ arm + baseline, data = trial, cutoff = 30)
-#> Warning: `cppo()` did not fully converge (grad_norm = 2.12e-13, iter = 200).
 #> Continuous Partial Proportional Odds (cppo) Model
 #> Formula: cens_y(lower, upper) ~ arm + baseline
 #> Non-PO:  <none> (strict proportional odds)

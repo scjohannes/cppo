@@ -325,15 +325,15 @@ fit_b <- bcppo(
 avg_predictions(fit_b, variables = "arm")
 #> 
 #>      arm Estimate 2.5 % 97.5 %
-#>  control    0.228 0.183  0.277
-#>  drug       0.363 0.311  0.420
+#>  control    0.230 0.186  0.276
+#>  drug       0.365 0.311  0.415
 #> 
 #> Type: response
 cmp_b <- avg_comparisons(fit_b, variables = "arm")
 cmp_b
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>     0.135 0.0666  0.205
+#>     0.135 0.0637  0.202
 #> 
 #> Term: arm
 #> Type: response
@@ -347,7 +347,7 @@ c(
   "Pr(RD > 0.10)" = mean(rd_draws > 0.10)
 )
 #>    Pr(RD > 0) Pr(RD > 0.05) Pr(RD > 0.10) 
-#>         1.000         0.993         0.838
+#>        1.0000        0.9935        0.8415
 ```
 
 In the Results section, pair the raw counts with the posterior response
@@ -464,10 +464,10 @@ bcppo_diagnostics(fit_b)
 #>   Chains: 4 | Warmup: 500 | Sampling: 500 (2000 total draws)
 #>   Divergences:   0 (per chain: 0, 0, 0, 0)
 #>   Max treedepth: 0 hits at depth 10
-#>   E-BFMI:        min = 0.889 (per chain: 0.979, 0.889, 0.944, 0.914)
-#>   Max R-hat:     1.005 | Min ESS bulk: 682.6 | Min ESS tail: 901.4
-#>   Step size:     0.163, 0.124, 0.129, 0.122 | Metric: diag_e
-#>   Wall time:     2.62s (warmup max 1.66s, sampling max 1.06s)
+#>   E-BFMI:        min = 0.950 (per chain: 0.950, 0.997, 1.001, 1.042)
+#>   Max R-hat:     1.008 | Min ESS bulk: 675.5 | Min ESS tail: 782.3
+#>   Step size:     0.122, 0.117, 0.099, 0.141 | Metric: diag_e
+#>   Wall time:     2.23s (warmup max 1.32s, sampling max 0.90s)
 ```
 
 Use this reporting checklist:
