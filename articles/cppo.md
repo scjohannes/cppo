@@ -143,7 +143,7 @@ fit_b <- bcppo(
 avg_comparisons(fit_b, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>     0.139 0.0779  0.199
+#>     0.139 0.0843  0.197
 #> 
 #> Term: arm
 #> Type: response
@@ -166,7 +166,7 @@ logistic regression:
 |:--------------------|:----------------|:-------------|:------------------|
 | Logistic regression | 12.2 points     | 4.5 to 20.0  | 3.9               |
 | cppo (frequentist)  | 14.0 points     | 8.1 to 19.9  | 3.0               |
-| bcppo (Bayesian)    | 13.9 points     | 7.8 to 19.9  | 3.0               |
+| bcppo (Bayesian)    | 13.9 points     | 8.4 to 19.7  | 3.0               |
 
 To get this precision from logistic regression, the trial would have
 needed about 70% more patients. The gain varies from study to study;
@@ -194,8 +194,8 @@ avg_predictions(fit, variables = "arm")
 avg_predictions(fit_b, variables = "arm")
 #> 
 #>      arm Estimate 2.5 % 97.5 %
-#>  control    0.228 0.184  0.275
-#>  drug       0.365 0.316  0.417
+#>  control    0.228 0.188  0.270
+#>  drug       0.369 0.317  0.417
 #> 
 #> Type: response
 ```
@@ -305,7 +305,7 @@ fit_flexible_b <- bcppo(
 avg_comparisons(fit_flexible_b, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>      0.14 0.0762  0.201
+#>     0.137 0.0777    0.2
 #> 
 #> Term: arm
 #> Type: response
@@ -362,15 +362,15 @@ summary(fit_b)
 #> 
 #> Linear predictor coefficients:
 #>             Estimate Est.Error l-95% CI u-95% CI  Rhat Bulk_ESS Tail_ESS
-#> (Intercept)   -5.302     0.795   -6.849   -3.649 1.001     2016     1409
-#> armdrug       -0.716     0.161   -1.042   -0.396 1.002     2082     1183
-#> baseline       0.812     0.098    0.616    1.008 1.000     1924     1408
+#> (Intercept)   -5.263     0.810   -6.911   -3.669 1.001     2245     1444
+#> armdrug       -0.722     0.157   -1.026   -0.425 1.003     2214     1334
+#> baseline       0.808     0.101    0.611    1.007 1.001     2165     1400
 #> 
 #> MCMC Diagnostics:
 #>   Chains: 4 | Warmup: 500 | Sampling: 500 | Total draws: 2000
-#>   Divergences: 0 | Max treedepth hits: 0 | Min E-BFMI: 0.805
-#>   Max Rhat: 1.008 | Min Bulk ESS: 792 | Min Tail ESS: 654
-#>   Timing: 1.17s total
+#>   Divergences: 0 | Max treedepth hits: 0 | Min E-BFMI: 0.827
+#>   Max Rhat: 1.008 | Min Bulk ESS: 828 | Min Tail ESS: 740
+#>   Timing: 1.61s total
 #> Obs: 500 | Basis J: 8 | Non-PO cols: 0
 ```
 
@@ -467,7 +467,7 @@ fit_sceptical <- bcppo(
 avg_comparisons(fit_sceptical, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>     0.117 0.0613  0.172
+#>     0.116 0.0655  0.169
 #> 
 #> Term: arm
 #> Type: response
@@ -495,7 +495,7 @@ fit_informative <- bcppo(
 avg_comparisons(fit_informative, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>     0.131 0.0755  0.183
+#>     0.131 0.0811  0.183
 #> 
 #> Term: arm
 #> Type: response
@@ -514,10 +514,10 @@ bcppo_diagnostics(fit_b)
 #>   Chains: 4 | Warmup: 500 | Sampling: 500 (2000 total draws)
 #>   Divergences:   0 (per chain: 0, 0, 0, 0)
 #>   Max treedepth: 0 hits at depth 10
-#>   E-BFMI:        min = 0.805 (per chain: 0.805, 1.015, 0.822, 0.953)
-#>   Max R-hat:     1.008 | Min ESS bulk: 792.2 | Min ESS tail: 654.2
-#>   Step size:     0.157, 0.152, 0.189, 0.161 | Metric: diag_e
-#>   Wall time:     1.17s (warmup max 0.61s, sampling max 0.57s)
+#>   E-BFMI:        min = 0.827 (per chain: 1.003, 0.999, 0.941, 0.827)
+#>   Max R-hat:     1.008 | Min ESS bulk: 827.7 | Min ESS tail: 740.2
+#>   Step size:     0.179, 0.161, 0.155, 0.164 | Metric: diag_e
+#>   Wall time:     1.61s (warmup max 0.88s, sampling max 0.74s)
 ```
 
 Look for `0` divergent transitions, `0` max treedepth hits, E-BFMI above
@@ -553,8 +553,8 @@ avg_predictions(fit, variables = "arm", type = "mean")
 avg_predictions(fit_b, variables = "arm", type = "mean")
 #> 
 #>      arm Estimate 2.5 % 97.5 %
-#>  control     7.80  7.69   7.93
-#>  drug        7.45  7.34   7.55
+#>  control     7.80  7.69   7.94
+#>  drug        7.45  7.35   7.56
 #> 
 #> Type: mean
 ```
@@ -590,7 +590,7 @@ avg_comparisons(fit, variables = "arm", comparison = "lnoravg", transform = exp)
 avg_comparisons(fit_b, variables = "arm", comparison = "lnratioavg", transform = exp)
 #> 
 #>  Estimate 2.5 % 97.5 %
-#>       1.6   1.3   2.03
+#>      1.61  1.32   1.99
 #> 
 #> Term: arm
 #> Type: response
@@ -600,7 +600,7 @@ avg_comparisons(fit_b, variables = "arm", comparison = "lnratioavg", transform =
 avg_comparisons(fit_b, variables = "arm", comparison = "lnoravg", transform = exp)
 #> 
 #>  Estimate 2.5 % 97.5 %
-#>      1.96  1.45   2.68
+#>      1.96   1.5   2.62
 #> 
 #> Term: arm
 #> Type: response
@@ -645,9 +645,9 @@ suppressWarnings(
 )
 #> 
 #>  Group Estimate  2.5 % 97.5 %
-#>  y=6.5   0.0503 0.0271 0.0772
-#>  y=7.0   0.1386 0.0779 0.1986
-#>  y=8.0   0.1266 0.0706 0.1869
+#>  y=6.5   0.0511 0.0288 0.0766
+#>  y=7.0   0.1392 0.0843 0.1965
+#>  y=8.0   0.1273 0.0765 0.1819
 #> 
 #> Term: arm
 #> Type: response

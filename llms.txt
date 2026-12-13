@@ -264,7 +264,8 @@ the method fails.
   fail?](https://scjohannes.github.io/cppo/articles/simulation-study.md):
 
   A simulation study with a known truth: bias, precision, mean squared
-  error, type I error and coverage of cppo and logistic regression.
+  error, type I error and coverage of cppo, the augmented binary method,
+  and logistic regression.
 
 ### Technical documentation
 

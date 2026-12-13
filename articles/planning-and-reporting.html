@@ -414,15 +414,15 @@ posterior probabilities of any clinically relevant risk difference:</p>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/predictions.html" class="external-link">avg_predictions</a></span><span class="op">(</span><span class="va">fit_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;      arm Estimate 2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;  control    0.230 0.186  0.276</span></span>
-<span><span class="co">#&gt;  drug       0.365 0.311  0.415</span></span>
+<span><span class="co">#&gt;  control    0.228 0.183  0.277</span></span>
+<span><span class="co">#&gt;  drug       0.363 0.311  0.420</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Type: response</span></span>
 <span><span class="va">cmp_b</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="va">cmp_b</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;     0.135 0.0637  0.202</span></span>
+<span><span class="co">#&gt;     0.135 0.0666  0.205</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
@@ -436,7 +436,7 @@ posterior probabilities of any clinically relevant risk difference:</p>
 <span>  <span class="st">"Pr(RD &gt; 0.10)"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">rd_draws</span> <span class="op">&gt;</span> <span class="fl">0.10</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;    Pr(RD &gt; 0) Pr(RD &gt; 0.05) Pr(RD &gt; 0.10) </span></span>
-<span><span class="co">#&gt;        1.0000        0.9935        0.8415</span></span></code></pre></div>
+<span><span class="co">#&gt;         1.000         0.993         0.838</span></span></code></pre></div>
 <p>In the Results section, pair the raw counts with the posterior
 response rates, the risk difference and its 95% credible interval, and
 the pre-specified posterior probability of clinical benefit (for
@@ -542,10 +542,10 @@ diagnostics:</p>
 <span><span class="co">#&gt;   Chains: 4 | Warmup: 500 | Sampling: 500 (2000 total draws)</span></span>
 <span><span class="co">#&gt;   Divergences:   0 (per chain: 0, 0, 0, 0)</span></span>
 <span><span class="co">#&gt;   Max treedepth: 0 hits at depth 10</span></span>
-<span><span class="co">#&gt;   E-BFMI:        min = 0.950 (per chain: 0.950, 0.997, 1.001, 1.042)</span></span>
-<span><span class="co">#&gt;   Max R-hat:     1.008 | Min ESS bulk: 675.5 | Min ESS tail: 782.3</span></span>
-<span><span class="co">#&gt;   Step size:     0.122, 0.117, 0.099, 0.141 | Metric: diag_e</span></span>
-<span><span class="co">#&gt;   Wall time:     2.23s (warmup max 1.32s, sampling max 0.90s)</span></span></code></pre></div>
+<span><span class="co">#&gt;   E-BFMI:        min = 0.889 (per chain: 0.979, 0.889, 0.944, 0.914)</span></span>
+<span><span class="co">#&gt;   Max R-hat:     1.005 | Min ESS bulk: 682.6 | Min ESS tail: 901.4</span></span>
+<span><span class="co">#&gt;   Step size:     0.163, 0.124, 0.129, 0.122 | Metric: diag_e</span></span>
+<span><span class="co">#&gt;   Wall time:     2.63s (warmup max 1.67s, sampling max 1.06s)</span></span></code></pre></div>
 <p>Use this reporting checklist:</p>
 <ul>
 <li>

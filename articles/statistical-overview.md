@@ -392,7 +392,8 @@ the outcome and leaves $`P(Y \le c)`$ alone. If $`c`$ is not in the
 center of the distribution, the model will report an effect at $`c`$
 that does not exist. In our simulations of this situation with 500
 patients, the model with one odds ratio rejected the true null
-hypothesis at $`c`$ in 83% of trials.
+hypothesis at $`c`$ in 83.5% of trials, and the parametric augmented
+binary method (Wason and Seaman 2013) did so in 79.5% of trials.
 
 ### Remedies
 
@@ -503,7 +504,7 @@ For Bayesian
 | `rmsb::blrm()` | Bayesian semiparametric partial proportional odds (step-function baseline with priors on cutpoints and departures). Comparable in spirit to [`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md), which uses the monotone I-spline slope parameterization. `blrm()`’s argument `cppo` (*constrained* partial proportional odds) is unrelated to this package |
 | `mlt`, `tram` | Conditional transformation models (Hothorn, Möst and Bühlmann 2018). A close relative: `cppo` belongs to this class, with I-splines in place of Bernstein polynomials and either a REML penalty ([`cppo()`](https://scjohannes.github.io/cppo/reference/cppo.md)) or hierarchical prior ([`bcppo()`](https://scjohannes.github.io/cppo/reference/bcppo.md)) on the departure |
 | Linear regression | Assumes normal errors with constant variance. More efficient if that holds. Response rates derived from it are sensitive to skewness |
-| Augmented binary method | Composite endpoints with a normal model for the continuous part (Wason and Seaman 2013). See [Composite endpoints: theory](https://scjohannes.github.io/cppo/articles/composite-theory.md) |
+| Augmented binary method | Parametric normal model for the continuous outcome, optionally paired with a binary event model for composite endpoints (Wason and Seaman 2013). More efficient under homoscedastic normal errors, but sensitive to skewness, heavy tails, heteroscedasticity, and varying odds ratios. See [Composite endpoints: theory](https://scjohannes.github.io/cppo/articles/composite-theory.md) and the [simulation study](https://scjohannes.github.io/cppo/articles/simulation-study.md) |
 
 ## Limitations
 

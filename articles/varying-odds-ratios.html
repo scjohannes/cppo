@@ -153,7 +153,7 @@ and <code><a href="../reference/bcppo.html">bcppo()</a></code> models make of it
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_po_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate 2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;     0.179 0.125  0.236</span></span>
+<span><span class="co">#&gt;     0.179 0.123  0.233</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
@@ -249,7 +249,7 @@ same argument works in both <code><a href="../reference/cppo.html">cppo()</a></c
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_npo_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;     0.132 0.0648    0.2</span></span>
+<span><span class="co">#&gt;     0.133 0.0646  0.197</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
@@ -331,7 +331,7 @@ yourself with <code>non_po_sp</code> — in either <code><a href="../reference/c
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_fixed_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;     0.125 0.0557  0.194</span></span>
+<span><span class="co">#&gt;     0.126 0.0587  0.193</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
@@ -396,8 +396,6 @@ across cutoffs.</li>
 <span>  adapt_delta <span class="op">=</span> <span class="fl">0.95</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">14</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: `bcppo()` encountered 1 divergent transition(s) after warmup. Consider</span></span>
-<span><span class="co">#&gt; increasing `adapt_delta` (e.g., `adapt_delta = 0.95` or `0.99`) or reducing `df`.</span></span>
 <span></span>
 <span><span class="va">bayes_row</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">label</span>, <span class="va">fit</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">a</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
@@ -437,31 +435,31 @@ across cutoffs.</li>
 <tr class="odd">
 <td align="left">Strict PO (no non_po)</td>
 <td align="left">17.9 points</td>
-<td align="left">12.5 to 23.6</td>
+<td align="left">12.3 to 23.3</td>
 <td align="left">0 (PO)</td>
 </tr>
 <tr class="even">
 <td align="left">Tight prior: npo_sd = 0.1</td>
 <td align="left">14.6 points</td>
-<td align="left">8.2 to 20.6</td>
+<td align="left">8.0 to 20.7</td>
 <td align="left">0.16</td>
 </tr>
 <tr class="odd">
 <td align="left">Default prior: npo_sd = 1.0</td>
-<td align="left">13.2 points</td>
-<td align="left">6.5 to 20.0</td>
+<td align="left">13.3 points</td>
+<td align="left">6.5 to 19.7</td>
 <td align="left">0.38</td>
 </tr>
 <tr class="even">
 <td align="left">Heavy-tailed: npo_sd = 1.5, npo_df = 3</td>
-<td align="left">13.2 points</td>
-<td align="left">6.8 to 19.7</td>
+<td align="left">13.4 points</td>
+<td align="left">6.6 to 19.8</td>
 <td align="left">0.39</td>
 </tr>
 <tr class="odd">
 <td align="left">Fixed weak penalty: non_po_sp = 2</td>
-<td align="left">12.5 points</td>
-<td align="left">5.6 to 19.4</td>
+<td align="left">12.6 points</td>
+<td align="left">5.9 to 19.3</td>
 <td align="left">0.71</td>
 </tr>
 </tbody>
@@ -546,16 +544,16 @@ true difference is 12.8 points.</p>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_win_orig_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  Estimate 2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;     0.139 0.079  0.199</span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.139 0.0805  0.202</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
 <span><span class="co">#&gt; Comparison: drug - control</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_win_spoiled_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  Estimate 2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;     0.139 0.079  0.199</span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.139 0.0805  0.202</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
