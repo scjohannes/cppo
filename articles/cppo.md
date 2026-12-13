@@ -370,7 +370,7 @@ summary(fit_b)
 #>   Chains: 4 | Warmup: 500 | Sampling: 500 | Total draws: 2000
 #>   Divergences: 0 | Max treedepth hits: 0 | Min E-BFMI: 0.805
 #>   Max Rhat: 1.008 | Min Bulk ESS: 792 | Min Tail ESS: 654
-#>   Timing: 1.22s total
+#>   Timing: 1.21s total
 #> Obs: 500 | Basis J: 8 | Non-PO cols: 0
 ```
 
@@ -517,7 +517,7 @@ bcppo_diagnostics(fit_b)
 #>   E-BFMI:        min = 0.805 (per chain: 0.805, 1.015, 0.822, 0.953)
 #>   Max R-hat:     1.008 | Min ESS bulk: 792.2 | Min ESS tail: 654.2
 #>   Step size:     0.157, 0.152, 0.189, 0.161 | Metric: diag_e
-#>   Wall time:     1.22s (warmup max 0.65s, sampling max 0.58s)
+#>   Wall time:     1.21s (warmup max 0.62s, sampling max 0.60s)
 ```
 
 Look for `0` divergent transitions, `0` max treedepth hits, E-BFMI above

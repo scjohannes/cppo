@@ -467,7 +467,7 @@ bcppo_diagnostics(fit_b)
 #>   E-BFMI:        min = 0.950 (per chain: 0.950, 0.997, 1.001, 1.042)
 #>   Max R-hat:     1.008 | Min ESS bulk: 675.5 | Min ESS tail: 782.3
 #>   Step size:     0.122, 0.117, 0.099, 0.141 | Metric: diag_e
-#>   Wall time:     2.25s (warmup max 1.34s, sampling max 0.91s)
+#>   Wall time:     2.15s (warmup max 1.32s, sampling max 0.84s)
 ```
 
 Use this reporting checklist:

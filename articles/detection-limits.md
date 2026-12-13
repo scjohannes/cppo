@@ -374,7 +374,7 @@ bcppo_diagnostics(fit_win_prior)
 #>   E-BFMI:        min = 0.955 (per chain: 1.112, 0.955, 1.119, 1.037)
 #>   Max R-hat:     1.007 | Min ESS bulk: 1357.3 | Min ESS tail: 1040.6
 #>   Step size:     0.336, 0.259, 0.323, 0.373 | Metric: diag_e
-#>   Wall time:     0.59s (warmup max 0.31s, sampling max 0.28s)
+#>   Wall time:     0.56s (warmup max 0.30s, sampling max 0.26s)
 ```
 
 With heavy tail censoring, the tighter prior pulls the risk difference
