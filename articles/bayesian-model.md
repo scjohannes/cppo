@@ -439,7 +439,7 @@ bcppo_diagnostics(fit_full)
 #>   E-BFMI:        min = 0.660 (per chain: 0.754, 0.735, 0.854, 0.660)
 #>   Max R-hat:     1.007 | Min ESS bulk: 720.8 | Min ESS tail: 653.8
 #>   Step size:     0.121, 0.130, 0.129, 0.161 | Metric: diag_e
-#>   Wall time:     2.62s (warmup max 1.83s, sampling max 0.82s)
+#>   Wall time:     2.61s (warmup max 1.83s, sampling max 0.82s)
 summary(fit_full)
 #> Bayesian Continuous Partial Proportional Odds (bcppo) Model Summary
 #> Formula: hba1c ~ arm + baseline + s(age, k = 6) + (1 | site)
@@ -468,7 +468,7 @@ summary(fit_full)
 #>   Chains: 4 | Warmup: 500 | Sampling: 500 | Total draws: 2000
 #>   Divergences: 0 | Max treedepth hits: 0 | Min E-BFMI: 0.660
 #>   Max Rhat: 1.007 | Min Bulk ESS: 721 | Min Tail ESS: 654
-#>   Timing: 2.62s total
+#>   Timing: 2.61s total
 #> Obs: 500 | Basis J: 8 | Non-PO cols: 1
 ```
 
@@ -626,7 +626,7 @@ bcppo_diagnostics(fit_uacr_2d)
 #>   E-BFMI:        min = 0.771 (per chain: 1.004, 0.933, 0.771, 0.924)
 #>   Max R-hat:     1.006 | Min ESS bulk: 599.3 | Min ESS tail: 782.6
 #>   Step size:     0.133, 0.163, 0.136, 0.151 | Metric: diag_e
-#>   Wall time:     5.26s (warmup max 3.55s, sampling max 1.78s)
+#>   Wall time:     5.26s (warmup max 3.56s, sampling max 1.80s)
 summary(fit_uacr_2d)
 #> Bayesian Continuous Partial Proportional Odds (bcppo) Model Summary
 #> Formula: cens_y(lower, upper) ~ arm + baseline

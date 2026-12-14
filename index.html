@@ -201,6 +201,55 @@
 <p><strong>Technical documentation:</strong> <a href="https://scjohannes.github.io/cppo/articles/model-and-likelihood.html">model and likelihood</a>, <a href="https://scjohannes.github.io/cppo/articles/penalties-and-inference.html">penalties and inference</a>, <a href="https://scjohannes.github.io/cppo/articles/composite-theory.html">composite endpoints: theory</a>, <a href="https://scjohannes.github.io/cppo/articles/bayesian-model.html">Bayesian model and sampling</a>.</p>
 </div>
 <div class="section level2">
+<h2 id="inspiration-and-references">Inspiration and references<a class="anchor" aria-label="anchor" href="#inspiration-and-references"></a>
+</h2>
+<p><code>cppo</code> builds on ideas, methods, and interfaces pioneered by several R packages and foundational papers:</p>
+<ul>
+<li>
+<strong><a href="https://CRAN.R-project.org/package=rms" class="external-link"><code>rms</code></a></strong> (Frank E. Harrell Jr.) — continuous cumulative-link proportional odds modeling (<code>orm()</code>) and sign parameterization, partial proportional odds (Peterson &amp; Harrell 1990), semiparametric cumulative probability models for continuous outcomes (Liu, Shepherd, Li &amp; Harrell 2017), and <em>Regression Modeling Strategies</em> (Harrell 2015).</li>
+<li>
+<strong><a href="https://CRAN.R-project.org/package=rmsb" class="external-link"><code>rmsb</code></a></strong> (Frank E. Harrell Jr.) — Bayesian constrained partial proportional odds modeling (<code>blrm()</code>).</li>
+<li>
+<strong><a href="https://CRAN.R-project.org/package=Hmisc" class="external-link"><code>Hmisc</code></a></strong> (Frank E. Harrell Jr.) — the <code>Ocens()</code> censored continuous and ordinal outcome interface, supported directly by <code><a href="reference/cppo.html">cppo()</a></code> and <code><a href="reference/bcppo.html">bcppo()</a></code>.</li>
+<li>
+<strong><a href="https://CRAN.R-project.org/package=tram" class="external-link"><code>tram</code></a> &amp; <a href="https://CRAN.R-project.org/package=mlt" class="external-link"><code>mlt</code></a></strong> (Torsten Hothorn, Lisa Möst &amp; Peter Bühlmann) — Most Likely Transformations (Hothorn, Möst &amp; Bühlmann 2018) and continuous outcome logistic regression (<code>Colr()</code>).</li>
+<li>
+<strong><a href="https://CRAN.R-project.org/package=mgcv" class="external-link"><code>mgcv</code></a></strong> (Simon N. Wood) — penalized regression splines, Laplace REML smoothing parameter selection (Wood 2011), and unconditional covariance estimation accounting for smoothing-parameter uncertainty (Wood, Pya &amp; Säfken 2016).</li>
+<li>
+<strong>Monotone I-splines</strong> — Ramsay (1988), used to guarantee monotone cumulative logits for both the baseline and non-proportional odds departures.</li>
+<li>
+<strong><a href="https://github.com/seantalts/stanli" class="external-link"><code>stanli</code></a> &amp; Stan</strong> — Sean Talts’s Stan Language Interpreter (<code>stanli</code>), which powers <code><a href="reference/bcppo.html">bcppo()</a></code> without requiring local C++ compilation, and Stan (Carpenter et al. 2017).</li>
+<li>
+<strong><a href="https://CRAN.R-project.org/package=marginaleffects" class="external-link"><code>marginaleffects</code></a> &amp; <a href="https://CRAN.R-project.org/package=insight" class="external-link"><code>insight</code></a></strong> — standardized marginal predictions, risk differences, risk ratios, and odds ratios (Arel-Bundock, Greifer &amp; Heiss 2024; Lüdecke, Waggoner &amp; Makowski 2019).</li>
+</ul>
+<div class="section level3">
+<h3 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
+</h3>
+<ul>
+<li>Arel-Bundock V, Greifer N, Heiss A (2024). How to interpret statistical models using <code>marginaleffects</code> for R and Python. <em>Journal of Statistical Software</em> 111(9):1–32. <a href="https://doi.org/10.18637/jss.v111.i09" class="external-link">doi:10.18637/jss.v111.i09</a>
+</li>
+<li>Carpenter B, Gelman A, Hoffman MD, Lee D, Goodrich B, Betancourt M, Brubaker M, Guo J, Li P, Riddell A (2017). Stan: A probabilistic programming language. <em>Journal of Statistical Software</em> 76(1):1–32. <a href="https://doi.org/10.18637/jss.v076.i01" class="external-link">doi:10.18637/jss.v076.i01</a>
+</li>
+<li>Harrell FE Jr (2015). <em>Regression Modeling Strategies: With Applications to Linear Models, Logistic and Ordinal Regression, and Survival Analysis</em> (2nd ed.). Springer. <a href="https://doi.org/10.1007/978-3-319-19425-7" class="external-link">doi:10.1007/978-3-319-19425-7</a>
+</li>
+<li>Hothorn T, Möst L, Bühlmann P (2018). Most likely transformations. <em>Scandinavian Journal of Statistics</em> 45(1):110–134. <a href="https://doi.org/10.1111/sjos.12291" class="external-link">doi:10.1111/sjos.12291</a>
+</li>
+<li>Liu Q, Shepherd BE, Li C, Harrell FE (2017). Modeling continuous response variables using ordinal regression. <em>Statistics in Medicine</em> 36(27):4316–4335. <a href="https://doi.org/10.1002/sim.7433" class="external-link">doi:10.1002/sim.7433</a>
+</li>
+<li>Lüdecke D, Waggoner P, Makowski D (2019). <code>insight</code>: A unified interface to access information from model objects in R. <em>Journal of Open Source Software</em> 4(38):1412. <a href="https://doi.org/10.21105/joss.01412" class="external-link">doi:10.21105/joss.01412</a>
+</li>
+<li>Peterson B, Harrell FE (1990). Partial proportional odds models for ordinal response variables. <em>Journal of the Royal Statistical Society: Series C (Applied Statistics)</em> 39(2):205–217. <a href="https://doi.org/10.2307/2347760" class="external-link">doi:10.2307/2347760</a>
+</li>
+<li>Ramsay JO (1988). Monotone regression splines in action. <em>Statistical Science</em> 3(4):425–441. <a href="https://doi.org/10.1214/ss/1177012761" class="external-link">doi:10.1214/ss/1177012761</a>
+</li>
+<li>Wood SN (2011). Fast stable restricted maximum likelihood and marginal likelihood estimation of semiparametric generalized linear models. <em>Journal of the Royal Statistical Society: Series B</em> 73(1):3–36. <a href="https://doi.org/10.1111/j.1467-9868.2010.00749.x" class="external-link">doi:10.1111/j.1467-9868.2010.00749.x</a>
+</li>
+<li>Wood SN, Pya N, Säfken B (2016). Smoothing parameter and model selection for general smooth models. <em>Journal of the American Statistical Association</em> 111(516):1548–1563. <a href="https://doi.org/10.1080/01621459.2016.1180986" class="external-link">doi:10.1080/01621459.2016.1180986</a>
+</li>
+</ul>
+</div>
+</div>
+<div class="section level2">
 <h2 id="status">Status<a class="anchor" aria-label="anchor" href="#status"></a>
 </h2>
 <p><code>cppo</code> is new and was vibe-coded, that is, written with extensive help from AI. Its numerical core is tested against a separate implementation in plain R and against <code><a href="https://rdrr.io/pkg/rms/man/orm.html" class="external-link">rms::orm()</a></code>.</p>
