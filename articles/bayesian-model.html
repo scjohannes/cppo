@@ -909,7 +909,7 @@ target
 <span><span class="co">#&gt;   E-BFMI:        min = 0.660 (per chain: 0.754, 0.735, 0.854, 0.660)</span></span>
 <span><span class="co">#&gt;   Max R-hat:     1.007 | Min ESS bulk: 720.8 | Min ESS tail: 653.8</span></span>
 <span><span class="co">#&gt;   Step size:     0.121, 0.130, 0.129, 0.161 | Metric: diag_e</span></span>
-<span><span class="co">#&gt;   Wall time:     2.61s (warmup max 1.83s, sampling max 0.82s)</span></span>
+<span><span class="co">#&gt;   Wall time:     2.89s (warmup max 2.02s, sampling max 0.92s)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_full</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Bayesian Continuous Partial Proportional Odds (bcppo) Model Summary</span></span>
 <span><span class="co">#&gt; Formula: hba1c ~ arm + baseline + s(age, k = 6) + (1 | site)</span></span>
@@ -938,7 +938,7 @@ target
 <span><span class="co">#&gt;   Chains: 4 | Warmup: 500 | Sampling: 500 | Total draws: 2000</span></span>
 <span><span class="co">#&gt;   Divergences: 0 | Max treedepth hits: 0 | Min E-BFMI: 0.660</span></span>
 <span><span class="co">#&gt;   Max Rhat: 1.007 | Min Bulk ESS: 721 | Min Tail ESS: 654</span></span>
-<span><span class="co">#&gt;   Timing: 2.61s total</span></span>
+<span><span class="co">#&gt;   Timing: 2.89s total</span></span>
 <span><span class="co">#&gt; Obs: 500 | Basis J: 8 | Non-PO cols: 1</span></span></code></pre></div>
 <p>All four chains converge cleanly with zero divergences, zero
 max-treedepth hits, high E-BFMI,
@@ -1080,7 +1080,7 @@ share the identical data and <code>window</code>):</p>
 <span><span class="co">#&gt;   E-BFMI:        min = 0.771 (per chain: 1.004, 0.933, 0.771, 0.924)</span></span>
 <span><span class="co">#&gt;   Max R-hat:     1.006 | Min ESS bulk: 599.3 | Min ESS tail: 782.6</span></span>
 <span><span class="co">#&gt;   Step size:     0.133, 0.163, 0.136, 0.151 | Metric: diag_e</span></span>
-<span><span class="co">#&gt;   Wall time:     5.26s (warmup max 3.56s, sampling max 1.80s)</span></span>
+<span><span class="co">#&gt;   Wall time:     5.62s (warmup max 3.76s, sampling max 1.92s)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_uacr_2d</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Bayesian Continuous Partial Proportional Odds (bcppo) Model Summary</span></span>
 <span><span class="co">#&gt; Formula: cens_y(lower, upper) ~ arm + baseline</span></span>
@@ -1106,7 +1106,7 @@ share the identical data and <code>window</code>):</p>
 <span><span class="co">#&gt;   Chains: 4 | Warmup: 500 | Sampling: 500 | Total draws: 2000</span></span>
 <span><span class="co">#&gt;   Divergences: 0 | Max treedepth hits: 0 | Min E-BFMI: 0.771</span></span>
 <span><span class="co">#&gt;   Max Rhat: 1.006 | Min Bulk ESS: 599 | Min Tail ESS: 783</span></span>
-<span><span class="co">#&gt;   Timing: 5.26s total</span></span>
+<span><span class="co">#&gt;   Timing: 5.62s total</span></span>
 <span><span class="co">#&gt; Obs: 500 | Basis J: 8 | Non-PO cols: 4</span></span></code></pre></div>
 <p>Notice how <code>summary(fit_uacr_2d)</code> reports both directional
 scale hyperparameters of the 2D tensor
