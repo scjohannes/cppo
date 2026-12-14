@@ -30,6 +30,7 @@ the column arrives as text:
 ```{r data, message = FALSE}
 library(cppo)
 library(marginaleffects)
+library(ggplot2)
 
 head(diabetes_trial$uacr, 12)
 ```
@@ -101,6 +102,102 @@ UACR is strongly skewed, yet we did not take logarithms. There is no need. `cppo
 `bcppo` work out the shape of the distribution by themselves, and the response rates
 would be practically the same on the log scale.
 
+## Checking the fit under detection limits
+
+Even when some results are `<5` or `>300`, we still know whether each patient is at or
+below any cutoff *between* 5 and 300: every `<5` is below it and every `>300` is above
+it. That gives two direct graphical checks.
+
+**1. Censored ECDF versus fitted distribution.** For every cutoff $c \in [5, 300]$,
+`mean(upper <= c)` is the exact empirical proportion at or below $c$. Comparing it with
+the average predicted CDF from `cppo()` checks both the overall shape and the shares at
+the two detection limits:
+
+```{r uacr-ecdf, fig.height = 4.0, fig.alt = "Line and step chart comparing observed and fitted cumulative distributions of UACR on a log scale from 5 to 300 mg/g for control and drug arms. Shaded gray regions mark the censored zones below 5 and above 300, and a vertical dashed line marks the target of 30. For both arms, the smooth fitted cppo curves closely follow the empirical step curves across the entire measurable range, including matching the observed shares below 5 (around 10% control, 12% drug) and above 300 (around 2% and 1%)."}
+grid_u <- exp(seq(log(5), log(300), length.out = 200))
+
+emp_u <- do.call(rbind, lapply(levels(trial$arm), function(a) {
+  sub <- trial[trial$arm == a, ]
+  pts <- sort(unique(c(5, sub$upper[is.finite(sub$upper) & sub$upper >= 5 & sub$upper <= 300], 300)))
+  data.frame(
+    arm = a,
+    uacr = pts,
+    cdf = vapply(pts, function(k) mean(sub$upper <= k), numeric(1))
+  )
+}))
+
+pred_u <- do.call(rbind, lapply(levels(trial$arm), function(a) {
+  sub <- trial[trial$arm == a, ]
+  data.frame(
+    arm = a,
+    uacr = grid_u,
+    cdf = colMeans(predict(fit, newdata = sub, type = "cdf", cutoff = grid_u))
+  )
+}))
+
+ggplot() +
+  annotate("rect", xmin = 3.2, xmax = 5, ymin = 0, ymax = 1, fill = "#eeeeee") +
+  annotate("rect", xmin = 300, xmax = 480, ymin = 0, ymax = 1, fill = "#eeeeee") +
+  geom_vline(xintercept = c(5, 300), linetype = 3, color = "#999999") +
+  geom_vline(xintercept = 30, linetype = 2, color = "#555555") +
+  geom_step(data = emp_u, aes(uacr, cdf, color = arm), linewidth = 0.6, alpha = 0.55) +
+  geom_line(data = pred_u, aes(uacr, cdf, color = arm), linewidth = 1.0) +
+  annotate("text", x = 4.0, y = 0.92, label = "<5\ncensored", size = 3.1, color = "#666666") +
+  annotate("text", x = 380, y = 0.12, label = ">300\ncensored", size = 3.1, color = "#666666") +
+  annotate("text", x = 33, y = 0.04, label = "target", hjust = 0, size = 3.3, color = "#555555") +
+  scale_x_log10(breaks = c(5, 10, 30, 100, 300)) +
+  scale_y_continuous(labels = function(x) paste0(100 * x, "%")) +
+  scale_color_manual(values = arm_colors) +
+  coord_cartesian(xlim = c(3.2, 480), ylim = c(0, 1), expand = FALSE) +
+  labs(
+    x = "UACR (mg/g, log scale)",
+    y = "Patients at or below cutoff",
+    subtitle = "Faint steps: observed censored ECDF. Bold curves: cppo marginal CDF."
+  )
+```
+
+The fitted curves track the empirical distribution across two orders of magnitude,
+including the floor mass at 5 and the ceiling mass at 300. If patients have different or
+overlapping limits (for example, from laboratories with different assays),
+`survival::survfit(Surv(lower, upper, type = "interval2") ~ arm)` computes the
+nonparametric empirical curve directly.
+
+**2. Proportional odds check under censoring.** Because `upper <= k` is observed for every
+cutoff $k$ in `[5, 300]`, the same odds-ratio-by-cutoff check from
+[When the effect differs across cutoffs](varying-odds-ratios.html) works right up to both
+detection limits:
+
+```{r uacr-or-check, fig.height = 3.4, fig.alt = "Point-range chart of logistic regression odds ratios for drug versus control across seven UACR cutoffs from 5 to 300 mg/g on a log scale, with a horizontal blue line for the single cppo odds ratio of about 1.5. All seven confidence intervals overlap the horizontal line, with no systematic trend across cutoffs, supporting the proportional odds assumption across the measurable range including both detection limits."}
+cutoffs_u <- c(5, 10, 20, 30, 60, 100, 300)
+ors_u <- do.call(rbind, lapply(cutoffs_u, function(k) {
+  d <- trial
+  d$below <- d$upper <= k
+  m <- glm(below ~ arm + baseline, family = binomial, data = d)
+  est <- coef(summary(m))["armdrug", ]
+  data.frame(
+    cutoff = k,
+    or = exp(est[1]),
+    low = exp(est[1] - 1.96 * est[2]),
+    high = exp(est[1] + 1.96 * est[2])
+  )
+}))
+
+ggplot(ors_u, aes(cutoff, or)) +
+  geom_hline(yintercept = 1, linetype = 3, color = "#999999") +
+  geom_hline(yintercept = exp(-coef(fit)[["armdrug"]]), color = "#257de0", linewidth = 1) +
+  geom_pointrange(aes(ymin = low, ymax = high)) +
+  scale_x_log10(breaks = cutoffs_u) +
+  scale_y_log10(breaks = c(0.5, 1, 2, 4, 8)) +
+  labs(
+    x = "UACR cutoff (mg/g, log scale)",
+    y = "Odds ratio, drug vs control",
+    subtitle = "Points: separate logistic regressions (UACR <= cutoff). Blue line: cppo."
+  )
+```
+
+The confidence intervals scatter around the `cppo` odds ratio across the entire
+measurable range, including at `5` and `300`, with no clear trend.
+
 ## Why not just plug in a number?
 
 Two shortcuts are common: replace "<5" by a number such as 2.5, or drop those patients.
@@ -131,8 +228,72 @@ moved many patients below the detection limit, dropping them would hide its best
 **Plugging in a number does little harm here**, because the target is far from either
 limit and the model cares mostly about the *order* of the values. In general, it can do more. The closer the target is to the limit, and the more patients are beyond it,
 the more the invented value matters. It matters most for means, where 600 and 1200 are
-very different guesses. Since the proper analysis takes two extra lines, there is little
-reason to take the risk.
+very different guesses. Plotting the full fitted distributions makes both failure modes
+clear:
+
+```{r shortcuts-plot, echo = FALSE, fig.height = 3.9, fig.alt = "Faceted line and step chart with two panels, one for control and one for drug, plotting cumulative UACR distributions on a log scale from 2.5 to 600 mg/g. Shaded gray regions mark below 5 and above 300, and a dashed line marks the target at 30. The solid blue censored cppo curve matches the gray observed ECDF across 5 to 300 and stops at the limits. The dotted red curve from dropping censored patients collapses toward 0 at 5 and lies well below the observed curve across the lower half of the range. The dashed amber curve from plugging in 2.5 and 600 invents a tail outside the limits and slightly overshoots near 5 and 300."}
+fit_plug <- cppo(plugged ~ arm + baseline, data = trial, cutoff = 30)
+fit_drop <- cppo(lower ~ arm + baseline, data = measured, cutoff = 30)
+
+grid_wide <- exp(seq(log(2.5), log(600), length.out = 220))
+grid_in <- exp(seq(log(5), log(300), length.out = 180))
+grid_drop <- exp(seq(log(fit_drop$knot_spec$boundary[1]), log(fit_drop$knot_spec$boundary[2]), length.out = 180))
+
+methods_u <- do.call(rbind, lapply(levels(trial$arm), function(a) {
+  sub <- trial[trial$arm == a, ]
+  rbind(
+    data.frame(
+      arm = a, uacr = grid_in, method = "as censored",
+      cdf = colMeans(predict(fit, newdata = sub, type = "cdf", cutoff = grid_in))
+    ),
+    data.frame(
+      arm = a, uacr = grid_wide, method = "plug in 2.5 and 600",
+      cdf = colMeans(predict(fit_plug, newdata = sub, type = "cdf", cutoff = grid_wide))
+    ),
+    data.frame(
+      arm = a, uacr = grid_drop, method = "drop censored",
+      cdf = colMeans(predict(fit_drop, newdata = sub, type = "cdf", cutoff = grid_drop))
+    )
+  )
+}))
+methods_u$method <- factor(
+  methods_u$method,
+  levels = c("as censored", "plug in 2.5 and 600", "drop censored")
+)
+
+ggplot() +
+  annotate("rect", xmin = 2.5, xmax = 5, ymin = 0, ymax = 1, fill = "#eeeeee") +
+  annotate("rect", xmin = 300, xmax = 600, ymin = 0, ymax = 1, fill = "#eeeeee") +
+  geom_vline(xintercept = c(5, 300), linetype = 3, color = "#999999") +
+  geom_vline(xintercept = 30, linetype = 2, color = "#555555") +
+  geom_step(data = emp_u, aes(uacr, cdf), color = "#777777", linewidth = 0.6, alpha = 0.7) +
+  geom_line(data = methods_u, aes(uacr, cdf, color = method, linetype = method), linewidth = 0.9) +
+  facet_wrap(~arm) +
+  scale_x_log10(breaks = c(5, 10, 30, 100, 300)) +
+  scale_y_continuous(labels = function(x) paste0(100 * x, "%")) +
+  scale_color_manual(values = c(
+    "as censored" = "#257de0",
+    "plug in 2.5 and 600" = "#d97706",
+    "drop censored" = "#c81e1e"
+  )) +
+  scale_linetype_manual(values = c(
+    "as censored" = "solid",
+    "plug in 2.5 and 600" = "dashed",
+    "drop censored" = "dotted"
+  )) +
+  coord_cartesian(xlim = c(2.5, 600), ylim = c(0, 1), expand = FALSE) +
+  theme(panel.spacing = grid::unit(1.1, "lines")) +
+  labs(
+    x = "UACR (mg/g, log scale)",
+    y = "Patients at or below cutoff",
+    subtitle = "Gray steps: observed censored ECDF on [5, 300]. Dashed vertical line: target (30)."
+  )
+```
+
+Dropping censored patients pulls the curve down across the entire lower half of the scale,
+while plugging in arbitrary values fabricates a distribution below 5 and above 300 and
+slightly distorts the curve near the limits. Since the proper analysis takes two extra
+lines, there is little reason to take the risk.
 
 ## What you can and cannot ask
 
@@ -193,8 +354,78 @@ avg_comparisons(fit_bands_b, variables = "arm")
 ```
 
 The second frequentist result uses the exact values. Very little is lost by having only the bands, as
-long as the target is one of the band limits. You can mix exact values, ranges and
-detection limits freely in the same column.
+long as the target is one of the band limits. To check a banded fit against the data, plot
+the exact empirical shares at the band boundaries (and the rectangular "step boxes"
+between boundaries where the true ECDF must lie) alongside the fitted curve:
+
+```{r bands-plot, echo = FALSE, fig.height = 3.9, fig.alt = "Faceted line and point chart with two panels for control and drug arms showing HbA1c cumulative distributions from 5.5 to 10.5%. Light gray step-box rectangles mark the empirical bounds inside each HbA1c band and black points mark the exact observed shares at the band boundaries (6, 6.5, 7, 7.5, 8, 9, and 10%). In both arms, the solid curve from the banded cppo fit passes directly through the observed boundary points and closely matches the dashed curve fitted to the exact unbanded HbA1c values."}
+fit_exact_hba1c <- cppo(hba1c ~ arm + baseline, data = trial, cutoff = 7)
+b_pts <- c(6, 6.5, 7, 7.5, 8, 9, 10)
+grid_h <- seq(5.6, 10.4, length.out = 200)
+
+band_emp <- do.call(rbind, lapply(levels(trial$arm), function(a) {
+  sub <- trial[trial$arm == a, ]
+  f_pts <- vapply(b_pts, function(k) mean(sub$band_upper <= k), numeric(1))
+  data.frame(arm = a, hba1c = b_pts, cdf = f_pts)
+}))
+
+band_boxes <- do.call(rbind, lapply(levels(trial$arm), function(a) {
+  sub <- trial[trial$arm == a, ]
+  edges <- c(5.6, b_pts, 10.4)
+  f_edges <- c(0, vapply(b_pts, function(k) mean(sub$band_upper <= k), numeric(1)), 1)
+  data.frame(
+    arm = a,
+    xmin = edges[-length(edges)],
+    xmax = edges[-1],
+    ymin = f_edges[-length(f_edges)],
+    ymax = f_edges[-1]
+  )
+}))
+
+band_curves <- do.call(rbind, lapply(levels(trial$arm), function(a) {
+  sub <- trial[trial$arm == a, ]
+  rbind(
+    data.frame(
+      arm = a, hba1c = grid_h, fit = "banded cppo",
+      cdf = suppressWarnings(colMeans(predict(fit_bands, newdata = sub, type = "cdf", cutoff = grid_h)))
+    ),
+    data.frame(
+      arm = a, hba1c = grid_h, fit = "exact-data cppo",
+      cdf = suppressWarnings(colMeans(predict(fit_exact_hba1c, newdata = sub, type = "cdf", cutoff = grid_h)))
+    )
+  )
+}))
+band_curves$fit <- factor(band_curves$fit, levels = c("banded cppo", "exact-data cppo"))
+
+ggplot() +
+  geom_rect(
+    data = band_boxes,
+    aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
+    fill = "#e5eef9", color = "#c6daf3", linewidth = 0.3
+  ) +
+  geom_vline(xintercept = 7, linetype = 2, color = "#555555") +
+  geom_line(
+    data = band_curves,
+    aes(hba1c, cdf, color = fit, linetype = fit),
+    linewidth = 0.9
+  ) +
+  geom_point(data = band_emp, aes(hba1c, cdf), size = 2.0, color = "#222222") +
+  facet_wrap(~arm) +
+  scale_x_continuous(breaks = c(6, 7, 8, 9, 10)) +
+  scale_y_continuous(labels = function(x) paste0(100 * x, "%")) +
+  scale_color_manual(values = c("banded cppo" = "#257de0", "exact-data cppo" = "#333333")) +
+  scale_linetype_manual(values = c("banded cppo" = "solid", "exact-data cppo" = "22")) +
+  coord_cartesian(xlim = c(5.6, 10.4), ylim = c(0, 1)) +
+  labs(
+    x = "HbA1c (%)",
+    y = "Patients at or below cutoff",
+    subtitle = "Dots: observed shares at band limits. Shaded boxes: empirical bounds within each band."
+  )
+```
+
+Even with only eight coarse bands, the interval-censored fit threads straight through
+every observed boundary share and stays almost on top of the curve fitted to exact values.
+You can mix exact values, ranges and detection limits freely in the same column.
 
 ## Tail censoring with window
 
@@ -301,11 +532,83 @@ trial$whole <- round(trial$hba1c)
 
 with(trial, tapply(whole <= 7, arm, mean)) # observed
 
-rd(cppo(whole ~ arm + baseline, data = trial, cutoff = 7.5))
-rd(cppo(cens_y(whole - 0.5, whole + 0.5) ~ arm + baseline, data = trial, cutoff = 7.5))
+fit_whole_exact <- cppo(whole ~ arm + baseline, data = trial, cutoff = 7.5)
+fit_whole_int <- cppo(cens_y(whole - 0.5, whole + 0.5) ~ arm + baseline, data = trial, cutoff = 7.5)
+
+rd(fit_whole_exact)
+rd(fit_whole_int)
 ```
 
 The first model misses the observed response rates badly. The second one reproduces them.
+Plotting both fits across all half-integer thresholds shows why: treating whole numbers as
+exact forces the spline to bunch up around each integer and miss the half-integer
+boundaries, whereas passing each integer as a ±0.5 interval recovers the observed shares
+and matches the unrounded data:
+
+```{r round0-plot, echo = FALSE, fig.height = 3.9, fig.alt = "Faceted line and point chart with two panels for control and drug arms showing HbA1c cumulative distributions from 5.5 to 10.5%. Black points mark the observed proportions of rounded whole-number HbA1c values at the true classification boundaries (5.5, 6.5, 7.5, 8.5, and 9.5%), with a vertical dashed line at 7.5. In both arms, the dashed red curve treating whole numbers as exact bunches up around the integers and misses the observed points at 6.5, 7.5, and 8.5%, especially in the drug arm, while the solid blue curve using half-unit intervals passes through the points and closely tracks the dotted reference curve from unrounded HbA1c."}
+w_pts <- c(5.5, 6.5, 7.5, 8.5, 9.5)
+grid_w <- seq(5.5, 10.5, length.out = 200)
+
+round_emp <- do.call(rbind, lapply(levels(trial$arm), function(a) {
+  sub <- trial[trial$arm == a, ]
+  data.frame(
+    arm = a,
+    hba1c = w_pts,
+    cdf = vapply(w_pts, function(k) mean(sub$whole <= floor(k)), numeric(1))
+  )
+}))
+
+round_curves <- do.call(rbind, lapply(levels(trial$arm), function(a) {
+  sub <- trial[trial$arm == a, ]
+  rbind(
+    data.frame(
+      arm = a, hba1c = grid_w, method = "half-unit intervals",
+      cdf = suppressWarnings(colMeans(predict(fit_whole_int, newdata = sub, type = "cdf", cutoff = grid_w)))
+    ),
+    data.frame(
+      arm = a, hba1c = grid_w, method = "whole numbers as exact",
+      cdf = suppressWarnings(colMeans(predict(fit_whole_exact, newdata = sub, type = "cdf", cutoff = grid_w)))
+    ),
+    data.frame(
+      arm = a, hba1c = grid_w, method = "unrounded HbA1c",
+      cdf = suppressWarnings(colMeans(predict(fit_exact_hba1c, newdata = sub, type = "cdf", cutoff = grid_w)))
+    )
+  )
+}))
+round_curves$method <- factor(
+  round_curves$method,
+  levels = c("half-unit intervals", "whole numbers as exact", "unrounded HbA1c")
+)
+
+ggplot() +
+  geom_vline(xintercept = 7.5, linetype = 2, color = "#555555") +
+  geom_line(
+    data = round_curves,
+    aes(hba1c, cdf, color = method, linetype = method),
+    linewidth = 0.9
+  ) +
+  geom_point(data = round_emp, aes(hba1c, cdf), size = 2.2, color = "#222222") +
+  facet_wrap(~arm) +
+  scale_x_continuous(breaks = c(5.5, 6.5, 7.5, 8.5, 9.5, 10.5)) +
+  scale_y_continuous(labels = function(x) paste0(100 * x, "%")) +
+  scale_color_manual(values = c(
+    "half-unit intervals" = "#257de0",
+    "whole numbers as exact" = "#c81e1e",
+    "unrounded HbA1c" = "#444444"
+  )) +
+  scale_linetype_manual(values = c(
+    "half-unit intervals" = "solid",
+    "whole numbers as exact" = "dashed",
+    "unrounded HbA1c" = "dotted"
+  )) +
+  coord_cartesian(xlim = c(5.5, 10.5), ylim = c(0, 1)) +
+  labs(
+    x = "HbA1c (%)",
+    y = "Patients at or below cutoff",
+    subtitle = "Dots: observed shares at half-integer thresholds (whole <= 5, 6, 7, 8, 9)."
+  )
+```
+
 As a rule of thumb, use ranges when there are fewer than about 20 distinct values. When
 there are only a handful, an ordinal model such as `rms::orm()` is the more natural
 choice.
