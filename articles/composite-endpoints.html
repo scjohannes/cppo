@@ -274,9 +274,9 @@ of avoiding rescue in each arm.</p>
 <span>  diff    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">rd_comp</span><span class="op">)</span>,     <span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">rd_comp</span>,     <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.025</span>, <span class="fl">0.975</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;           mean    2.5%  97.5%</span></span>
-<span><span class="co">#&gt; control 0.1996 0.16092 0.2416</span></span>
-<span><span class="co">#&gt; drug    0.3271 0.28146 0.3768</span></span>
-<span><span class="co">#&gt; diff    0.1275 0.07348 0.1805</span></span>
+<span><span class="co">#&gt; control 0.2006 0.16087 0.2430</span></span>
+<span><span class="co">#&gt; drug    0.3281 0.28114 0.3775</span></span>
+<span><span class="co">#&gt; diff    0.1275 0.06963 0.1848</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">rd_comp</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 1</span></span></code></pre></div>
 <p>Because every posterior draw multiplies a draw of
@@ -326,8 +326,8 @@ rescue-free with the weight of 10 patients):</p>
 <span></span>
 <span><span class="va">rd_comp2</span> <span class="op">&lt;-</span> <span class="va">p_nr_drug2</span> <span class="op">*</span> <span class="va">p_cond_drug2</span> <span class="op">-</span> <span class="va">p_nr_ctrl2</span> <span class="op">*</span> <span class="va">p_cond_ctrl2</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">rd_comp2</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">rd_comp2</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.025</span>, <span class="fl">0.975</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;    mean    2.5%   97.5% </span></span>
-<span><span class="co">#&gt; 0.12372 0.06882 0.18128</span></span></code></pre></div>
+<span><span class="co">#&gt;   mean   2.5%  97.5% </span></span>
+<span><span class="co">#&gt; 0.1242 0.0646 0.1818</span></span></code></pre></div>
 <p>See <a href="bayesian-model.html">Bayesian model and sampling</a> for
 the full list of <code><a href="../reference/bcppo_priors.html">bcppo_priors()</a></code> options.</p>
 </div>

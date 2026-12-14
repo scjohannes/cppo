@@ -88,11 +88,13 @@ fit_age_b <- bcppo(
   iter_sampling = 500,
   seed = 2
 )
+#> Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.016).
+#> Consider increasing `iter_warmup` and `iter_sampling`.
 
 avg_comparisons(fit_age_b, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>     0.141 0.0849  0.201
+#>     0.142 0.0879  0.197
 #> 
 #> Term: arm
 #> Type: response
@@ -228,7 +230,7 @@ fit_site_b <- bcppo(
 avg_comparisons(fit_site_b, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>      0.14 0.0838  0.199
+#>      0.14 0.0798  0.203
 #> 
 #> Term: arm
 #> Type: response
@@ -258,7 +260,7 @@ c(frequentist = attr(cppo_ranef(fit_site), "sd")[["site"]])
 #>      0.3053
 attr(cppo_ranef(fit_site_b), "sd_summary")
 #>      Estimate Est.Error    Q2.5  Q97.5
-#> site   0.3096    0.1322 0.05161 0.5712
+#> site   0.3152    0.1282 0.05858 0.5911
 
 # First few hospital intercepts (frequentist vs Bayesian posterior)
 head(cppo_ranef(fit_site)$site)
@@ -266,12 +268,12 @@ head(cppo_ranef(fit_site)$site)
 #> -0.29109 -0.15272  0.23247  0.32016 -0.02421  0.14466
 head(cppo_ranef(fit_site_b)$site)
 #>     Estimate Est.Error    Q2.5  Q97.5
-#> S01 -0.28625    0.2667 -0.8680 0.1395
-#> S02 -0.14747    0.2450 -0.6721 0.2917
-#> S03  0.22381    0.2540 -0.2124 0.7659
-#> S04  0.30807    0.2712 -0.1417 0.8726
-#> S05 -0.01629    0.2230 -0.4587 0.4248
-#> S06  0.13799    0.2369 -0.3218 0.6325
+#> S01 -0.29159    0.2608 -0.8471 0.1500
+#> S02 -0.14895    0.2485 -0.6695 0.3014
+#> S03  0.22253    0.2549 -0.2208 0.7789
+#> S04  0.31972    0.2671 -0.1092 0.8975
+#> S05 -0.02105    0.2239 -0.5009 0.4328
+#> S06  0.14043    0.2384 -0.3131 0.6593
 ```
 
 Nested groups, such as wards within hospitals, are written
@@ -364,18 +366,20 @@ fit_prior_b <- bcppo(
   iter_sampling = 500,
   seed = 4
 )
+#> Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.012).
+#> Consider increasing `iter_warmup` and `iter_sampling`.
 
 avg_comparisons(fit_prior_b, variables = "arm")
 #> 
-#>  Estimate  2.5 % 97.5 %
-#>     0.142 0.0872  0.197
+#>  Estimate 2.5 % 97.5 %
+#>     0.143 0.084  0.199
 #> 
 #> Term: arm
 #> Type: response
 #> Comparison: drug - control
 attr(cppo_ranef(fit_prior_b), "sd_summary")
 #>      Estimate Est.Error    Q2.5  Q97.5
-#> site   0.2964    0.1295 0.03457 0.5533
+#> site   0.2996    0.1269 0.05103 0.5692
 ```
 
 If a model has several smooths or grouping factors, pass named vectors
@@ -404,7 +408,7 @@ fit_fixsp_b <- bcppo(
 avg_comparisons(fit_fixsp_b, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>     0.142 0.0865    0.2
+#>     0.142 0.0845    0.2
 #> 
 #> Term: arm
 #> Type: response
@@ -451,13 +455,11 @@ fit_all_b <- bcppo(
   iter_sampling = 500,
   seed = 6
 )
-#> Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.014).
-#> Consider increasing `iter_warmup` and `iter_sampling`.
 
 avg_comparisons(fit_all_b, variables = "arm")
 #> 
-#>  Estimate 2.5 % 97.5 %
-#>      0.14 0.077  0.201
+#>  Estimate  2.5 % 97.5 %
+#>     0.141 0.0801  0.202
 #> 
 #> Term: arm
 #> Type: response

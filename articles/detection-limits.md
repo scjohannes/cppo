@@ -100,7 +100,7 @@ fit_b <- bcppo(
 avg_comparisons(fit_b, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>    0.0902 0.0224  0.158
+#>    0.0885 0.0239  0.156
 #> 
 #> Term: arm
 #> Type: response
@@ -128,8 +128,8 @@ avg_predictions(fit, variables = "arm")
 avg_predictions(fit_b, variables = "arm")
 #> 
 #>      arm Estimate 2.5 % 97.5 %
-#>  control    0.605 0.550  0.655
-#>  drug       0.695 0.646  0.738
+#>  control    0.604 0.554  0.654
+#>  drug       0.695 0.644  0.739
 #> 
 #> Type: response
 ```
@@ -206,8 +206,8 @@ predict(fit_b, newdata = patient, type = "quantile", probs = c(0.05, 0.5))
 #>   rowid prob Estimate Est.Error  Q2.5 Q97.5
 #> 1     1 0.05       NA        NA    NA    NA
 #> 2     2 0.05       NA        NA    NA    NA
-#> 3     1 0.50    22.01     1.771 18.81 25.65
-#> 4     2 0.50    16.77     1.208 14.64 19.33
+#> 3     1 0.50    21.91     1.725 18.75 25.27
+#> 4     2 0.50    16.78     1.241 14.64 19.57
 ```
 
 - **Means** count everyone beyond a limit as being *at* the limit. The
@@ -256,7 +256,7 @@ fit_bands_b <- bcppo(
 avg_comparisons(fit_bands_b, variables = "arm")
 #> 
 #>  Estimate  2.5 % 97.5 %
-#>     0.147 0.0861  0.206
+#>     0.146 0.0929  0.206
 #> 
 #> Term: arm
 #> Type: response
@@ -311,8 +311,8 @@ fit_win_b <- bcppo(
 
 avg_comparisons(fit_win_b, variables = "arm")
 #> 
-#>  Estimate 2.5 % 97.5 %
-#>    0.0932 0.024  0.162
+#>  Estimate  2.5 % 97.5 %
+#>     0.093 0.0277  0.154
 #> 
 #> Term: arm
 #> Type: response
@@ -360,8 +360,8 @@ fit_win_prior <- bcppo(
 
 avg_comparisons(fit_win_prior, variables = "arm")
 #> 
-#>  Estimate 2.5 % 97.5 %
-#>    0.0847 0.022  0.149
+#>  Estimate  2.5 % 97.5 %
+#>     0.085 0.0239  0.147
 #> 
 #> Term: arm
 #> Type: response
@@ -371,10 +371,10 @@ bcppo_diagnostics(fit_win_prior)
 #>   Chains: 4 | Warmup: 500 | Sampling: 500 (2000 total draws)
 #>   Divergences:   0 (per chain: 0, 0, 0, 0)
 #>   Max treedepth: 0 hits at depth 10
-#>   E-BFMI:        min = 0.914 (per chain: 1.059, 0.950, 0.914, 1.046)
-#>   Max R-hat:     1.003 | Min ESS bulk: 1554.8 | Min ESS tail: 972.0
-#>   Step size:     0.302, 0.363, 0.303, 0.385 | Metric: diag_e
-#>   Wall time:     0.75s (warmup max 0.40s, sampling max 0.36s)
+#>   E-BFMI:        min = 0.955 (per chain: 1.112, 0.955, 1.119, 1.037)
+#>   Max R-hat:     1.007 | Min ESS bulk: 1357.3 | Min ESS tail: 1040.6
+#>   Step size:     0.336, 0.259, 0.323, 0.373 | Metric: diag_e
+#>   Wall time:     0.56s (warmup max 0.30s, sampling max 0.26s)
 ```
 
 With heavy tail censoring, the tighter prior pulls the risk difference

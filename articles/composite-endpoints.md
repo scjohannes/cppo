@@ -178,9 +178,9 @@ rbind(
   diff    = c(mean = mean(rd_comp),     quantile(rd_comp,     c(0.025, 0.975)))
 )
 #>           mean    2.5%  97.5%
-#> control 0.1996 0.16092 0.2416
-#> drug    0.3271 0.28146 0.3768
-#> diff    0.1275 0.07348 0.1805
+#> control 0.2006 0.16087 0.2430
+#> drug    0.3281 0.28114 0.3775
+#> diff    0.1275 0.06963 0.1848
 mean(rd_comp > 0)
 #> [1] 1
 ```
@@ -236,8 +236,8 @@ p_nr_drug2 <- rbeta(S, 8 + nr_drug, 2 + n_drug - nr_drug)
 
 rd_comp2 <- p_nr_drug2 * p_cond_drug2 - p_nr_ctrl2 * p_cond_ctrl2
 c(mean = mean(rd_comp2), quantile(rd_comp2, c(0.025, 0.975)))
-#>    mean    2.5%   97.5% 
-#> 0.12372 0.06882 0.18128
+#>   mean   2.5%  97.5% 
+#> 0.1242 0.0646 0.1818
 ```
 
 See [Bayesian model and

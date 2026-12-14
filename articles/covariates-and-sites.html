@@ -166,11 +166,13 @@ uncertainty rather than fixing it at a single REML estimate:</p>
 <span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">2</span></span>
 <span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.016).</span></span>
+<span><span class="co">#&gt; Consider increasing `iter_warmup` and `iter_sampling`.</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_age_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;     0.141 0.0849  0.201</span></span>
+<span><span class="co">#&gt;     0.142 0.0879  0.197</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
@@ -282,7 +284,7 @@ comparison and the hospital-to-hospital variation:</p>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_site_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;      0.14 0.0838  0.199</span></span>
+<span><span class="co">#&gt;      0.14 0.0798  0.203</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
@@ -306,7 +308,7 @@ estimate:</p>
 <span><span class="co">#&gt;      0.3053</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="fu"><a href="../reference/cppo_ranef.html">cppo_ranef</a></span><span class="op">(</span><span class="va">fit_site_b</span><span class="op">)</span>, <span class="st">"sd_summary"</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      Estimate Est.Error    Q2.5  Q97.5</span></span>
-<span><span class="co">#&gt; site   0.3096    0.1322 0.05161 0.5712</span></span>
+<span><span class="co">#&gt; site   0.3152    0.1282 0.05858 0.5911</span></span>
 <span></span>
 <span><span class="co"># First few hospital intercepts (frequentist vs Bayesian posterior)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/cppo_ranef.html">cppo_ranef</a></span><span class="op">(</span><span class="va">fit_site</span><span class="op">)</span><span class="op">$</span><span class="va">site</span><span class="op">)</span></span>
@@ -314,12 +316,12 @@ estimate:</p>
 <span><span class="co">#&gt; -0.29109 -0.15272  0.23247  0.32016 -0.02421  0.14466</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/cppo_ranef.html">cppo_ranef</a></span><span class="op">(</span><span class="va">fit_site_b</span><span class="op">)</span><span class="op">$</span><span class="va">site</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     Estimate Est.Error    Q2.5  Q97.5</span></span>
-<span><span class="co">#&gt; S01 -0.28625    0.2667 -0.8680 0.1395</span></span>
-<span><span class="co">#&gt; S02 -0.14747    0.2450 -0.6721 0.2917</span></span>
-<span><span class="co">#&gt; S03  0.22381    0.2540 -0.2124 0.7659</span></span>
-<span><span class="co">#&gt; S04  0.30807    0.2712 -0.1417 0.8726</span></span>
-<span><span class="co">#&gt; S05 -0.01629    0.2230 -0.4587 0.4248</span></span>
-<span><span class="co">#&gt; S06  0.13799    0.2369 -0.3218 0.6325</span></span></code></pre></div>
+<span><span class="co">#&gt; S01 -0.29159    0.2608 -0.8471 0.1500</span></span>
+<span><span class="co">#&gt; S02 -0.14895    0.2485 -0.6695 0.3014</span></span>
+<span><span class="co">#&gt; S03  0.22253    0.2549 -0.2208 0.7789</span></span>
+<span><span class="co">#&gt; S04  0.31972    0.2671 -0.1092 0.8975</span></span>
+<span><span class="co">#&gt; S05 -0.02105    0.2239 -0.5009 0.4328</span></span>
+<span><span class="co">#&gt; S06  0.14043    0.2384 -0.3131 0.6593</span></span></code></pre></div>
 <p>Nested groups, such as wards within hospitals, are written
 <code>(1 | hospital/ward)</code>. Only intercepts are supported. A
 treatment effect that varies between hospitals,
@@ -438,18 +440,20 @@ prior to a lighter-tailed Half-Normal prior:</p>
 <span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">4</span></span>
 <span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.012).</span></span>
+<span><span class="co">#&gt; Consider increasing `iter_warmup` and `iter_sampling`.</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_prior_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;     0.142 0.0872  0.197</span></span>
+<span><span class="co">#&gt;  Estimate 2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.143 0.084  0.199</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
 <span><span class="co">#&gt; Comparison: drug - control</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="fu"><a href="../reference/cppo_ranef.html">cppo_ranef</a></span><span class="op">(</span><span class="va">fit_prior_b</span><span class="op">)</span>, <span class="st">"sd_summary"</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      Estimate Est.Error    Q2.5  Q97.5</span></span>
-<span><span class="co">#&gt; site   0.2964    0.1295 0.03457 0.5533</span></span></code></pre></div>
+<span><span class="co">#&gt; site   0.2996    0.1269 0.05103 0.5692</span></span></code></pre></div>
 <p>If a model has several smooths or grouping factors, pass named
 vectors to set scales term by term, such as
 <code>smooth_sd = c("s(age)" = 0.5)</code> or
@@ -473,7 +477,7 @@ instead of estimating it:</p>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_fixsp_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;     0.142 0.0865    0.2</span></span>
+<span><span class="co">#&gt;     0.142 0.0845    0.2</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
@@ -511,13 +515,11 @@ instead of estimating it:</p>
 <span>  iter_sampling <span class="op">=</span> <span class="fl">500</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">6</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: `bcppo()` chains may not have fully converged (max R-hat = 1.014).</span></span>
-<span><span class="co">#&gt; Consider increasing `iter_warmup` and `iter_sampling`.</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/marginaleffects/man/comparisons.html" class="external-link">avg_comparisons</a></span><span class="op">(</span><span class="va">fit_all_b</span>, variables <span class="op">=</span> <span class="st">"arm"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  Estimate 2.5 % 97.5 %</span></span>
-<span><span class="co">#&gt;      0.14 0.077  0.201</span></span>
+<span><span class="co">#&gt;  Estimate  2.5 % 97.5 %</span></span>
+<span><span class="co">#&gt;     0.141 0.0801  0.202</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Term: arm</span></span>
 <span><span class="co">#&gt; Type: response</span></span>
